@@ -19,6 +19,7 @@ const envSchema = z.object({
     .transform((value) => value === 'true'),
   MIDTRANS_SERVER_KEY: z.string().optional(),
   MIDTRANS_CLIENT_KEY: z.string().optional(),
+  MIDTRANS_SIGNATURE_SECRET_KEY: z.string().optional(),
 
   // SMTP — wajib diisi saat Fase 8.
   SMTP_HOST: z.string().optional(),

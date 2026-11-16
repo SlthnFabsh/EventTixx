@@ -110,8 +110,8 @@ const reserveCategoryStock = async (
   const updated = await tx.$executeRaw`
     UPDATE "ticket_categories"
     SET "reserved" = "reserved" + ${quantity}
-    WHERE "id" = ${categoryId}::uuid
-      AND "eventId" = ${eventId}::uuid
+    WHERE "id" = ${categoryId}
+      AND "eventId" = ${eventId}
       AND "isActive" = true
       AND ("saleStartAt" IS NULL OR "saleStartAt" <= ${now})
       AND ("saleEndAt" IS NULL OR "saleEndAt" > ${now})
@@ -138,7 +138,7 @@ const createOrderTransaction = async (
     const [event] = await tx.$queryRaw<LockedEvent[]>`
       SELECT "id", "status", "deletedAt"
       FROM "events"
-      WHERE "id" = ${input.eventId}::uuid
+      WHERE "id" = ${input.eventId}
       FOR SHARE
     `;
     if (
@@ -226,8 +226,8 @@ const createOrderTransaction = async (
         SELECT "id", "name", "price", "maxPerOrder", "saleStartAt",
           "saleEndAt", "quota", "sold", "reserved"
         FROM "ticket_categories"
-        WHERE "id" = ${item.ticketCategoryId}::uuid
-          AND "eventId" = ${input.eventId}::uuid
+        WHERE "id" = ${item.ticketCategoryId}
+          AND "eventId" = ${input.eventId}
           AND "isActive" = true
         FOR UPDATE
       `;
@@ -338,7 +338,7 @@ const createOrderTransaction = async (
       const updated = await tx.$executeRaw`
         UPDATE "vouchers"
         SET "used" = "used" + 1
-        WHERE "id" = ${voucher.id}::uuid
+        WHERE "id" = ${voucher.id}
           AND "isActive" = true
           AND "startAt" <= ${now}
           AND "endAt" > ${now}

@@ -326,7 +326,7 @@ Prefix `/api/v1`. 🔓 publik · 🔐 perlu login · 🛡 perlu permission terte
 | GET | `/admin/orders` (filter/search) · `/admin/orders/:id` | 🛡 `order.view_all` |
 | GET | `/admin/payments` | 🛡 `order.view_all` |
 | GET | `/admin/dashboard` | 🛡 `report.view_all` |
-| GET | `/admin/email-logs` · POST `/admin/email-logs/:id/resend` | 🛡 |
+| GET | `/admin/email-logs` · POST `/admin/email-logs/:id/resend` | 🛡 `report.view_all` |
 | GET | `/admin/audit-logs` | 🛡 `audit_log.view` |
 
 > ⚠️ **Tidak ada** endpoint approve/reject pembayaran.

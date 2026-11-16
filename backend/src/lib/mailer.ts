@@ -164,6 +164,7 @@ export const sendTicketEmail = async (
             errorCorrectionLevel: 'M',
           }),
           contentType: 'image/png',
+          contentDisposition: 'inline',
           cid: `${ticket.ticketCode}@eventtixx`,
         })),
       );

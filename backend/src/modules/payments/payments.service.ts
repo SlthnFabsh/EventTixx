@@ -191,7 +191,7 @@ export const paymentsService = {
   },
 
   async handleWebhook(notification: MidtransNotification) {
-    if (!env.MIDTRANS_SERVER_KEY) {
+    if (!env.MIDTRANS_SIGNATURE_SECRET_KEY) {
       throw new AppError(
         'PAYMENT_NOT_CONFIGURED',
         'Kredensial Midtrans belum dikonfigurasi',
@@ -199,7 +199,10 @@ export const paymentsService = {
       );
     }
     if (
-      !verifyMidtransSignature(notification, env.MIDTRANS_SERVER_KEY)
+      !verifyMidtransSignature(
+        notification,
+        env.MIDTRANS_SIGNATURE_SECRET_KEY,
+      )
     ) {
       throw new AppError(
         'MIDTRANS_SIGNATURE_INVALID',
@@ -281,7 +284,7 @@ export const paymentsService = {
       const [lockedOrder] = await tx.$queryRaw<Array<{ id: string }>>`
         SELECT "id"
         FROM "orders"
-        WHERE "id" = ${payment.orderId}::uuid
+        WHERE "id" = ${payment.orderId}
         FOR UPDATE
       `;
       if (!lockedOrder) {

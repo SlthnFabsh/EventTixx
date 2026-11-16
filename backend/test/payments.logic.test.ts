@@ -10,6 +10,7 @@ import {
 } from '../src/modules/payments/payments.logic';
 import { midtransNotificationSchema } from '../src/modules/payments/payments.schemas';
 
+const signatureSecretKey = 'midtrans-test-signature-secret';
 const serverKey = 'midtrans-test-server-key';
 
 const createNotification = (
@@ -26,7 +27,10 @@ const createNotification = (
   const signature = crypto
     .createHash('sha512')
     .update(
-      data.order_id + data.status_code + data.gross_amount + serverKey,
+      data.order_id +
+        data.status_code +
+        data.gross_amount +
+        signatureSecretKey,
     )
     .digest('hex');
   return midtransNotificationSchema.parse({
@@ -37,7 +41,14 @@ const createNotification = (
 
 test('Midtrans signature accepts only the signed notification contents', () => {
   const notification = createNotification('settlement');
-  assert.equal(verifyMidtransSignature(notification, serverKey), true);
+  assert.equal(
+    verifyMidtransSignature(notification, signatureSecretKey),
+    true,
+  );
+  assert.equal(
+    verifyMidtransSignature(notification, serverKey),
+    false,
+  );
 
   assert.equal(
     verifyMidtransSignature(

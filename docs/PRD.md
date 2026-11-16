@@ -128,7 +128,7 @@ Legenda: ✅ boleh · ❌ tidak · 🔸 terbatas (hanya miliknya / event yang di
 - **PAY-1** Server membuat transaksi **Midtrans Snap**, mengembalikan `snapToken` + `redirectUrl`.
 - **PAY-2** Frontend membuka popup Snap (client key sandbox).
 - **PAY-3** **Webhook** `POST /api/v1/payments/midtrans/notification`:
-  - Verifikasi `signature_key` = `SHA512(order_id + status_code + gross_amount + ServerKey)`.
+  - Verifikasi `signature_key` = `SHA512(order_id + status_code + gross_amount + Signature Secret Key)`.
   - Cocokkan `gross_amount` dengan order di DB.
   - Mapping status: `settlement`/`capture(accept)` → **PAID**; `pending` → tetap PENDING; `deny`/`cancel`/`failure` → FAILED/CANCELLED; `expire` → EXPIRED.
   - **Idempotent**.

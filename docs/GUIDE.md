@@ -29,7 +29,7 @@ Ringkasan fase:
 
 **Checklist akun (dikerjakan manual oleh developer):**
 1. **Aiven** — daftar di aiven.io (ada free tier PostgreSQL).
-2. **Midtrans Sandbox** — daftar di dashboard sandbox Midtrans → menu *Settings → Access Keys* → catat **Server Key** & **Client Key** (prefix `SB-Mid-`).
+2. **Midtrans Sandbox** — di *Settings → Access Keys*, simpan **Server Key** dari daftar *Server Keys*, **Client Key**, dan **Signature Secret Key**. Gunakan label key di dashboard; format prefix dapat berbeda.
 3. **SMTP untuk email** (pilih salah satu):
    - Dev cepat: **Mailtrap** (inbox testing, email tidak benar-benar terkirim) atau
    - Gmail dengan **App Password** (butuh 2FA aktif) atau
@@ -270,10 +270,11 @@ window.snap.pay(snapToken, {
    ```ts
    import crypto from 'crypto';
    const expected = crypto.createHash('sha512')
-     .update(order_id + status_code + gross_amount + env.MIDTRANS_SERVER_KEY)
+     .update(order_id + status_code + gross_amount + env.MIDTRANS_SIGNATURE_SECRET_KEY)
      .digest('hex');
    if (expected !== signature_key) return res.status(403).end();
    ```
+   **Server Key** dipakai untuk request API Midtrans; **Signature Secret Key** terpisah dipakai untuk verifikasi webhook.
 2. Cari `payments.midtransOrderId = order_id`; cocokkan `gross_amount`.
 3. Simpan `rawNotification`, `paymentType`, `transactionId`, `fraudStatus`.
 4. Mapping:

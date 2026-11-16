@@ -55,6 +55,7 @@ adminRouter.get(
 
 adminRouter.get(
   '/email-logs',
+  authorize('report.view_all'),
   validate({ query: emailLogsQuerySchema }),
   asyncHandler(async (req, res) => {
     const result = await adminService.listEmailLogs(
@@ -66,6 +67,7 @@ adminRouter.get(
 
 adminRouter.post(
   '/email-logs/:emailLogId/resend',
+  authorize('report.view_all'),
   validate({ params: emailLogParamsSchema }),
   asyncHandler(async (req, res) => {
     const { emailLogId } = emailLogParamsSchema.parse(req.params);
