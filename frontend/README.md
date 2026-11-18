@@ -1,32 +1,35 @@
-# React + TypeScript + Vite
+# EventTixx Web
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Frontend sederhana untuk mencoba alur pembelian tiket dengan backend EventTixx.
 
-Currently, two official plugins are available:
+## Menjalankan lokal
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+1. Pastikan backend berjalan di `http://localhost:5000` dan database sudah memiliki event serta kategori tiket.
+2. Pada `../backend/.env`, set `APP_URL=http://localhost:5173` agar halaman status dapat menerima redirect selesai dari Midtrans.
+3. Jalankan backend dari terminal:
 
-## React Compiler
+   ```powershell
+   cd backend
+   npm run dev
+   ```
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+4. Jalankan frontend dari terminal lain:
 
-## Expanding the Oxlint configuration
+   ```powershell
+   cd frontend
+   npm run dev
+   ```
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
+5. Buka alamat Vite yang ditampilkan, biasanya `http://localhost:5173`.
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
-```
+API menggunakan `http://localhost:5000` secara default. Jika backend berada di alamat lain, buat `frontend/.env.local` dan isi `VITE_API_URL` dengan base URL backend, misalnya `http://localhost:5000`.
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+## Alur tes
+
+1. Pilih event yang penjualannya aktif, lalu tekan **Beli tiket**.
+2. Isi data pembeli dan buat order.
+3. Tekan **Lanjut ke pembayaran**, lalu **Bayar di Midtrans**.
+4. Selesaikan pembayaran Sandbox. Halaman status order akan memeriksa status ke Midtrans dan menampilkan tiket beserta QR yang dapat dipindai setelah pembayaran terkonfirmasi.
+5. Tekan **Cek status lagi** bila status belum berubah. Tombol **Kirim ulang email tiket** tersedia untuk mencoba SMTP pada order berstatus `PAID`.
+
+Pembayaran membutuhkan key Midtrans Sandbox yang valid. Agar webhook otomatis dapat diterima, endpoint backend harus bisa dijangkau dari internet melalui tunnel dan dikonfigurasi sebagai notification URL Midtrans. Tanpa tunnel, tombol sinkronisasi status tetap dapat meminta status transaksi ke Midtrans. Pengiriman email membutuhkan konfigurasi SMTP pada `backend/.env`.
