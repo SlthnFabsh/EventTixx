@@ -1,9 +1,9 @@
 import { OrderStatus } from '@prisma/client';
-import { sendTicketEmail } from '../../lib/mailer';
-import { prisma } from '../../lib/prisma';
-import type { AuthenticatedUser } from '../../types/auth';
-import { AppError } from '../../utils/app-error';
-import { assertOrderAccess } from '../orders/order-access';
+import { sendTicketEmail } from '../lib/mailer';
+import { prisma } from '../lib/prisma';
+import type { AuthenticatedUser } from '../types/auth';
+import { AppError } from '../utils/app-error';
+import { assertOrderAccess } from '../modules/orders/order-access';
 
 export const ticketsService = {
   async getByAccessToken(token: string) {

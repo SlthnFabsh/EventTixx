@@ -7,23 +7,23 @@ import {
 import midtransClient, {
   type MidtransTransactionStatus,
 } from 'midtrans-client';
-import { env } from '../../config/env';
-import { sendTicketEmail } from '../../lib/mailer';
-import { prisma } from '../../lib/prisma';
-import type { AuthenticatedUser } from '../../types/auth';
-import { AppError } from '../../utils/app-error';
-import { assertOrderAccess } from '../orders/order-access';
+import { env } from '../config/env';
+import { sendTicketEmail } from '../lib/mailer';
+import { prisma } from '../lib/prisma';
+import type { AuthenticatedUser } from '../types/auth';
+import { AppError } from '../utils/app-error';
+import { assertOrderAccess } from '../modules/orders/order-access';
 import {
   completeOrderPayment,
   releaseOrderResources,
-} from '../orders/orders.service';
+} from './orders.service';
 import {
   getEffectivePaymentStatus,
   getPaymentAction,
   resolveMidtransOutcome,
   verifyMidtransSignature,
-} from './payments.logic';
-import type { MidtransNotification } from './payments.schemas';
+} from '../modules/payments/payments.logic';
+import type { MidtransNotification } from '../modules/payments/payments.schemas';
 
 const createSnapClient = (): midtransClient.Snap => {
   if (!env.MIDTRANS_SERVER_KEY || !env.MIDTRANS_CLIENT_KEY) {

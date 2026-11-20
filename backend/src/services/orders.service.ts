@@ -14,11 +14,11 @@ import {
   ORDER_EXPIRY_MINUTES,
   POINT_EARN_PER_RUPIAH,
   POINT_VALUE_RUPIAH,
-} from '../../config/constants';
-import { prisma } from '../../lib/prisma';
-import type { AuthenticatedUser } from '../../types/auth';
-import { AppError } from '../../utils/app-error';
-import type { CreateOrderInput } from './orders.schemas';
+} from '../config/constants';
+import { prisma } from '../lib/prisma';
+import type { AuthenticatedUser } from '../types/auth';
+import { AppError } from '../utils/app-error';
+import type { CreateOrderInput } from '../modules/orders/orders.schemas';
 
 const MAX_ORDER_AMOUNT = 2_147_483_647;
 const generateTicketCode = customAlphabet(

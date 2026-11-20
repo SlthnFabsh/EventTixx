@@ -4,15 +4,15 @@ import {
   Prisma,
   RoleName,
 } from '@prisma/client';
-import { prisma } from '../../lib/prisma';
-import type { AuthenticatedUser } from '../../types/auth';
-import { AppError } from '../../utils/app-error';
+import { prisma } from '../lib/prisma';
+import type { AuthenticatedUser } from '../types/auth';
+import { AppError } from '../utils/app-error';
 import type {
   CreateCategoryInput,
   CreateEventInput,
   UpdateCategoryInput,
   UpdateEventInput,
-} from './events.schemas';
+} from '../modules/events/events.schemas';
 
 const isSuperAdmin = (actor: AuthenticatedUser): boolean =>
   actor.role === RoleName.SUPER_ADMIN;

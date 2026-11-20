@@ -4,15 +4,15 @@ import {
   Prisma,
   RoleName,
 } from '@prisma/client';
-import { prisma } from '../../lib/prisma';
-import type { AuthenticatedUser } from '../../types/auth';
-import { AppError } from '../../utils/app-error';
-import { computeVoucherDiscount } from '../orders/orders.service';
+import { prisma } from '../lib/prisma';
+import type { AuthenticatedUser } from '../types/auth';
+import { AppError } from '../utils/app-error';
+import { computeVoucherDiscount } from './orders.service';
 import type {
   CreateVoucherInput,
   UpdateVoucherInput,
   ValidateVoucherInput,
-} from './vouchers.schemas';
+} from '../modules/vouchers/vouchers.schemas';
 
 type VoucherRecord = Prisma.VoucherGetPayload<{}>;
 const MAX_ORDER_AMOUNT = 2_147_483_647;

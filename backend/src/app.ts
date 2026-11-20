@@ -7,33 +7,33 @@ import { prisma } from './lib/prisma';
 import { corsMiddleware } from './middlewares/cors';
 import { errorHandler, notFoundHandler } from './middlewares/error-handler';
 import { apiLimiter } from './middlewares/rate-limit';
-import { authRouter } from './modules/auth/auth.routes';
-import { authController } from './modules/auth/auth.controller';
-import { adminUsersRouter } from './modules/admin/users.routes';
-import { adminRouter } from './modules/admin/admin.routes';
+import { authRouter } from './routes/auth.routes';
+import { authController } from './controller/auth.controller';
+import { adminUsersRouter } from './routes/users.routes';
+import { adminRouter } from './routes/admin.routes';
 import { authenticate } from './middlewares/auth';
 import { validate } from './middlewares/validate';
 import { updateMeSchema } from './modules/auth/auth.schemas';
 import { AppError } from './utils/app-error';
 import { asyncHandler } from './utils/async-handler';
 import { ok } from './utils/response';
-import { eventsManagementRouter } from './modules/events/events.routes';
-import { publicEventsRouter } from './modules/events/catalog.routes';
-import { ordersRouter } from './modules/orders/orders.routes';
+import { eventsManagementRouter } from './routes/events.routes';
+import { publicEventsRouter } from './routes/catalog.routes';
+import { ordersRouter } from './routes/orders.routes';
 import {
   orderPaymentsRouter,
   paymentsRouter,
-} from './modules/payments/payments.routes';
+} from './routes/payments.routes';
 import {
   orderTicketsRouter,
   ticketsRouter,
-} from './modules/tickets/tickets.routes';
-import { membersRouter } from './modules/members/members.routes';
+} from './routes/tickets.routes';
+import { membersRouter } from './routes/members.routes';
 import {
   voucherManagementRouter,
   vouchersRouter,
-} from './modules/vouchers/vouchers.routes';
-import { gateRouter } from './modules/gate/gate.routes';
+} from './routes/vouchers.routes';
+import { gateRouter } from './routes/gate.routes';
 
 export const app = express();
 

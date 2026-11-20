@@ -1,5 +1,5 @@
 import cron from 'node-cron';
-import { expirePendingOrders } from '../modules/orders/orders.service';
+import { expirePendingOrders } from '../services/orders.service';
 
 export const startOrderExpirationJob = () => {
   let running = false;
