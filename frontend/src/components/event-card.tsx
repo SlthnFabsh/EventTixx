@@ -16,52 +16,59 @@ const rupiah = new Intl.NumberFormat('id-ID', {
 
 type Props = {
   event: PublicEvent
-  featured?: boolean
 }
 
-export function EventCard({ event, featured = false }: Props) {
+export function EventCard({ event }: Props) {
   const startingPrice = event.categories?.length
     ? Math.min(...event.categories.map((category) => category.price))
     : null
+  const start = new Date(event.startAt)
+  const isFree = startingPrice === 0
 
   return (
-    <article className={`event-card${featured ? ' event-card-featured' : ''}`}>
+    <article className="lk-card">
       <Link
-        className={`event-art${event.posterUrl ? ' has-poster' : ''}`}
         to={`/events/${event.slug}`}
-        style={event.posterUrl ? { backgroundImage: `url("${event.posterUrl}")` } : undefined}
-        aria-label={`Lihat ${event.title}`}
+        className="lk-card-link"
+        aria-label={`${event.title}, ${event.city}, ${dateFormatter.format(start)}`}
       >
-        {!event.posterUrl && (
-          <span className="art-glow" aria-hidden="true">
-            ✳
-          </span>
-        )}
-        <span className="art-tag">{event.city}</span>
-        <span className="art-date">
-          {dateFormatter.format(new Date(event.startAt))}
-        </span>
-      </Link>
-      <div className="event-card-body">
-        <p className="event-venue">
-          <span aria-hidden="true">⌖</span> {event.venueName}
-        </p>
-        <h3>
-          <Link to={`/events/${event.slug}`}>{event.title}</Link>
-        </h3>
-        <div className="event-card-bottom">
-          <span className="starting-price">
-            {startingPrice === null ? 'Tiket segera hadir' : `Mulai ${rupiah.format(startingPrice)}`}
-          </span>
-          <Link
-            className="round-link"
-            to={`/events/${event.slug}`}
-            aria-label={`Lihat detail ${event.title}`}
-          >
-            ↗
-          </Link>
+        <div className="lk-card-media">
+          {event.posterUrl ? (
+            <img
+              src={event.posterUrl}
+              alt={event.title}
+              className="lk-card-image"
+              loading="lazy"
+            />
+          ) : (
+            <div className="lk-card-image-fallback" aria-hidden="true">
+              <span className="lk-card-fallback-text">{event.title.slice(0, 2).toUpperCase()}</span>
+            </div>
+          )}
+          {isFree && <span className="lk-badge-free">Gratis</span>}
         </div>
-      </div>
+
+        <div className="lk-card-content">
+          <div className="lk-card-meta">
+            <span className="lk-card-city">{event.city}</span>
+            <span className="lk-card-dot" aria-hidden="true">·</span>
+            <span className="lk-card-date">{dateFormatter.format(start)}</span>
+          </div>
+
+          <h3 className="lk-card-title">{event.title}</h3>
+
+          <p className="lk-card-venue" title={event.venueName}>
+            {event.venueName}
+          </p>
+
+          <div className="lk-card-footer">
+            <span className="lk-card-price-label">Mulai dari</span>
+            <strong className="lk-card-price">
+              {startingPrice === null ? 'Cek harga tiket' : isFree ? 'Gratis' : rupiah.format(startingPrice)}
+            </strong>
+          </div>
+        </div>
+      </Link>
     </article>
   )
 }

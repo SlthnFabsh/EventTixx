@@ -45,85 +45,174 @@ export function EventsPage() {
   }
 
   return (
-    <section className="catalog-page">
-      <div className="catalog-banner">
-        <div className="shell">
-          <span className="eyebrow">PILIH MOMEN BERIKUTNYA</span>
-          <h1>Semua event,<br /><span>satu tempat.</span></h1>
-          <p>Jelajahi pengalaman seru yang sedang menantimu.</p>
-        </div>
-        <span className="banner-sparkle sparkle-one">✳</span>
-        <span className="banner-sparkle sparkle-two">✦</span>
-      </div>
-      <div className="shell catalog-content">
-        <form className="search-panel" onSubmit={submitSearch}>
-          <label className="search-field">
-            <span aria-hidden="true">⌕</span>
-            <span className="sr-only">Cari nama event</span>
-            <input
-              value={formQuery}
-              onChange={(event) => setFormQuery(event.target.value)}
-              placeholder="Cari nama event..."
-            />
-          </label>
-          <label className="search-field city-field">
-            <span aria-hidden="true">⌖</span>
-            <span className="sr-only">Filter kota</span>
-            <input
-              value={formCity}
-              onChange={(event) => setFormCity(event.target.value)}
-              placeholder="Semua kota"
-            />
-          </label>
-          <button className="button button-primary search-button" type="submit">
-            Cari event <span aria-hidden="true">↗</span>
-          </button>
-        </form>
+    <div className="lk-catalog-page">
+      <div className="lk-catalog-header">
+        <div className="lk-container">
+          <nav className="lk-breadcrumbs" aria-label="Breadcrumb">
+            <a href="/">Beranda</a>
+            <span aria-hidden="true">/</span>
+            <span>Jelajahi Event</span>
+          </nav>
+          <h1 className="lk-catalog-title">Jelajahi Event di Indonesia</h1>
+          <p className="lk-catalog-sub">
+            Temukan konser musik, festival, dan berbagai acara seru. Pesan tiket langsung sebagai tamu tanpa registrasi akun.
+          </p>
 
-        <div className="catalog-heading">
-          <div>
-            <span className="eyebrow">KALENDER PENGALAMAN</span>
-            <h2>{query ? `Hasil untuk “${query}”` : 'Event mendatang'}</h2>
+          <form className="lk-catalog-filter-bar" onSubmit={submitSearch}>
+            <div className="lk-filter-group">
+              <span className="lk-filter-icon" aria-hidden="true">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2">
+                  <circle cx="9" cy="9" r="6" />
+                  <path d="m13.5 13.5 4 4" strokeLinecap="round" />
+                </svg>
+              </span>
+              <input
+                value={formQuery}
+                onChange={(event) => setFormQuery(event.target.value)}
+                placeholder="Cari nama event, artis, atau kategori..."
+                aria-label="Cari nama event"
+              />
+            </div>
+
+            <div className="lk-filter-group lk-filter-city">
+              <span className="lk-filter-icon" aria-hidden="true">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M10 2a6 6 0 0 0-6 6c0 4.5 6 10 6 10s6-5.5 6-10a6 6 0 0 0-6-6z" />
+                  <circle cx="10" cy="8" r="2" />
+                </svg>
+              </span>
+              <input
+                value={formCity}
+                onChange={(event) => setFormCity(event.target.value)}
+                placeholder="Semua kota (cth. Jakarta)"
+                aria-label="Filter kota"
+              />
+            </div>
+
+            <button className="lk-catalog-search-btn" type="submit">
+              Terapkan Filter
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <div className="lk-container lk-catalog-body">
+        <div className="lk-catalog-meta-bar">
+          <div className="lk-catalog-status">
+            <h2>{query ? `Hasil pencarian “${query}”` : city ? `Event di ${city}` : 'Semua Event Tersedia'}</h2>
+            {!loading && result && (
+              <span className="lk-catalog-count">{result.pagination.total} event ditemukan</span>
+            )}
           </div>
-          {!loading && result && (
-            <span className="result-count">{result.pagination.total} event ditemukan</span>
+          {(query || city) && (
+            <button
+              type="button"
+              className="lk-btn-clear-filter"
+              onClick={() => {
+                setFormQuery('')
+                setFormCity('')
+                setSearchParams(new URLSearchParams())
+              }}
+            >
+              Reset Filter
+            </button>
           )}
         </div>
 
-        {loading && <div className="notice-card">Memuat daftar event...</div>}
-        {!loading && error && <div className="notice-card notice-error" role="alert">{error}</div>}
-        {!loading && !error && result?.items.length === 0 && (
-          <div className="notice-card empty-state">
-            <span>✳</span>
-            <strong>Belum ada event yang cocok.</strong>
-            <p>Coba kata kunci atau kota lainnya.</p>
+        {loading && (
+          <div className="lk-cards-grid" aria-busy="true">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="lk-skeleton-card">
+                <div className="lk-skel-media" />
+                <div className="lk-skel-body">
+                  <div className="lk-skel-line is-meta" />
+                  <div className="lk-skel-line is-title" />
+                  <div className="lk-skel-line is-desc" />
+                  <div className="lk-skel-line is-price" />
+                </div>
+              </div>
+            ))}
           </div>
         )}
+
+        {!loading && error && (
+          <div className="lk-alert" role="alert">
+            <div>
+              <strong>Gagal memuat event</strong>
+              <p>{error}</p>
+            </div>
+            <button
+              type="button"
+              className="lk-btn-retry"
+              onClick={() => {
+                setLoading(true)
+                setError('')
+                getEvents({ q: query || undefined, city: city || undefined, page, pageSize: 9 })
+                  .then((data) => setResult(data))
+                  .catch((err: unknown) => setError(getErrorMessage(err)))
+                  .finally(() => setLoading(false))
+              }}
+            >
+              Coba Lagi
+            </button>
+          </div>
+        )}
+
+        {!loading && !error && result?.items.length === 0 && (
+          <div className="lk-empty-state">
+            <div className="lk-empty-icon" aria-hidden="true">🔍</div>
+            <h3>Tidak ada event yang sesuai</h3>
+            <p>Coba gunakan kata kunci pencarian lain atau kosongkan filter kota.</p>
+            <button
+              type="button"
+              className="lk-btn-secondary"
+              onClick={() => {
+                setFormQuery('')
+                setFormCity('')
+                setSearchParams(new URLSearchParams())
+              }}
+            >
+              Tampilkan Semua Event
+            </button>
+          </div>
+        )}
+
         {!loading && !error && result && result.items.length > 0 && (
           <>
-            <div className="event-grid">
-              {result.items.map((event) => <EventCard key={event.id} event={event} />)}
+            <div className="lk-cards-grid">
+              {result.items.map((event) => (
+                <EventCard key={event.id} event={event} />
+              ))}
             </div>
+
             {result.pagination.totalPages > 1 && (
-              <nav className="pagination" aria-label="Halaman daftar event">
+              <nav className="lk-pagination" aria-label="Halaman daftar event">
                 <button
                   type="button"
+                  className="lk-page-btn"
                   disabled={page <= 1}
-                  onClick={() => setSearchParams((current) => {
-                    current.set('page', String(page - 1))
-                    return current
-                  })}
+                  onClick={() =>
+                    setSearchParams((current) => {
+                      current.set('page', String(page - 1))
+                      return current
+                    })
+                  }
                 >
                   ← Sebelumnya
                 </button>
-                <span>Halaman {page} dari {result.pagination.totalPages}</span>
+                <span className="lk-page-info">
+                  Halaman {page} dari {result.pagination.totalPages}
+                </span>
                 <button
                   type="button"
+                  className="lk-page-btn"
                   disabled={page >= result.pagination.totalPages}
-                  onClick={() => setSearchParams((current) => {
-                    current.set('page', String(page + 1))
-                    return current
-                  })}
+                  onClick={() =>
+                    setSearchParams((current) => {
+                      current.set('page', String(page + 1))
+                      return current
+                    })
+                  }
                 >
                   Berikutnya →
                 </button>
@@ -132,6 +221,6 @@ export function EventsPage() {
           </>
         )}
       </div>
-    </section>
+    </div>
   )
 }

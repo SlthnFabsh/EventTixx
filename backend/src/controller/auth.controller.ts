@@ -1,9 +1,9 @@
 import type { Request, Response } from 'express';
-import { env } from '../../config/env';
-import { AppError } from '../../utils/app-error';
-import { ok } from '../../utils/response';
-import { authService } from './auth.service';
-import type { LoginInput, RegisterInput, UpdateMeInput } from './auth.schemas';
+import { env } from '../config/env';
+import { AppError } from '../utils/app-error';
+import { ok } from '../utils/response';
+import { authService } from '../services/auth.service';
+import type { LoginInput, RegisterInput, UpdateMeInput } from '../modules/auth/auth.schemas';
 
 const REFRESH_COOKIE = 'refreshToken';
 

@@ -4,11 +4,11 @@ import {
   Prisma,
   TicketStatus,
 } from '@prisma/client';
-import { createEmailVerificationToken } from '../../lib/email-verification';
-import { sendTicketEmail, sendVerificationEmail } from '../../lib/mailer';
-import { invalidateRbacCache } from '../../lib/rbac';
-import { prisma } from '../../lib/prisma';
-import { AppError } from '../../utils/app-error';
+import { createEmailVerificationToken } from '../lib/email-verification';
+import { sendTicketEmail, sendVerificationEmail } from '../lib/mailer';
+import { invalidateRbacCache } from '../lib/rbac';
+import { prisma } from '../lib/prisma';
+import { AppError } from '../utils/app-error';
 import type {
   AdminOrdersQuery,
   AuditLogsQuery,
@@ -16,7 +16,7 @@ import type {
   EmailLogsQuery,
   UpdatePermissionInput,
   UpdateRoleInput,
-} from './admin.schemas';
+} from '../modules/admin/admin.schemas';
 
 const pageResult = <T>(items: T[], total: number, page: number, limit: number) => ({
   items,

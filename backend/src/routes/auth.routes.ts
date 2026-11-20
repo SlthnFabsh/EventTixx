@@ -1,16 +1,16 @@
 import { Router } from 'express';
-import { authenticate } from '../../middlewares/auth';
-import { authLimiter } from '../../middlewares/rate-limit';
-import { validate } from '../../middlewares/validate';
-import { asyncHandler } from '../../utils/async-handler';
-import { authController } from './auth.controller';
+import { authenticate } from '../middlewares/auth';
+import { authLimiter } from '../middlewares/rate-limit';
+import { validate } from '../middlewares/validate';
+import { asyncHandler } from '../utils/async-handler';
+import { authController } from '../controller/auth.controller';
 import {
   loginSchema,
   refreshSchema,
   registerSchema,
   updateMeSchema,
   verifyEmailSchema,
-} from './auth.schemas';
+} from '../modules/auth/auth.schemas';
 
 export const authRouter = Router();
 

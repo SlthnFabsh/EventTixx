@@ -1,7 +1,7 @@
 import { EventStatus, Prisma } from '@prisma/client';
-import { prisma } from '../../lib/prisma';
-import { AppError } from '../../utils/app-error';
-import type { PublicEventsQuery } from './catalog.schemas';
+import { prisma } from '../lib/prisma';
+import { AppError } from '../utils/app-error';
+import type { PublicEventsQuery } from '../modules/events/catalog.schemas';
 
 type PublicEventRecord = {
   id: string;
@@ -77,6 +77,8 @@ export const catalogService = {
             OR: [
               { title: { contains: query.q, mode: 'insensitive' } },
               { description: { contains: query.q, mode: 'insensitive' } },
+              { city: { contains: query.q, mode: 'insensitive' } },
+              { venueName: { contains: query.q, mode: 'insensitive' } },
             ],
           }
         : {}),
@@ -109,6 +111,15 @@ export const catalogService = {
           city: true,
           startAt: true,
           endAt: true,
+          categories: {
+            where: { isActive: true },
+            select: {
+              id: true,
+              name: true,
+              price: true,
+            },
+            orderBy: { price: 'asc' },
+          },
         },
         orderBy: { startAt: 'asc' },
         skip,

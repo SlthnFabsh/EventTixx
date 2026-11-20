@@ -5,7 +5,7 @@ import {
   guestOrderSchema,
   memberOrderSchema,
 } from '../src/modules/orders/orders.schemas';
-import { computeVoucherDiscount } from '../src/modules/orders/orders.service';
+import { computeVoucherDiscount } from '../src/services/orders.service';
 
 const eventId = '00000000-0000-4000-8000-000000000001';
 const categoryId = '00000000-0000-4000-8000-000000000002';

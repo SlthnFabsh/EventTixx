@@ -149,7 +149,7 @@ export function CheckoutPage() {
                   >
                     {availableCategories.map((category: TicketCategory) => (
                       <option key={category.id} value={category.id}>
-                        {category.name} — {rupiah.format(category.price)} ({category.available} tersedia)
+                        {category.name} · {rupiah.format(category.price)} ({category.available} tersedia)
                       </option>
                     ))}
                   </select>

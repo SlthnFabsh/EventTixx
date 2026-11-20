@@ -4,9 +4,9 @@ import {
   ScanResult,
   TicketStatus,
 } from '@prisma/client';
-import { prisma } from '../../lib/prisma';
-import type { AuthenticatedUser } from '../../types/auth';
-import { AppError } from '../../utils/app-error';
+import { prisma } from '../lib/prisma';
+import type { AuthenticatedUser } from '../types/auth';
+import { AppError } from '../utils/app-error';
 
 const activeEventStatuses: EventStatus[] = [
   EventStatus.PUBLISHED,

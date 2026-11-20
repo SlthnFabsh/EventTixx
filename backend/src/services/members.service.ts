@@ -1,5 +1,5 @@
-import { prisma } from '../../lib/prisma';
-import type { AuthenticatedUser } from '../../types/auth';
+import { prisma } from '../lib/prisma';
+import type { AuthenticatedUser } from '../types/auth';
 
 type Pagination = { page: number; limit: number };
 

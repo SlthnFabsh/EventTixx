@@ -3,17 +3,17 @@ import { RoleName } from '@prisma/client';
 import {
   createEmailVerificationToken,
   readEmailVerificationToken,
-} from '../../lib/email-verification';
-import { sendVerificationEmail } from '../../lib/mailer';
-import { prisma } from '../../lib/prisma';
+} from '../lib/email-verification';
+import { sendVerificationEmail } from '../lib/mailer';
+import { prisma } from '../lib/prisma';
 import {
   generateRefreshToken,
   hashToken,
   signAccessToken,
-} from '../../lib/jwt';
-import { getRolePermissions } from '../../lib/rbac';
-import { AppError } from '../../utils/app-error';
-import type { LoginInput, RegisterInput, UpdateMeInput } from './auth.schemas';
+} from '../lib/jwt';
+import { getRolePermissions } from '../lib/rbac';
+import { AppError } from '../utils/app-error';
+import type { LoginInput, RegisterInput, UpdateMeInput } from '../modules/auth/auth.schemas';
 
 const formatUser = (user: {
   id: string;

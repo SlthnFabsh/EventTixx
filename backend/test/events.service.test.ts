@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { RoleName, UserStatus } from '@prisma/client';
 import { prisma } from '../src/lib/prisma';
-import { eventsService } from '../src/modules/events/events.service';
+import { eventsService } from '../src/services/events.service';
 import { AppError } from '../src/utils/app-error';
 import type { AuthenticatedUser } from '../src/types/auth';
 

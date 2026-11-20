@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import {
   formatPublicEvent,
   getTicketSaleState,
-} from '../src/modules/events/catalog.service';
+} from '../src/services/catalog.service';
 
 const category = {
   id: 'category-id',

@@ -6,6 +6,7 @@ import { HomePage } from './pages/home-page'
 import { CheckoutPage } from './pages/checkout-page'
 import { OrderStatusPage } from './pages/order-status-page'
 import './App.css'
+import './styles/brand.css'
 
 function App() {
   return (
