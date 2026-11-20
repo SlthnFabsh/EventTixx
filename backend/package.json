@@ -1,20 +1,19 @@
 {
   "name": "backend",
   "version": "1.0.0",
-  "main": "src/server.ts",
+  "main": "src/server.js",
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/server.ts",
-    "start": "tsx src/server.ts",
-    "typecheck": "tsc --noEmit",
-    "test": "tsx --test test/events.service.test.ts test/catalog.service.test.ts test/orders.service.test.ts test/payments.logic.test.ts test/tickets.service.test.ts test/vouchers.schemas.test.ts test/gate.schemas.test.ts test/admin.schemas.test.ts test/order-access.test.ts",
+    "dev": "nodemon src/server.js",
+    "start": "node src/server.js",
+    "test": "node --test test/admin.schemas.test.js test/catalog.service.test.js test/events.service.test.js test/gate.schemas.test.js test/order-access.test.js test/orders.service.test.js test/payments.logic.test.js test/tickets.service.test.js test/vouchers.schemas.test.js",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:seed": "prisma db seed",
     "prisma:studio": "prisma studio"
   },
   "prisma": {
-    "seed": "tsx prisma/seed.ts"
+    "seed": "node prisma/seed.js"
   },
   "keywords": [],
   "author": "",
@@ -40,20 +39,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/bcrypt": "^6.0.0",
-    "@types/cookie-parser": "^1.4.10",
-    "@types/cors": "^2.8.19",
-    "@types/express": "^5.0.6",
-    "@types/jsonwebtoken": "^9.0.10",
-    "@types/midtrans-client": "^1.4.0",
-    "@types/morgan": "^1.9.10",
-    "@types/node": "^26.6.6",
-    "@types/node-cron": "^3.0.11",
-    "@types/nodemailer": "^8.0.2",
-    "@types/qrcode": "^1.5.6",
     "nodemon": "^3.1.14",
-    "prisma": "^6.19.3",
-    "tsx": "^4.23.15",
-    "typescript": "^7.0.2"
+    "prisma": "^6.19.3"
   }
 }

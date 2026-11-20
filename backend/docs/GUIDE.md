@@ -79,8 +79,8 @@ Jika berhasil, tabel ada di Aiven (cek di Aiven console, atau `npx prisma studio
 ### 1.5 Tambah CHECK constraint
 Ikuti `docs/ERD.md` §3 (`--create-only`, tempel SQL, jalankan migrate).
 
-### 1.6 Prisma client singleton — `src/lib/prisma.ts`
-```ts
+### 1.6 Prisma client singleton — `src/lib/prisma.js`
+```js
 import { PrismaClient } from '@prisma/client';
 
 export const prisma = new PrismaClient({
@@ -88,13 +88,12 @@ export const prisma = new PrismaClient({
 });
 ```
 
-### 1.7 Seed — `prisma/seed.ts`
+### 1.7 Seed — `prisma/seed.js`
 Isi: roles, permissions, role_permissions (sesuai PRD §3), Super Admin, dan data demo (lihat `docs/ERD.md` §4). Tambahkan ke `package.json`:
 ```json
-"prisma": { "seed": "tsx prisma/seed.ts" }
+"prisma": { "seed": "node prisma/seed.js" }
 ```
 ```bash
-npm i -D tsx
 npx prisma db seed
 ```
 
@@ -113,17 +112,17 @@ npx prisma db seed
 **DoD Fase 1:** `prisma migrate` sukses · seed sukses · `/health` mengembalikan `db: up` · tabel terlihat di Prisma Studio.
 
 **Prompt untuk AI agent:**
-> Baca `AGENTS.md` dan `docs/ERD.md`. Kerjakan FASE 1 di `docs/GUIDE.md`: install Prisma di folder backend, pasang schema dari ERD.md, hubungkan ke `DATABASE_URL` Aiven (sudah ada di `.env`), buat migration `init` + migration CHECK constraint, buat `src/lib/prisma.ts`, tulis `prisma/seed.ts` (roles, permissions, role_permissions sesuai PRD §3, 1 super admin dari env, data demo), dan endpoint `/api/v1/health`. Jalankan dan tunjukkan hasilnya. Berhenti setelah DoD terpenuhi.
+> Baca `AGENTS.md` dan `docs/ERD.md`. Kerjakan FASE 1 di `docs/GUIDE.md`: install Prisma di folder backend, pasang schema dari ERD.md, hubungkan ke `DATABASE_URL` Aiven (sudah ada di `.env`), buat migration `init` + migration CHECK constraint, buat `src/lib/prisma.js`, tulis `prisma/seed.js` (roles, permissions, role_permissions sesuai PRD §3, 1 super admin dari env, data demo), dan endpoint `/api/v1/health`. Jalankan dan tunjukkan hasilnya. Berhenti setelah DoD terpenuhi.
 
 ---
 
 ## FASE 2 — Fondasi Backend
 
 **Langkah**
-1. Install: `express cors helmet morgan zod bcrypt jsonwebtoken cookie-parser express-rate-limit dotenv node-cron nodemailer qrcode midtrans-client nanoid` + types (`@types/*`).
-2. `src/config/env.ts` — validasi env dengan Zod (gagal start bila ada yang kurang).
-3. `src/config/constants.ts`:
-   ```ts
+1. Install: `express cors helmet morgan zod bcrypt jsonwebtoken cookie-parser express-rate-limit dotenv node-cron nodemailer qrcode midtrans-client nanoid`.
+2. `src/config/env.js` — validasi env dengan Zod (gagal start bila ada yang kurang).
+3. `src/config/constants.js`:
+   ```js
    export const ORDER_EXPIRY_MINUTES = 15;
    export const POINT_EARN_PER_RUPIAH = 10_000;  // 1 poin tiap Rp10.000
    export const POINT_VALUE_RUPIAH = 100;        // 1 poin = Rp100
@@ -131,7 +130,7 @@ npx prisma db seed
    ```
 4. `AppError`, `asyncHandler`, `errorHandler`, helper response `ok()` / `fail()`.
 5. Middleware: `validate(schema)`, rate limiter, CORS (whitelist `APP_URL`), helmet.
-6. `app.ts` (tanpa listen) dan `server.ts` (listen) dipisah agar mudah dites.
+6. `app.js` (tanpa listen) dan `server.js` (listen) dipisah agar mudah dites.
 
 **DoD:** server jalan, error terformat konsisten, env tervalidasi.
 
@@ -219,7 +218,7 @@ npx prisma db seed
 5. Buat `orders` (`orderCode` mis. `ETX-YYMMDD-XXXXXX`, `accessToken` = `nanoid(32)`, `expiresAt = now + 15m`) + `order_items`; catat `voucher_redemptions` & naikkan `vouchers.used`.
 6. Kembalikan `{ orderCode, accessToken, totalAmount, expiresAt }`.
 
-**Cron `jobs/expireOrders.ts`** (tiap 1 menit): cari `PENDING` & `expiresAt < now` → set `EXPIRED`, kurangi `reserved`, kembalikan poin (ledger `REFUND`), batalkan redemption voucher. Harus aman dijalankan berulang.
+**Cron `jobs/expire-orders.js`** (tiap 1 menit): cari `PENDING` & `expiresAt < now` → set `EXPIRED`, kurangi `reserved`, kembalikan poin (ledger `REFUND`), batalkan redemption voucher. Harus aman dijalankan berulang.
 
 **DoD:** uji 2 request paralel merebut 1 tiket terakhir → hanya 1 berhasil · order lewat 15 menit otomatis EXPIRED & stok kembali.
 
@@ -328,7 +327,7 @@ import QRCode from 'qrcode';
 const png = await QRCode.toBuffer(qrToken, { width: 400, margin: 2, errorCorrectionLevel: 'M' });
 ```
 
-**Email (`lib/mailer.ts`, Nodemailer):**
+**Email (`lib/mailer.js`, Nodemailer):**
 - Subjek: `Tiket Anda untuk {event} — {orderCode}`
 - Isi: ringkasan order, nama event, venue, tanggal (WIB), daftar tiket (kategori + kode), **QR per tiket** (lampiran + `cid` inline), tombol **"Lihat Tiket Online"** → `${APP_URL}/tickets/view?token=${accessToken}`, ajakan "Daftar akun untuk dapat poin" (jika guest).
 - Retry hingga 3x dengan jeda; catat setiap hasil di `email_logs`.
