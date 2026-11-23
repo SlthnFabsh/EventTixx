@@ -239,7 +239,7 @@ export const adminService = {
             throw new AppError('EMAIL_LOG_NOT_FOUND', 'Email log tidak ditemukan', 404);
         }
         if (log.type === 'TICKET' && log.orderId) {
-            return sendTicketEmail(log.orderId);
+            return sendTicketEmail(log.orderId, log.id);
         }
         if (log.type === 'VERIFY_EMAIL') {
             const user = await prisma.user.findUnique({

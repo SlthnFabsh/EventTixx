@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import { login, logout } from './auth-api'
+import { login, logout, register, type RegisterInput } from './auth-api'
 import { AuthContext } from './auth-context-value'
 import {
   authSessionEvent,
@@ -24,6 +24,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(session.user)
   }, [])
 
+  const signUp = useCallback(async (input: RegisterInput) => {
+    const session = await register(input)
+    persistAuthSession(session)
+    setUser(session.user)
+    return session
+  }, [])
+
   const signOut = useCallback(async () => {
     try {
       await logout()
@@ -34,7 +41,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   return (
-    <AuthContext.Provider value={{ user, signIn, signOut }}>
+    <AuthContext.Provider value={{ user, signIn, signUp, signOut }}>
       {children}
     </AuthContext.Provider>
   )

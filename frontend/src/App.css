@@ -800,6 +800,17 @@
 .login-card > .flow-muted { max-width: 390px; line-height: 1.65; }
 .login-card .flow-form { margin-top: 22px; }
 .login-guest-link { margin: 20px 0 0; text-align: center; }
+.login-register-link { margin: 12px 0 0; color: var(--text-secondary); font-size: 12px; text-align: center; }
+.register-card { max-width: 520px; }
+.register-card > .flow-muted { line-height: 1.65; }
+.register-card .flow-form input { min-height: 44px; }
+.register-optional-label { color: var(--muted); font-weight: 500; }
+.register-resend-note { margin: 18px 0 -8px; color: var(--text-secondary); font-size: 12px; }
+.register-resend-button { border: 1px solid var(--brand-border); background: var(--brand-light); color: var(--brand-deep); }
+.register-resend-button:hover:not(:disabled) { background: var(--brand-border); }
+.register-card .button:active:not(:disabled) { transform: translateY(1px); }
+.register-card .flow-submit:disabled { cursor: not-allowed; }
+.register-continue-button { margin-top: 18px; }
 .member-checkout-note { display: grid; gap: 4px; padding: 13px 15px; border: 1px solid var(--brand-border); border-radius: 8px; background: var(--brand-light); color: var(--brand-navy); font-size: 13px; }
 .member-checkout-note span { color: var(--text-secondary); font-size: 12px; }
 .order-created-card { color: var(--text-primary); }

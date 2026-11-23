@@ -73,6 +73,9 @@ export function LoginPage() {
         <p className="login-guest-link">
           <Link className="text-link" to={from}>Kembali dan lanjut sebagai tamu</Link>
         </p>
+        <p className="login-register-link">
+          Belum punya akun? <Link className="text-link" to="/register" state={{ from }}>Daftar</Link>
+        </p>
       </div>
     </section>
   )

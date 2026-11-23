@@ -164,7 +164,7 @@ main#main {
   gap: 12px;
 }
 
-.lk-guest-checkout-pill {
+.lk-register-pill {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -178,17 +178,13 @@ main#main {
   transition: background 0.15s ease, transform 0.15s ease;
 }
 
-.lk-guest-checkout-pill:hover {
+.lk-register-pill:hover {
   background: var(--brand-navy-hover);
   transform: translateY(-1px);
 }
 
-.lk-guest-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #34d399; /* Green live dot */
-  box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.3);
+.lk-register-pill:active {
+  transform: translateY(1px);
 }
 
 .lk-login-link {
@@ -340,7 +336,7 @@ main#main {
     gap: 8px;
   }
 
-  .lk-guest-checkout-pill,
+  .lk-register-pill,
   .lk-account-name {
     display: none;
   }

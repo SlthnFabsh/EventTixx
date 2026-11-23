@@ -258,15 +258,16 @@ model Order {
   createdAt         DateTime    @default(now())
   updatedAt         DateTime    @updatedAt
 
-  user              User?              @relation(fields: [userId], references: [id])
-  event             Event              @relation(fields: [eventId], references: [id])
-  items             OrderItem[]
-  payments          Payment[]
-  tickets           Ticket[]
-  attendees         OrderAttendee[]
-  pointTransactions PointTransaction[]
-  voucherRedemption VoucherRedemption?
-  emailLogs         EmailLog[]
+  user                     User?                     @relation(fields: [userId], references: [id])
+  event                    Event                     @relation(fields: [eventId], references: [id])
+  items                    OrderItem[]
+  payments                 Payment[]
+  tickets                  Ticket[]
+  attendees                OrderAttendee[]
+  pointTransactions        PointTransaction[]
+  voucherRedemption        VoucherRedemption?
+  emailLogs                EmailLog[]
+  pendingAccountCredential PendingAccountCredential?
 
   @@index([status, createdAt])
   @@index([buyerEmail])
@@ -468,6 +469,17 @@ model EmailLog {
   @@index([status])
   @@index([orderId])
   @@map("email_logs")
+}
+
+model PendingAccountCredential {
+  id                String   @id @default(uuid())
+  orderId           String   @unique
+  encryptedPassword String
+  createdAt         DateTime @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@map("pending_account_credentials")
 }
 
 model AuditLog {
