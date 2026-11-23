@@ -201,7 +201,13 @@ export const paymentsService = {
             const order = await tx.order.findUniqueOrThrow({
                 where: { id: payment.orderId },
                 include: {
-                    items: true,
+                    items: {
+                        include: {
+                            attendees: {
+                                orderBy: { position: 'asc' },
+                            },
+                        },
+                    },
                     voucherRedemption: true,
                     event: { select: { title: true } },
                 },

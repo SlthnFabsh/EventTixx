@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { adminOrdersQuerySchema, auditLogsQuerySchema, createPermissionSchema, updatePermissionSchema, updateRoleSchema, } from '../src/modules/admin/admin.schemas.js';
+import { updateCheckoutPricingSchema } from '../src/modules/admin/checkout-pricing.schemas.js';
 test('admin order filters parse pagination and reject reversed date ranges', () => {
     const parsed = adminOrdersQuerySchema.parse({
         page: '2',
@@ -30,4 +31,19 @@ test('admin audit date range and permission mutations are validated', () => {
     assert.throws(() => createPermissionSchema.parse({ code: 'Bad Code' }));
     assert.throws(() => updatePermissionSchema.parse({}));
     assert.throws(() => updateRoleSchema.parse({ permissionCodes: ['user.manage', 'user.manage'] }));
+});
+
+test('checkout pricing settings accept supported rates and reject out-of-range values', () => {
+    assert.deepEqual(updateCheckoutPricingSchema.parse({
+        serviceFeeRateBps: 250,
+        localTaxRateBps: 1_000,
+        protectionEnabled: false,
+        protectionAmount: 10_000,
+    }), {
+        serviceFeeRateBps: 250,
+        localTaxRateBps: 1_000,
+        protectionEnabled: false,
+        protectionAmount: 10_000,
+    });
+    assert.throws(() => updateCheckoutPricingSchema.parse({ localTaxRateBps: 10_001 }));
 });

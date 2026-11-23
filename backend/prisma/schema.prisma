@@ -74,6 +74,17 @@ enum DiscountType {
   FIXED
 }
 
+enum AttendeeGender {
+  MALE
+  FEMALE
+}
+
+enum TaxBasis {
+  TICKET_SUBTOTAL
+  AFTER_DISCOUNT
+  AFTER_SERVICE_FEE
+}
+
 enum EmailStatus {
   QUEUED
   SENT
@@ -124,15 +135,15 @@ model User {
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
 
-  role               Role               @relation(fields: [roleId], references: [id])
+  role               Role                @relation(fields: [roleId], references: [id])
   refreshTokens      RefreshToken[]
-  eventsCreated      Event[]            @relation("EventCreator")
+  eventsCreated      Event[]             @relation("EventCreator")
   staffAssignments   EventStaff[]
   orders             Order[]
   scans              TicketScan[]
   pointTransactions  PointTransaction[]
   voucherRedemptions VoucherRedemption[]
-  vouchersCreated    Voucher[]          @relation("VoucherCreator")
+  vouchersCreated    Voucher[]           @relation("VoucherCreator")
   auditLogs          AuditLog[]
 
   @@index([roleId])
@@ -222,30 +233,37 @@ model TicketCategory {
 
 // ───────────── ORDERS & PAYMENTS ─────────────
 model Order {
-  id             String      @id @default(uuid())
-  orderCode      String      @unique
-  userId         String? // NULL = Guest
-  eventId        String
-  buyerName      String
-  buyerEmail     String
-  buyerPhone     String
-  subtotal       Int
-  discountAmount Int         @default(0)
-  pointsUsed     Int         @default(0)
-  pointsEarned   Int         @default(0)
-  totalAmount    Int
-  status         OrderStatus @default(PENDING)
-  accessToken    String      @unique
-  expiresAt      DateTime
-  paidAt         DateTime?
-  createdAt      DateTime    @default(now())
-  updatedAt      DateTime    @updatedAt
+  id                String      @id @default(uuid())
+  orderCode         String      @unique
+  userId            String? // NULL = Guest
+  eventId           String
+  buyerName         String
+  buyerEmail        String
+  buyerPhone        String
+  subtotal          Int
+  discountAmount    Int         @default(0)
+  pointsUsed        Int         @default(0)
+  pointsEarned      Int         @default(0)
+  serviceFeeAmount  Int         @default(0)
+  serviceFeeRateBps Int         @default(0)
+  localTaxAmount    Int         @default(0)
+  localTaxRateBps   Int         @default(0)
+  taxBasis          TaxBasis    @default(TICKET_SUBTOTAL)
+  protectionAmount  Int         @default(0)
+  totalAmount       Int
+  status            OrderStatus @default(PENDING)
+  accessToken       String      @unique
+  expiresAt         DateTime
+  paidAt            DateTime?
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
 
   user              User?              @relation(fields: [userId], references: [id])
   event             Event              @relation(fields: [eventId], references: [id])
   items             OrderItem[]
   payments          Payment[]
   tickets           Ticket[]
+  attendees         OrderAttendee[]
   pointTransactions PointTransaction[]
   voucherRedemption VoucherRedemption?
   emailLogs         EmailLog[]
@@ -266,12 +284,45 @@ model OrderItem {
   unitPrice        Int
   subtotal         Int
 
-  order          Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  ticketCategory TicketCategory @relation(fields: [ticketCategoryId], references: [id])
+  order          Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  ticketCategory TicketCategory  @relation(fields: [ticketCategoryId], references: [id])
   tickets        Ticket[]
+  attendees      OrderAttendee[]
 
   @@index([orderId])
   @@map("order_items")
+}
+
+model OrderAttendee {
+  id          String         @id @default(uuid())
+  orderId     String
+  orderItemId String
+  position    Int
+  fullName    String
+  dateOfBirth DateTime       @db.Date
+  gender      AttendeeGender
+  createdAt   DateTime       @default(now())
+
+  order     Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  orderItem OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  ticket    Ticket?
+
+  @@unique([orderItemId, position])
+  @@index([orderId])
+  @@index([orderItemId])
+  @@map("order_attendees")
+}
+
+model CheckoutPricingSetting {
+  id                Int      @id @default(1)
+  serviceFeeRateBps Int      @default(250)
+  localTaxRateBps   Int      @default(1000)
+  taxBasis          TaxBasis @default(TICKET_SUBTOTAL)
+  protectionEnabled Boolean  @default(false)
+  protectionAmount  Int      @default(10000)
+  updatedAt         DateTime @updatedAt
+
+  @@map("checkout_pricing_settings")
 }
 
 model Payment {
@@ -306,6 +357,7 @@ model Ticket {
   orderItemId      String
   eventId          String
   ticketCategoryId String
+  orderAttendeeId  String?      @unique
   holderName       String?
   status           TicketStatus @default(ACTIVE)
   usedAt           DateTime?
@@ -315,6 +367,7 @@ model Ticket {
   orderItem      OrderItem      @relation(fields: [orderItemId], references: [id])
   event          Event          @relation(fields: [eventId], references: [id])
   ticketCategory TicketCategory @relation(fields: [ticketCategoryId], references: [id])
+  attendee       OrderAttendee? @relation(fields: [orderAttendeeId], references: [id], onDelete: SetNull)
   scans          TicketScan[]
 
   @@index([orderId])

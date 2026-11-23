@@ -2,6 +2,7 @@ import { DiscountType, EventStatus, OrderStatus, PointType, Prisma, RoleName, Us
 import crypto from 'node:crypto';
 import { customAlphabet, nanoid } from 'nanoid';
 import { MAX_POINT_DISCOUNT_RATIO, ORDER_EXPIRY_MINUTES, POINT_EARN_PER_RUPIAH, POINT_VALUE_RUPIAH, } from '../config/constants.js';
+import { calculateCheckoutPrice } from '../modules/orders/checkout-pricing.js';
 import { prisma } from '../lib/prisma.js';
 import { AppError } from '../utils/app-error.js';
 const MAX_ORDER_AMOUNT = 2_147_483_647;
@@ -96,6 +97,12 @@ const createOrderTransaction = async (actor, input, orderCode, accessToken) => p
     }
     if (!buyerPhone) {
         throw new AppError('BUYER_PHONE_REQUIRED', 'Nomor telepon wajib diisi', 400);
+    }
+    const pricingSettings = await tx.checkoutPricingSetting.findUnique({
+        where: { id: 1 },
+    });
+    if (!pricingSettings) {
+        throw new AppError('CHECKOUT_PRICING_NOT_CONFIGURED', 'Pengaturan harga checkout belum tersedia', 503);
     }
     const orderedItems = [...input.items].sort((left, right) => left.ticketCategoryId.localeCompare(right.ticketCategoryId));
     const orderItems = [];
@@ -206,7 +213,18 @@ const createOrderTransaction = async (actor, input, orderCode, accessToken) => p
             throw new AppError('INSUFFICIENT_POINTS', 'Saldo poin tidak mencukupi', 400);
         }
     }
-    const totalAmount = Math.max(0, subtotal - discountAmount - pointsToUse * POINT_VALUE_RUPIAH);
+    const price = calculateCheckoutPrice({
+        subtotal,
+        discountAmount,
+        pointsDiscountAmount: pointsToUse * POINT_VALUE_RUPIAH,
+        ticketCount: orderItems.reduce((sum, item) => sum + item.quantity, 0),
+        protectionSelected: input.protectionSelected,
+        settings: pricingSettings,
+    });
+    const totalAmount = price.totalAmount;
+    if (totalAmount > MAX_ORDER_AMOUNT) {
+        throw new AppError('ORDER_AMOUNT_TOO_LARGE', 'Total order melebihi batas yang didukung', 400);
+    }
     if (totalAmount === 0) {
         throw new AppError('ZERO_TOTAL_UNSUPPORTED', 'Order tanpa pembayaran belum didukung; sesuaikan voucher atau poin', 400);
     }
@@ -223,6 +241,12 @@ const createOrderTransaction = async (actor, input, orderCode, accessToken) => p
             subtotal,
             discountAmount,
             pointsUsed: pointsToUse,
+            serviceFeeAmount: price.serviceFeeAmount,
+            serviceFeeRateBps: pricingSettings.serviceFeeRateBps,
+            localTaxAmount: price.localTaxAmount,
+            localTaxRateBps: pricingSettings.localTaxRateBps,
+            taxBasis: price.taxBasis,
+            protectionAmount: price.protectionAmount,
             totalAmount,
             expiresAt,
         },
@@ -234,9 +258,34 @@ const createOrderTransaction = async (actor, input, orderCode, accessToken) => p
             expiresAt: true,
         },
     });
-    await tx.orderItem.createMany({
-        data: orderItems.map((item) => ({ ...item, orderId: order.id })),
-    });
+    const createdItems = new Map();
+    for (const item of orderItems) {
+        const createdItem = await tx.orderItem.create({
+            data: { ...item, orderId: order.id },
+        });
+        createdItems.set(item.ticketCategoryId, createdItem);
+    }
+    if (input.attendees.length) {
+        const attendeePositions = new Map();
+        await tx.orderAttendee.createMany({
+            data: input.attendees.map((attendee) => {
+                const item = createdItems.get(attendee.ticketCategoryId);
+                if (!item) {
+                    throw new AppError('ORDER_ATTENDEE_CATEGORY_MISMATCH', 'Kategori pengunjung tidak sesuai dengan order', 400);
+                }
+                const position = attendeePositions.get(item.id) ?? 0;
+                attendeePositions.set(item.id, position + 1);
+                return {
+                    orderId: order.id,
+                    orderItemId: item.id,
+                    position,
+                    fullName: attendee.fullName,
+                    dateOfBirth: new Date(`${attendee.dateOfBirth}T00:00:00.000Z`),
+                    gender: attendee.gender,
+                };
+            }),
+        });
+    }
     if (pointsToUse > 0 && member) {
         const updatedMember = await tx.user.findUniqueOrThrow({
             where: { id: member.id },
@@ -268,6 +317,12 @@ const createOrderTransaction = async (actor, input, orderCode, accessToken) => p
         subtotal,
         discountAmount,
         pointsUsed: pointsToUse,
+        serviceFeeAmount: price.serviceFeeAmount,
+        serviceFeeRateBps: pricingSettings.serviceFeeRateBps,
+        localTaxAmount: price.localTaxAmount,
+        localTaxRateBps: pricingSettings.localTaxRateBps,
+        taxBasis: price.taxBasis,
+        protectionAmount: price.protectionAmount,
         totalAmount: order.totalAmount,
         expiresAt: order.expiresAt,
     };
@@ -354,14 +409,26 @@ export const completeOrderPayment = async (tx, order) => {
         }
     }
     await tx.ticket.createMany({
-        data: order.items.flatMap((item) => Array.from({ length: item.quantity }, () => ({
-            ticketCode: `ETX-${generateTicketCode()}`,
-            qrToken: crypto.randomBytes(24).toString('base64url'),
-            orderId: order.id,
-            orderItemId: item.id,
-            eventId: order.eventId,
-            ticketCategoryId: item.ticketCategoryId,
-        }))),
+        data: order.items.flatMap((item) => {
+            const attendees = item.attendees ?? [];
+            if (attendees.length && attendees.length !== item.quantity) {
+                throw new AppError('ORDER_ATTENDEE_COUNT_MISMATCH', 'Jumlah data pengunjung tidak sesuai dengan tiket order', 500);
+            }
+            return Array.from({ length: item.quantity }, (_, index) => {
+                const attendee = attendees[index];
+                return {
+                    ticketCode: `ETX-${generateTicketCode()}`,
+                    qrToken: crypto.randomBytes(24).toString('base64url'),
+                    orderId: order.id,
+                    orderItemId: item.id,
+                    eventId: order.eventId,
+                    ticketCategoryId: item.ticketCategoryId,
+                    ...(attendee
+                        ? { orderAttendeeId: attendee.id, holderName: attendee.fullName }
+                        : {}),
+                };
+            });
+        }),
     });
     if (!order.userId)
         return;

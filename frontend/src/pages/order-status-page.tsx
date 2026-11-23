@@ -142,10 +142,6 @@ export function OrderStatusPage() {
                 ) : (
                   <span className="flow-muted">Membuat kode QR...</span>
                 )}
-                <details>
-                  <summary>Lihat isi QR / token check-in</summary>
-                  <code>{ticket.qrToken}</code>
-                </details>
               </article>
             ))}
             {qrError && <div className="notice-card notice-error" role="alert">{qrError}</div>}
