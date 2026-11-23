@@ -25,6 +25,7 @@ import { orderTicketsRouter, ticketsRouter, } from './routes/tickets.routes.js';
 import { membersRouter } from './routes/members.routes.js';
 import { voucherManagementRouter, vouchersRouter, } from './routes/vouchers.routes.js';
 import { gateRouter } from './routes/gate.routes.js';
+import { checkoutRouter } from './routes/checkout.routes.js';
 export const app = express();
 app.disable('x-powered-by');
 app.use(helmet());
@@ -59,6 +60,7 @@ app.patch('/api/v1/me', authenticate, validate({ body: updateMeSchema }), asyncH
 app.use('/api/v1/admin/users', adminUsersRouter);
 app.use('/api/v1/admin', adminRouter);
 app.use('/api/v1/events', publicEventsRouter);
+app.use('/api/v1/checkout', checkoutRouter);
 app.use('/api/v1/manage/events', eventsManagementRouter);
 app.use('/api/v1/orders', ordersRouter);
 app.use('/api/v1/orders', orderPaymentsRouter);

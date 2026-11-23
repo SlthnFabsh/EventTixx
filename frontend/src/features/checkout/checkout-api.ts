@@ -1,10 +1,28 @@
 import { apiClient, type ApiResponse } from '../../api/client'
 
-export type CreateGuestOrderInput = {
+export type CreateOrderInput = {
   eventId: string
   items: Array<{ ticketCategoryId: string; quantity: number }>
+  attendees: Array<{
+    ticketCategoryId: string
+    fullName: string
+    dateOfBirth: string
+    gender: 'MALE' | 'FEMALE'
+  }>
+  voucherCode?: string
+  protectionSelected: boolean
   pointsToUse: 0
-  buyer: { name: string; email: string; phone: string }
+  buyer: { name?: string; email?: string; phone?: string }
+}
+
+export type TaxBasis = 'TICKET_SUBTOTAL' | 'AFTER_DISCOUNT' | 'AFTER_SERVICE_FEE'
+
+export type CheckoutPricingSettings = {
+  serviceFeeRateBps: number
+  localTaxRateBps: number
+  taxBasis: TaxBasis
+  protectionEnabled: boolean
+  protectionAmount: number
 }
 
 export type CreatedOrder = {
@@ -13,8 +31,21 @@ export type CreatedOrder = {
   subtotal: number
   discountAmount: number
   pointsUsed: number
+  serviceFeeAmount: number
+  serviceFeeRateBps: number
+  localTaxAmount: number
+  localTaxRateBps: number
+  taxBasis: TaxBasis
+  protectionAmount: number
   totalAmount: number
   expiresAt: string
+}
+
+export type VoucherQuote = {
+  voucherCode: string
+  subtotal: number
+  discountAmount: number
+  totalAfterDiscount: number
 }
 
 export type SnapPayment = {
@@ -45,8 +76,22 @@ export type ResendEmailResult = {
   attempts: number
 }
 
-export const createGuestOrder = async (
-  input: CreateGuestOrderInput,
+export const getCheckoutPricing = async (): Promise<CheckoutPricingSettings> => {
+  const response = await apiClient.get<ApiResponse<CheckoutPricingSettings>>('/checkout/pricing')
+  return response.data.data
+}
+
+export const validateVoucher = async (input: {
+  eventId: string
+  voucherCode: string
+  items: Array<{ ticketCategoryId: string; quantity: number }>
+}): Promise<VoucherQuote> => {
+  const response = await apiClient.post<ApiResponse<VoucherQuote>>('/vouchers/validate', input)
+  return response.data.data
+}
+
+export const createOrder = async (
+  input: CreateOrderInput,
 ): Promise<CreatedOrder> => {
   const response = await apiClient.post<ApiResponse<CreatedOrder>>('/orders', input)
   return response.data.data

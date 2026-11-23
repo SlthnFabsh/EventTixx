@@ -1,12 +1,17 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { getErrorMessage } from '../api/client'
+import { useAuth } from '../features/auth/auth-hook'
 
 export function SiteLayout() {
   const [headerQuery, setHeaderQuery] = useState('')
   const [menu, setMenu] = useState({ open: false, path: '' })
+  const [authMessage, setAuthMessage] = useState('')
   const menuButtonRef = useRef<HTMLButtonElement>(null)
   const location = useLocation()
   const navigate = useNavigate()
+  const { user, signOut } = useAuth()
+  const currentPath = `${location.pathname}${location.search}`
 
   const mobileMenuOpen = menu.open && menu.path === location.pathname
   const setMobileMenuOpen = (open: boolean | ((prev: boolean) => boolean)) => {
@@ -32,6 +37,15 @@ export function SiteLayout() {
     event.preventDefault()
     const trimmed = headerQuery.trim()
     navigate(trimmed ? `/events?q=${encodeURIComponent(trimmed)}` : '/events')
+  }
+
+  const onSignOut = async () => {
+    setAuthMessage('')
+    try {
+      await signOut()
+    } catch (cause) {
+      setAuthMessage(getErrorMessage(cause))
+    }
   }
 
   return (
@@ -64,6 +78,11 @@ export function SiteLayout() {
               <NavLink to="/events" className="lk-nav-link">
                 Jelajahi Event
               </NavLink>
+              {user?.role === 'SUPER_ADMIN' && (
+                <NavLink to="/admin/checkout-pricing" className="lk-nav-link">
+                  Pengaturan Harga
+                </NavLink>
+              )}
             </nav>
           </div>
 
@@ -88,6 +107,14 @@ export function SiteLayout() {
               <span className="lk-guest-dot" aria-hidden="true" />
               <span>Checkout Tanpa Akun</span>
             </Link>
+            {user ? (
+              <>
+                <span className="lk-account-name" title={user.name}>{user.name}</span>
+                <button type="button" className="lk-login-link" onClick={onSignOut}>Keluar</button>
+              </>
+            ) : (
+              <Link to="/login" state={{ from: currentPath }} className="lk-login-link">Masuk</Link>
+            )}
 
             <button
               ref={menuButtonRef}
@@ -130,6 +157,11 @@ export function SiteLayout() {
               <NavLink to="/events" className="lk-mobile-nav-link">
                 Jelajahi Event
               </NavLink>
+              {user?.role === 'SUPER_ADMIN' && (
+                <NavLink to="/admin/checkout-pricing" className="lk-mobile-nav-link">
+                  Pengaturan Harga Checkout
+                </NavLink>
+              )}
             </nav>
             <div className="lk-mobile-guest-tip">
               <strong>Guest Checkout Aktif</strong>
@@ -178,9 +210,9 @@ export function SiteLayout() {
             <div className="lk-footer-col">
               <h4 className="lk-footer-heading">Bantuan & Info</h4>
               <ul className="lk-footer-links">
-                <li><a href="#faq">Tanya Jawab Checkout Tamu</a></li>
+                <li><Link to="/#faq">Tanya Jawab Checkout Tamu</Link></li>
                 <li><Link to="/events">Panduan Pembelian</Link></li>
-                <li><a href="#lokasi">Kota & Venue Populer</a></li>
+                <li><Link to="/events">Cari event dan kota</Link></li>
               </ul>
             </div>
 
@@ -205,6 +237,7 @@ export function SiteLayout() {
           </div>
         </div>
       </footer>
+      {authMessage && <div className="lk-auth-toast" role="alert">{authMessage}</div>}
     </div>
   )
 }

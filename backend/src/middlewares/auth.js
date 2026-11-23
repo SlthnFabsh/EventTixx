@@ -2,7 +2,6 @@ import { verifyAccessToken } from '../lib/jwt.js';
 import { prisma } from '../lib/prisma.js';
 import { hasPermission } from '../lib/rbac.js';
 import { AppError } from '../utils/app-error.js';
-import '../types/auth.js';
 const extractBearerToken = (req) => {
     const header = req.headers.authorization;
     if (!header)

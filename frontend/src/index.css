@@ -15,6 +15,11 @@
   --brand-navy-hover: #0e1d3e;
   --brand-light: #eef7ff;
   --brand-border: #c8e4fc;
+  --brand-soft: #eef7ff;
+  --heading: "Plus Jakarta Sans", sans-serif;
+  --ink: #151416;
+  --muted: #494a4a;
+  --line: #eaedf0;
 
   /* Neutral palette */
   --bg-page: #f8f9fa;
