@@ -5,6 +5,7 @@ import { sendTicketEmail } from '../lib/mailer.js';
 import { prisma } from '../lib/prisma.js';
 import { AppError } from '../utils/app-error.js';
 import { assertOrderAccess } from '../modules/orders/order-access.js';
+import { provisionPaidGuestAccount } from './checkout-account.service.js';
 import { completeOrderPayment, releaseOrderResources, } from './orders.service.js';
 import { getEffectivePaymentStatus, getPaymentAction, resolveMidtransOutcome, verifyMidtransSignature, } from '../modules/payments/payments.logic.js';
 const createSnapClient = () => {
@@ -245,9 +246,9 @@ export const paymentsService = {
                 });
                 if (changed.count === 1) {
                     if (outcome.settled) {
+                        const paidOrder = await provisionPaidGuestAccount(tx, order, env.JWT_REFRESH_SECRET);
                         await completeOrderPayment(tx, {
-                            ...order,
-                            totalAmount: order.totalAmount,
+                            ...paidOrder,
                         });
                     }
                     else {

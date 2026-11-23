@@ -103,9 +103,8 @@ export function SiteLayout() {
           </form>
 
           <div className="lk-header-right">
-            <Link to="/events" className="lk-guest-checkout-pill" title="Beli tiket langsung tanpa perlu daftar akun">
-              <span className="lk-guest-dot" aria-hidden="true" />
-              <span>Checkout Tanpa Akun</span>
+            <Link to="/register" className="lk-register-pill" title="Buat akun customer EventTixx">
+              Daftar
             </Link>
             {user ? (
               <>
@@ -157,6 +156,11 @@ export function SiteLayout() {
               <NavLink to="/events" className="lk-mobile-nav-link">
                 Jelajahi Event
               </NavLink>
+              {!user && (
+                <NavLink to="/register" className="lk-mobile-nav-link">
+                  Daftar
+                </NavLink>
+              )}
               {user?.role === 'SUPER_ADMIN' && (
                 <NavLink to="/admin/checkout-pricing" className="lk-mobile-nav-link">
                   Pengaturan Harga Checkout

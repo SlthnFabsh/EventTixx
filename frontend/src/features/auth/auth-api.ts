@@ -6,8 +6,19 @@ type LoginInput = {
   password: string
 }
 
+export type RegisterInput = {
+  name: string
+  email: string
+  phone?: string
+  password: string
+}
+
 type LoginResult = AuthSession & {
   permissions: string[]
+}
+
+export type RegistrationResult = LoginResult & {
+  emailVerificationSent: boolean
 }
 
 type RefreshResult = {
@@ -15,8 +26,33 @@ type RefreshResult = {
   user: AuthUser
 }
 
+export type VerifyEmailResult = {
+  emailVerified: boolean
+  claimedOrders: number
+}
+
+export type ResendVerificationResult = {
+  sent: boolean
+  attempts: number
+}
+
+export const register = async (input: RegisterInput): Promise<RegistrationResult> => {
+  const response = await apiClient.post<ApiResponse<RegistrationResult>>('/auth/register', input)
+  return response.data.data
+}
+
 export const login = async (input: LoginInput): Promise<LoginResult> => {
   const response = await apiClient.post<ApiResponse<LoginResult>>('/auth/login', input)
+  return response.data.data
+}
+
+export const verifyEmail = async (token: string): Promise<VerifyEmailResult> => {
+  const response = await apiClient.post<ApiResponse<VerifyEmailResult>>('/auth/verify-email', { token })
+  return response.data.data
+}
+
+export const resendVerificationEmail = async (): Promise<ResendVerificationResult> => {
+  const response = await apiClient.post<ApiResponse<ResendVerificationResult>>('/auth/resend-verification')
   return response.data.data
 }
 

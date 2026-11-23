@@ -1,9 +1,10 @@
 import nodemailer from 'nodemailer';
-import QRCode from 'qrcode';
 import { EmailStatus, OrderStatus } from '@prisma/client';
 import { env } from '../config/env.js';
 import { prisma } from './prisma.js';
-import { escapeHtml } from './mailer.logic.js';
+import { createEmailVerificationToken } from './email-verification.js';
+import { decryptCredential } from './credential-cipher.js';
+import { createOrderTicketUrl, escapeHtml } from './mailer.logic.js';
 import { AppError } from '../utils/app-error.js';
 const getSafeErrorMessage = (error) => {
     let message = error instanceof Error ? `${error.name}: ${error.message}` : 'Unknown error';
@@ -35,6 +36,7 @@ export const sendTicketEmail = async (orderId, initialEmailLogId) => {
         where: { id: orderId },
         include: {
             event: { select: { title: true, venueName: true, startAt: true } },
+            user: { select: { id: true, name: true, email: true, emailVerifiedAt: true } },
             items: {
                 include: { ticketCategory: { select: { name: true } } },
             },
@@ -46,13 +48,19 @@ export const sendTicketEmail = async (orderId, initialEmailLogId) => {
     if (!order || order.status !== OrderStatus.PAID || order.tickets.length === 0) {
         throw new AppError('PAID_ORDER_TICKETS_NOT_FOUND', 'Tiket untuk order berbayar tidak ditemukan', 409);
     }
+    const [pendingAccountCredential] = await prisma.$queryRaw`
+      SELECT "encryptedPassword"
+      FROM "pending_account_credentials"
+      WHERE "orderId" = ${order.id}
+      LIMIT 1
+    `;
     const subject = `Tiket Anda untuk ${order.event.title} - ${order.orderCode}`;
     const date = new Intl.DateTimeFormat('id-ID', {
         dateStyle: 'full',
         timeStyle: 'short',
         timeZone: 'Asia/Jakarta',
     }).format(order.event.startAt);
-    const orderUrl = `${env.APP_URL.replace(/\/$/, '')}/tickets/view?token=${encodeURIComponent(order.accessToken)}`;
+    const orderUrl = createOrderTicketUrl(env.APP_URL, order.orderCode, order.accessToken);
     const ticketRows = order.tickets
         .map((ticket) => `
         <tr>
@@ -69,45 +77,9 @@ export const sendTicketEmail = async (orderId, initialEmailLogId) => {
         <li>${escapeHtml(item.ticketCategory.name)} × ${item.quantity}
           — Rp${item.subtotal.toLocaleString('id-ID')}</li>`)
         .join('');
-    const ticketImages = order.tickets
-        .map((ticket) => `
-        <div style="display:inline-block;margin:12px;text-align:center">
-          <img src="cid:${escapeHtml(ticket.ticketCode)}@eventtixx"
-            width="200" height="200" alt="QR ${escapeHtml(ticket.ticketCode)}" />
-          <div>${escapeHtml(ticket.ticketCode)}</div>
-        </div>`)
-        .join('');
     const guestCallout = order.userId
         ? ''
-        : '<p>Daftar akun EventTixx agar dapat menikmati poin untuk pembelian berikutnya.</p>';
-    const html = `
-    <!doctype html>
-    <html lang="id">
-      <body style="margin:0;background:#f3f4f6;font-family:Arial,sans-serif;color:#111827">
-        <div style="max-width:640px;margin:24px auto;padding:24px;background:#fff;border-radius:12px">
-          <h1 style="font-size:24px">Pembayaran berhasil</h1>
-          <p>Pesanan <strong>${escapeHtml(order.orderCode)}</strong> untuk
-            <strong>${escapeHtml(order.event.title)}</strong> sudah dikonfirmasi.</p>
-          <p>${escapeHtml(order.event.venueName)} · ${escapeHtml(date)}</p>
-          <h2 style="font-size:18px">Ringkasan pesanan</h2>
-          <ul>${items}</ul>
-          <p>Total: <strong>Rp${order.totalAmount.toLocaleString('id-ID')}</strong></p>
-          <h2 style="font-size:18px">Tiket Anda</h2>
-          <table style="width:100%;border-collapse:collapse">
-            <thead><tr><th align="left">Kategori</th><th align="left">Kode tiket</th></tr></thead>
-            <tbody>${ticketRows}</tbody>
-          </table>
-          <div style="text-align:center;margin:20px 0">${ticketImages}</div>
-          <p style="text-align:center">
-            <a href="${escapeHtml(orderUrl)}"
-              style="display:inline-block;padding:12px 20px;background:#6d28d9;color:#fff;text-decoration:none;border-radius:8px">
-              Lihat Tiket Online
-            </a>
-          </p>
-          ${guestCallout}
-        </div>
-      </body>
-    </html>`;
+        : '<p>Order ini tetap dapat dibuka sebagai tamu melalui tautan tiket di atas.</p>';
     for (let attempt = 1; attempt <= 3; attempt += 1) {
         const emailLog = attempt === 1 && initialEmailLogId
             ? await prisma.emailLog.findUniqueOrThrow({
@@ -123,24 +95,54 @@ export const sendTicketEmail = async (orderId, initialEmailLogId) => {
                 },
             });
         try {
-            const attachments = await Promise.all(order.tickets.map(async (ticket) => ({
-                filename: `${ticket.ticketCode}.png`,
-                content: await QRCode.toBuffer(ticket.qrToken, {
-                    width: 400,
-                    margin: 2,
-                    errorCorrectionLevel: 'M',
-                }),
-                contentType: 'image/png',
-                contentDisposition: 'inline',
-                cid: `${ticket.ticketCode}@eventtixx`,
-            })));
+            const password = pendingAccountCredential
+                ? decryptCredential(pendingAccountCredential.encryptedPassword, env.JWT_REFRESH_SECRET)
+                : null;
+            const verificationUrl = password && order.user && !order.user.emailVerifiedAt
+                ? `${env.APP_URL.replace(/\/$/, '')}/verify-email?token=${encodeURIComponent(createEmailVerificationToken(order.user))}`
+                : null;
+            const accountDetails = password
+                ? `<h2 style="font-size:18px">Akun EventTixx Anda</h2>
+                  <p>Akun telah dibuat untuk email <strong>${escapeHtml(order.buyerEmail)}</strong>.</p>
+                  <p>Password awal: <strong>${escapeHtml(password)}</strong></p>
+                  ${verificationUrl
+                      ? `<p><a href="${escapeHtml(verificationUrl)}">Verifikasi email akun</a></p>`
+                      : ''}`
+                : '';
+            const html = `
+            <!doctype html>
+            <html lang="id">
+              <body style="margin:0;background:#f3f4f6;font-family:Arial,sans-serif;color:#111827">
+                <div style="max-width:640px;margin:24px auto;padding:24px;background:#fff;border-radius:12px">
+                  <h1 style="font-size:24px">Pembayaran berhasil</h1>
+                  <p>Pesanan <strong>${escapeHtml(order.orderCode)}</strong> untuk
+                    <strong>${escapeHtml(order.event.title)}</strong> sudah dikonfirmasi.</p>
+                  <p>${escapeHtml(order.event.venueName)} · ${escapeHtml(date)}</p>
+                  ${accountDetails}
+                  <h2 style="font-size:18px">Ringkasan pesanan</h2>
+                  <ul>${items}</ul>
+                  <p>Total: <strong>Rp${order.totalAmount.toLocaleString('id-ID')}</strong></p>
+                  <h2 style="font-size:18px">Tiket Anda</h2>
+                  <table style="width:100%;border-collapse:collapse">
+                    <thead><tr><th align="left">Kategori</th><th align="left">Kode tiket</th></tr></thead>
+                    <tbody>${ticketRows}</tbody>
+                  </table>
+                  <p style="text-align:center">
+                    <a href="${escapeHtml(orderUrl)}"
+                      style="display:inline-block;padding:12px 20px;background:#6d28d9;color:#fff;text-decoration:none;border-radius:8px">
+                      Lihat QR Tiket Online
+                    </a>
+                  </p>
+                  ${guestCallout}
+                </div>
+              </body>
+            </html>`;
             const transporter = createTransporter();
             await transporter.sendMail({
                 from: env.MAIL_FROM,
                 to: order.buyerEmail,
                 subject,
                 html,
-                attachments,
             });
         }
         catch (error) {
@@ -162,6 +164,12 @@ export const sendTicketEmail = async (orderId, initialEmailLogId) => {
                 errorMessage: null,
             },
         });
+        if (pendingAccountCredential) {
+            await prisma.$executeRaw`
+              DELETE FROM "pending_account_credentials"
+              WHERE "orderId" = ${order.id}
+            `;
+        }
         return { sent: true, attempts: attempt };
     }
     return { sent: false, attempts: 3 };

@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
-    "test": "node --test test/admin.schemas.test.js test/catalog.service.test.js test/events.service.test.js test/gate.schemas.test.js test/order-access.test.js test/orders.service.test.js test/payments.logic.test.js test/tickets.service.test.js test/vouchers.schemas.test.js",
+    "test": "node --test test/admin.schemas.test.js test/catalog.service.test.js test/checkout-account.service.test.js test/credential-cipher.test.js test/events.service.test.js test/gate.schemas.test.js test/order-access.test.js test/orders.service.test.js test/payments.logic.test.js test/tickets.service.test.js test/vouchers.schemas.test.js",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:seed": "prisma db seed",
