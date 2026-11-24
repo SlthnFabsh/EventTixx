@@ -7,6 +7,7 @@ export type AuthContextValue = {
   signIn: (email: string, password: string) => Promise<void>
   signUp: (input: RegisterInput) => Promise<RegistrationResult>
   signOut: () => Promise<void>
+  updateUser: (user: AuthUser) => void
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null)

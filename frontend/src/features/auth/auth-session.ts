@@ -4,11 +4,13 @@ export type AuthUser = {
   email: string
   phone: string | null
   role: string
+  permissions?: string[]
 }
 
 export type AuthSession = {
   accessToken: string
   user: AuthUser
+  permissions?: string[]
 }
 
 const ACCESS_TOKEN_KEY = 'eventtixx.accessToken'
@@ -30,8 +32,21 @@ export const getStoredUser = (): AuthUser | null => {
 }
 
 export const persistAuthSession = (session: AuthSession) => {
+  const user = {
+    ...session.user,
+    ...(session.permissions ? { permissions: session.permissions } : {}),
+  }
   sessionStorage.setItem(ACCESS_TOKEN_KEY, session.accessToken)
-  sessionStorage.setItem(AUTH_USER_KEY, JSON.stringify(session.user))
+  sessionStorage.setItem(AUTH_USER_KEY, JSON.stringify(user))
+  window.dispatchEvent(new Event(AUTH_SESSION_EVENT))
+}
+
+export const persistAuthUser = (user: AuthUser) => {
+  const currentUser = getStoredUser()
+  sessionStorage.setItem(AUTH_USER_KEY, JSON.stringify({
+    ...user,
+    permissions: user.permissions ?? currentUser?.permissions,
+  }))
   window.dispatchEvent(new Event(AUTH_SESSION_EVENT))
 }
 
@@ -42,3 +57,32 @@ export const clearAuthSession = () => {
 }
 
 export const authSessionEvent = AUTH_SESSION_EVENT
+
+const defaultRolePermissions: Record<string, string[]> = {
+  SUPER_ADMIN: [
+    'event.view_public', 'event.create', 'event.update', 'event.delete',
+    'ticket_category.manage', 'voucher.manage', 'order.create', 'order.view_own',
+    'order.view_event', 'order.view_all', 'ticket.view_own', 'user.manage',
+    'role.manage', 'permission.manage', 'report.view_all', 'report.view_event',
+    'audit_log.view',
+  ],
+  EVENT_MANAGER: [
+    'event.view_public', 'event.create', 'event.update', 'event.delete',
+    'ticket_category.manage', 'voucher.manage', 'order.create', 'order.view_own',
+    'order.view_event', 'ticket.view_own', 'report.view_event',
+  ],
+  GATE_OFFICER: [
+    'event.view_public', 'order.create', 'order.view_own', 'ticket.view_own',
+    'ticket.scan',
+  ],
+  CUSTOMER: [
+    'event.view_public', 'order.create', 'order.view_own', 'ticket.view_own',
+    'point.use',
+  ],
+}
+
+export const hasPermission = (user: AuthUser | null, permissionCode: string) => {
+  if (!user) return false
+  const permissions = user.permissions ?? defaultRolePermissions[user.role] ?? []
+  return permissions.includes(permissionCode)
+}

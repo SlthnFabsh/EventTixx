@@ -56,10 +56,10 @@ export function AdminCheckoutPricingPage() {
   }, [user?.role])
 
   if (!user) {
-    return <Navigate to="/login" state={{ from: '/admin/checkout-pricing' }} replace />
+    return <Navigate to="/login" state={{ from: '/workspace/checkout-pricing' }} replace />
   }
   if (user.role !== 'SUPER_ADMIN') {
-    return <Navigate to="/" replace />
+    return <Navigate to="/workspace" replace />
   }
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {

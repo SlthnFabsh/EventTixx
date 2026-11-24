@@ -1,16 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { getErrorMessage } from '../api/client'
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../features/auth/auth-hook'
 
 export function SiteLayout() {
   const [headerQuery, setHeaderQuery] = useState('')
   const [menu, setMenu] = useState({ open: false, path: '' })
-  const [authMessage, setAuthMessage] = useState('')
   const menuButtonRef = useRef<HTMLButtonElement>(null)
   const location = useLocation()
   const navigate = useNavigate()
-  const { user, signOut } = useAuth()
+  const { user } = useAuth()
   const currentPath = `${location.pathname}${location.search}`
 
   const mobileMenuOpen = menu.open && menu.path === location.pathname
@@ -33,19 +31,14 @@ export function SiteLayout() {
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [mobileMenuOpen, location.pathname])
 
+  if (user && user.role !== 'CUSTOMER') {
+    return <Navigate to="/workspace" replace />
+  }
+
   const onHeaderSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const trimmed = headerQuery.trim()
     navigate(trimmed ? `/events?q=${encodeURIComponent(trimmed)}` : '/events')
-  }
-
-  const onSignOut = async () => {
-    setAuthMessage('')
-    try {
-      await signOut()
-    } catch (cause) {
-      setAuthMessage(getErrorMessage(cause))
-    }
   }
 
   return (
@@ -58,17 +51,7 @@ export function SiteLayout() {
         <div className="lk-header-container">
           <div className="lk-header-left">
             <Link to="/" className="lk-logo" aria-label="EventTixx beranda">
-              <span className="lk-logo-mark" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                  <rect x="3" y="5" width="18" height="14" rx="3" />
-                  <path d="M3 10h18" strokeDasharray="2 2" />
-                  <circle cx="7" cy="15" r="1.2" fill="currentColor" />
-                  <circle cx="17" cy="15" r="1.2" fill="currentColor" />
-                </svg>
-              </span>
-              <span className="lk-logo-text">
-                event<span>tixx</span>
-              </span>
+              <img src="/Logo.webp" alt="EventTixx" className="lk-logo-img" />
             </Link>
 
             <nav className="lk-nav-desktop" aria-label="Kategori dan menu utama">
@@ -78,11 +61,6 @@ export function SiteLayout() {
               <NavLink to="/events" className="lk-nav-link">
                 Jelajahi Event
               </NavLink>
-              {user?.role === 'SUPER_ADMIN' && (
-                <NavLink to="/admin/checkout-pricing" className="lk-nav-link">
-                  Pengaturan Harga
-                </NavLink>
-              )}
             </nav>
           </div>
 
@@ -103,16 +81,15 @@ export function SiteLayout() {
           </form>
 
           <div className="lk-header-right">
-            <Link to="/register" className="lk-register-pill" title="Buat akun customer EventTixx">
-              Daftar
-            </Link>
             {user ? (
-              <>
-                <span className="lk-account-name" title={user.name}>{user.name}</span>
-                <button type="button" className="lk-login-link" onClick={onSignOut}>Keluar</button>
-              </>
+              <Link to="/profile" className="lk-profile-pill">Profil</Link>
             ) : (
-              <Link to="/login" state={{ from: currentPath }} className="lk-login-link">Masuk</Link>
+              <>
+                <Link to="/register" className="lk-register-pill" title="Buat akun customer EventTixx">
+                  Daftar
+                </Link>
+                <Link to="/login" state={{ from: currentPath }} className="lk-login-link">Masuk</Link>
+              </>
             )}
 
             <button
@@ -156,20 +133,23 @@ export function SiteLayout() {
               <NavLink to="/events" className="lk-mobile-nav-link">
                 Jelajahi Event
               </NavLink>
-              {!user && (
+              {user ? (
+                <NavLink to="/profile" className="lk-mobile-nav-link">
+                  Profil
+                </NavLink>
+              ) : (
                 <NavLink to="/register" className="lk-mobile-nav-link">
                   Daftar
                 </NavLink>
               )}
-              {user?.role === 'SUPER_ADMIN' && (
-                <NavLink to="/admin/checkout-pricing" className="lk-mobile-nav-link">
-                  Pengaturan Harga Checkout
-                </NavLink>
-              )}
             </nav>
             <div className="lk-mobile-guest-tip">
-              <strong>Guest Checkout Aktif</strong>
-              <p>Pilih tiket dan langsung bayar dengan aman tanpa wajib register.</p>
+              <strong>{user ? `Halo, ${user.name}` : 'Guest Checkout Aktif'}</strong>
+              <p>
+                {user
+                  ? 'Lihat tiket dan kelola akunmu dari menu Profil.'
+                  : 'Pilih tiket dan langsung bayar tanpa wajib register.'}
+              </p>
             </div>
           </div>
         )}
@@ -184,17 +164,7 @@ export function SiteLayout() {
           <div className="lk-footer-main">
             <div className="lk-footer-col lk-footer-brand-col">
               <Link to="/" className="lk-logo lk-logo-footer" aria-label="EventTixx beranda">
-                <span className="lk-logo-mark" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                    <rect x="3" y="5" width="18" height="14" rx="3" />
-                    <path d="M3 10h18" strokeDasharray="2 2" />
-                    <circle cx="7" cy="15" r="1.2" fill="currentColor" />
-                    <circle cx="17" cy="15" r="1.2" fill="currentColor" />
-                  </svg>
-                </span>
-                <span className="lk-logo-text">
-                  event<span>tixx</span>
-                </span>
+                <img src="/Logo.webp" alt="EventTixx" className="lk-logo-img lk-logo-img-footer" />
               </Link>
               <p className="lk-footer-desc">
                 Platform tiket event dan konser di Indonesia. Temukan acara favoritmu dan beli tiket langsung sebagai tamu tanpa hambatan login.
@@ -241,7 +211,6 @@ export function SiteLayout() {
           </div>
         </div>
       </footer>
-      {authMessage && <div className="lk-auth-toast" role="alert">{authMessage}</div>}
     </div>
   )
 }
