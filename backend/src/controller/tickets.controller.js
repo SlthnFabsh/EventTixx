@@ -3,6 +3,9 @@ import { orderCodeParamsSchema } from '../modules/orders/orders.schemas.js';
 import { ticketsService } from '../services/tickets.service.js';
 import { ticketTokenQuerySchema } from '../modules/tickets/tickets.schemas.js';
 export const ticketsController = {
+    async getMine(req, res) {
+        ok(res, await ticketsService.getMine(req.user.id), 'Riwayat tiket berhasil diambil');
+    },
     async getByToken(req, res) {
         const { token } = ticketTokenQuerySchema.parse(req.query);
         ok(res, await ticketsService.getByAccessToken(token), 'Tiket berhasil diambil');

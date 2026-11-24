@@ -6,6 +6,7 @@ import {
   clearAuthSession,
   getStoredUser,
   persistAuthSession,
+  persistAuthUser,
   type AuthUser,
 } from './auth-session'
 
@@ -20,14 +21,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signIn = useCallback(async (email: string, password: string) => {
     const session = await login({ email, password })
-    persistAuthSession(session)
-    setUser(session.user)
+    const authenticatedUser = { ...session.user, permissions: session.permissions }
+    persistAuthSession({ ...session, user: authenticatedUser })
+    setUser(authenticatedUser)
   }, [])
 
   const signUp = useCallback(async (input: RegisterInput) => {
     const session = await register(input)
-    persistAuthSession(session)
-    setUser(session.user)
+    const authenticatedUser = { ...session.user, permissions: session.permissions }
+    persistAuthSession({ ...session, user: authenticatedUser })
+    setUser(authenticatedUser)
     return session
   }, [])
 
@@ -40,8 +43,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  const updateUser = useCallback((nextUser: AuthUser) => {
+    const updatedUser = {
+      ...nextUser,
+      permissions: nextUser.permissions ?? user?.permissions,
+    }
+    persistAuthUser(updatedUser)
+    setUser(updatedUser)
+  }, [user])
+
   return (
-    <AuthContext.Provider value={{ user, signIn, signUp, signOut }}>
+    <AuthContext.Provider value={{ user, signIn, signUp, signOut, updateUser }}>
       {children}
     </AuthContext.Provider>
   )

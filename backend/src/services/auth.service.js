@@ -178,10 +178,12 @@ export const authService = {
             role: record.user.role.name,
             email: record.user.email,
         });
+        const permissions = await getRolePermissions(record.user.roleId);
         return {
             accessToken: nextAccessToken,
             refreshToken: nextRefreshToken,
             user: formatUser(record.user),
+            permissions,
         };
     },
     async logout(rawToken) {

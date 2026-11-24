@@ -1,0 +1,1103 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
+import { apiClient, getErrorMessage, type ApiResponse } from '../api/client'
+import { useAuth } from '../features/auth/auth-hook'
+import { hasPermission } from '../features/auth/auth-session'
+
+type PageResult<T> = {
+  items: T[]
+  pagination: { page: number; limit: number; total: number; totalPages: number }
+}
+
+type AdminDashboard = {
+  totalRevenue: number
+  orderCounts: Record<string, number>
+  ticketsSold: number
+  topEvents: { eventId: string; title: string; ticketsSold: number }[]
+  revenueTrend: { date: string; revenue: number; orders: number }[]
+}
+
+type ManagedUser = {
+  id: string
+  name: string
+  email: string
+  phone: string | null
+  role: string
+  status: string
+  createdAt: string
+}
+
+type RolePermission = { permission: { code: string; description: string | null } }
+type ManagedRole = {
+  id: number
+  name: string
+  description: string | null
+  permissions: RolePermission[]
+  _count: { users: number }
+}
+type Permission = { id: number; code: string; description: string | null }
+
+type ManagedOrder = {
+  id: string
+  orderCode: string
+  buyerName: string
+  buyerEmail: string
+  totalAmount: number
+  status: string
+  createdAt: string
+  event: { id: string; title: string }
+  payments: { paymentType: string | null; status: string; grossAmount: number }[]
+}
+
+type EmailLog = {
+  id: string
+  toEmail: string
+  subject: string
+  type: string
+  status: string
+  lastError: string | null
+  createdAt: string
+  order: { orderCode: string } | null
+}
+
+type AuditLog = {
+  id: string
+  action: string
+  entity: string
+  entityId: string | null
+  createdAt: string
+  actor: { name: string; email: string } | null
+}
+
+type ManagedEvent = {
+  id: string
+  title: string
+  slug: string
+  city: string
+  venueName: string
+  startAt: string
+  status: string
+}
+
+type ManagedCategory = {
+  id: string
+  name: string
+  price: number
+  quota: number
+  sold: number
+  reserved: number
+  isActive: boolean
+  maxPerOrder: number
+}
+
+type ManagedVoucher = {
+  id: string
+  code: string
+  discountType: 'PERCENT' | 'FIXED'
+  discountValue: number
+  isActive: boolean
+  eventId: string | null
+  startAt: string
+  endAt: string
+}
+
+type GateEvent = {
+  id: string
+  title: string
+  venueName: string
+  startAt: string
+  status: string
+}
+
+type GateStats = { totalTickets: number; checkedIn: number; remaining: number }
+type ScanResult = {
+  result: 'VALID' | 'ALREADY_USED' | 'INVALID' | 'WRONG_EVENT' | 'CANCELLED'
+  ticketCode?: string
+  categoryName?: string
+  holderName?: string
+  usedAt?: string
+  previousOfficer?: string | null
+}
+
+type AdminData = {
+  dashboard: AdminDashboard | null
+  users: PageResult<ManagedUser> | null
+  roles: ManagedRole[] | null
+  permissions: Permission[] | null
+  orders: PageResult<ManagedOrder> | null
+  emailLogs: PageResult<EmailLog> | null
+  auditLogs: PageResult<AuditLog> | null
+}
+
+type ManagerData = {
+  events: ManagedEvent[] | null
+  vouchers: PageResult<ManagedVoucher> | null
+  categories: Record<string, ManagedCategory[]>
+}
+
+const getData = async <T,>(path: string): Promise<T> => {
+  const response = await apiClient.get<ApiResponse<T>>(path)
+  return response.data.data
+}
+
+const getEventCategories = async (events: ManagedEvent[]) => {
+  const entries = await Promise.all(events.map(async (event) => [
+    event.id,
+    await getData<ManagedCategory[]>(`/manage/events/${event.id}/categories`),
+  ] as const))
+  return Object.fromEntries(entries)
+}
+
+const formatCurrency = (amount: number) =>
+  new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(amount)
+
+const formatDate = (value: string) =>
+  new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
+
+const roleLabels: Record<string, string> = {
+  SUPER_ADMIN: 'Super Admin',
+  EVENT_MANAGER: 'Event Manager',
+  GATE_OFFICER: 'Gate Officer',
+  CUSTOMER: 'Customer',
+}
+
+export function StaffWorkspacePage() {
+  const { user } = useAuth()
+  const [adminData, setAdminData] = useState<AdminData | null>(null)
+  const [managerData, setManagerData] = useState<ManagerData | null>(null)
+  const [gateEvents, setGateEvents] = useState<GateEvent[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [reloadKey, setReloadKey] = useState(0)
+  const [selectedRoleId, setSelectedRoleId] = useState<number | null>(null)
+  const [roleDrafts, setRoleDrafts] = useState<Record<number, string[]>>({})
+  const [selectedEventId, setSelectedEventId] = useState('')
+  const [gateStats, setGateStats] = useState<GateStats | null>(null)
+  const [scanResult, setScanResult] = useState<ScanResult | null>(null)
+  const [notice, setNotice] = useState('')
+
+  const reload = () => {
+    setLoading(true)
+    setError('')
+    setReloadKey((key) => key + 1)
+  }
+
+  useEffect(() => {
+    if (!user) return
+    let active = true
+    const load = async () => {
+      try {
+        if (user.role === 'SUPER_ADMIN') {
+          const [dashboard, users, roles, permissions, orders, emailLogs, auditLogs, events, vouchers] = await Promise.all([
+            hasPermission(user, 'report.view_all') ? getData<AdminDashboard>('/admin/dashboard') : null,
+            hasPermission(user, 'user.manage') ? getData<PageResult<ManagedUser>>('/admin/users?page=1&limit=10') : null,
+            hasPermission(user, 'role.manage') && hasPermission(user, 'permission.manage') ? getData<ManagedRole[]>('/admin/roles') : null,
+            hasPermission(user, 'permission.manage') ? getData<Permission[]>('/admin/permissions') : null,
+            hasPermission(user, 'order.view_all') ? getData<PageResult<ManagedOrder>>('/admin/orders?page=1&limit=8') : null,
+            hasPermission(user, 'report.view_all') ? getData<PageResult<EmailLog>>('/admin/email-logs?page=1&limit=5') : null,
+            hasPermission(user, 'audit_log.view') ? getData<PageResult<AuditLog>>('/admin/audit-logs?page=1&limit=5') : null,
+            hasPermission(user, 'event.create') ? getData<ManagedEvent[]>('/manage/events') : null,
+            hasPermission(user, 'voucher.manage') ? getData<PageResult<ManagedVoucher>>('/manage/vouchers?page=1&limit=20') : null,
+          ])
+          const categories = events && hasPermission(user, 'ticket_category.manage')
+            ? await getEventCategories(events)
+            : {}
+          if (active) {
+            setAdminData({ dashboard, users, roles, permissions, orders, emailLogs, auditLogs })
+            setManagerData({ events, vouchers, categories })
+            setSelectedRoleId((current) => current ?? roles?.[0]?.id ?? null)
+            setRoleDrafts(Object.fromEntries((roles ?? []).map((role) => [
+              role.id,
+              role.permissions.map(({ permission }) => permission.code),
+            ])))
+          }
+        } else if (user.role === 'EVENT_MANAGER') {
+          const [events, vouchers] = await Promise.all([
+            hasPermission(user, 'event.create') ? getData<ManagedEvent[]>('/manage/events') : null,
+            hasPermission(user, 'voucher.manage') ? getData<PageResult<ManagedVoucher>>('/manage/vouchers?page=1&limit=20') : null,
+          ])
+          const categories = events && hasPermission(user, 'ticket_category.manage')
+            ? await getEventCategories(events)
+            : {}
+          if (active) setManagerData({ events, vouchers, categories })
+        } else if (user.role === 'GATE_OFFICER') {
+          const events = await getData<GateEvent[]>('/gate/events')
+          if (active) {
+            setGateEvents(events)
+            setSelectedEventId((current) => current || events[0]?.id || '')
+          }
+        }
+      } catch (cause) {
+        if (active) setError(getErrorMessage(cause))
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+    void load()
+    return () => {
+      active = false
+    }
+  }, [user, reloadKey])
+
+  useEffect(() => {
+    if (user?.role !== 'GATE_OFFICER' || !hasPermission(user, 'ticket.scan') || !selectedEventId) {
+      return
+    }
+    let active = true
+    getData<GateStats>(`/gate/events/${selectedEventId}/stats`)
+      .then((stats) => {
+        if (active) setGateStats(stats)
+      })
+      .catch((cause: unknown) => {
+        if (active) setError(getErrorMessage(cause))
+      })
+    return () => {
+      active = false
+    }
+  }, [selectedEventId, user, reloadKey])
+
+  if (!user) return null
+
+  return (
+    <div className="workspace-page">
+      {user.role === 'SUPER_ADMIN' && (
+        <>
+        <SuperAdminWorkspace
+          data={adminData}
+          loading={loading}
+          error={error}
+          notice={notice}
+          setNotice={setNotice}
+          selectedRoleId={selectedRoleId}
+          setSelectedRoleId={setSelectedRoleId}
+          roleDrafts={roleDrafts}
+          setRoleDrafts={setRoleDrafts}
+          onReload={reload}
+        />
+        {managerData && (
+          <EventManagerWorkspace
+            data={managerData}
+            loading={loading}
+            error={error}
+            onReload={reload}
+          />
+        )}
+        </>
+      )}
+      {user.role === 'EVENT_MANAGER' && (
+        <EventManagerWorkspace
+          data={managerData}
+          loading={loading}
+          error={error}
+          onReload={reload}
+        />
+      )}
+      {user.role === 'GATE_OFFICER' && (
+        <GateWorkspace
+          events={gateEvents}
+          selectedEventId={selectedEventId}
+          setSelectedEventId={setSelectedEventId}
+          stats={gateStats}
+          setGateStats={setGateStats}
+          scanResult={scanResult}
+          setScanResult={setScanResult}
+          loading={loading}
+          error={error}
+          onReload={reload}
+        />
+      )}
+    </div>
+  )
+}
+
+type AdminWorkspaceProps = {
+  data: AdminData | null
+  loading: boolean
+  error: string
+  notice: string
+  setNotice: (notice: string) => void
+  selectedRoleId: number | null
+  setSelectedRoleId: (id: number) => void
+  roleDrafts: Record<number, string[]>
+  setRoleDrafts: (drafts: Record<number, string[]>) => void
+  onReload: () => void
+}
+
+function SuperAdminWorkspace({
+  data,
+  loading,
+  error,
+  notice,
+  setNotice,
+  selectedRoleId,
+  setSelectedRoleId,
+  roleDrafts,
+  setRoleDrafts,
+  onReload,
+}: AdminWorkspaceProps) {
+  const { user, updateUser } = useAuth()
+  const [staffName, setStaffName] = useState('')
+  const [staffEmail, setStaffEmail] = useState('')
+  const [staffPhone, setStaffPhone] = useState('')
+  const [staffPassword, setStaffPassword] = useState('')
+  const [staffRole, setStaffRole] = useState<'EVENT_MANAGER' | 'GATE_OFFICER'>('EVENT_MANAGER')
+  const [saving, setSaving] = useState(false)
+  const [actionError, setActionError] = useState('')
+
+  const createStaff = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setSaving(true)
+    setActionError('')
+    setNotice('')
+    try {
+      await apiClient.post('/admin/users', {
+        name: staffName,
+        email: staffEmail,
+        ...(staffPhone ? { phone: staffPhone } : {}),
+        password: staffPassword,
+        role: staffRole,
+      })
+      setStaffName('')
+      setStaffEmail('')
+      setStaffPhone('')
+      setStaffPassword('')
+      setNotice('Akun staff berhasil dibuat.')
+      onReload()
+    } catch (cause) {
+      setActionError(getErrorMessage(cause))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const setUserStatus = async (staff: ManagedUser) => {
+    setActionError('')
+    setNotice('')
+    try {
+      await apiClient.patch(`/admin/users/${staff.id}`, {
+        status: staff.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE',
+      })
+      setNotice(`Status ${staff.name} berhasil diperbarui.`)
+      onReload()
+    } catch (cause) {
+      setActionError(getErrorMessage(cause))
+    }
+  }
+
+  const saveRolePermissions = async () => {
+    if (!selectedRoleId) return
+    setSaving(true)
+    setActionError('')
+    setNotice('')
+    try {
+      await apiClient.patch(`/admin/roles/${selectedRoleId}`, {
+        permissionCodes: roleDrafts[selectedRoleId] ?? [],
+      })
+      if (user && selectedRole?.name === user.role) {
+        updateUser({ ...user, permissions: roleDrafts[selectedRoleId] ?? [] })
+      }
+      setNotice('Permission role berhasil diperbarui.')
+      onReload()
+    } catch (cause) {
+      setActionError(getErrorMessage(cause))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const resendEmail = async (emailLogId: string) => {
+    setActionError('')
+    setNotice('')
+    try {
+      const response = await apiClient.post<ApiResponse<{ sent: boolean }>>(
+        `/admin/email-logs/${emailLogId}/resend`,
+      )
+      setNotice(response.data.data.sent ? 'Email berhasil dikirim ulang.' : 'Email belum berhasil dikirim ulang.')
+      onReload()
+    } catch (cause) {
+      setActionError(getErrorMessage(cause))
+    }
+  }
+
+  const selectedRole = data?.roles?.find((role) => role.id === selectedRoleId)
+  const paidOrders = data?.dashboard?.orderCounts.PAID ?? 0
+  const visibleUsers = data?.users?.items ?? []
+  const visibleOrders = data?.orders?.items ?? []
+  const visibleEmailLogs = data?.emailLogs?.items ?? []
+  const visibleAuditLogs = data?.auditLogs?.items ?? []
+  const visibleRoles = data?.roles ?? []
+  const visiblePermissions = data?.permissions ?? []
+
+  return (
+    <>
+      <header className="workspace-page-heading" id="overview">
+        <div>
+          <span className="workspace-eyebrow">PUSAT KENDALI</span>
+          <h1>Ringkasan sistem</h1>
+          <p>Kelola akses staf dan pantau transaksi. Pembayaran diproses otomatis oleh Midtrans, tanpa approval manual.</p>
+        </div>
+        <span className="workspace-user-chip">{user?.email}</span>
+      </header>
+
+      {loading && <p className="workspace-message" role="status">Memuat data operasional...</p>}
+      {error && <div className="workspace-alert workspace-alert-error" role="alert">{error}</div>}
+      {actionError && <div className="workspace-alert workspace-alert-error" role="alert">{actionError}</div>}
+      {notice && <div className="workspace-alert workspace-alert-success" role="status">{notice}</div>}
+
+      {data?.dashboard && (
+          <section className="workspace-metrics" aria-label="Ringkasan transaksi">
+            <article className="workspace-metric">
+              <span>Total pendapatan</span>
+              <strong>{formatCurrency(data.dashboard.totalRevenue)}</strong>
+              <small>Order berstatus PAID</small>
+            </article>
+            <article className="workspace-metric">
+              <span>Order lunas</span>
+              <strong>{paidOrders}</strong>
+              <small>{data.dashboard.orderCounts.PENDING ?? 0} menunggu pembayaran</small>
+            </article>
+            <article className="workspace-metric">
+              <span>Tiket terjual</span>
+              <strong>{data.dashboard.ticketsSold}</strong>
+              <small>Tiket aktif dan sudah digunakan</small>
+            </article>
+            {data.users && <article className="workspace-metric">
+              <span>Akun terpantau</span>
+              <strong>{data.users.pagination.total}</strong>
+              <small>Seluruh role</small>
+            </article>}
+          </section>
+      )}
+
+      {data?.users && (
+          <section className="workspace-panel" id="users">
+            <div className="workspace-section-heading">
+              <div>
+                <span className="workspace-eyebrow">AKSES SISTEM</span>
+                <h2>Pengguna dan akun staff</h2>
+                <p>Akun Event Manager dan Gate Officer dibuat oleh Super Admin.</p>
+              </div>
+            </div>
+            <form className="workspace-form-grid" onSubmit={createStaff}>
+              <label>
+                Nama staff
+                <input value={staffName} onChange={(event) => setStaffName(event.target.value)} minLength={2} maxLength={100} required />
+              </label>
+              <label>
+                Email
+                <input type="email" value={staffEmail} onChange={(event) => setStaffEmail(event.target.value)} required />
+              </label>
+              <label>
+                Nomor telepon
+                <input value={staffPhone} onChange={(event) => setStaffPhone(event.target.value)} inputMode="tel" />
+              </label>
+              <label>
+                Password awal
+                <input type="password" value={staffPassword} onChange={(event) => setStaffPassword(event.target.value)} minLength={8} required />
+              </label>
+              <label>
+                Role
+                <select value={staffRole} onChange={(event) => setStaffRole(event.target.value as typeof staffRole)}>
+                  <option value="EVENT_MANAGER">Event Manager</option>
+                  <option value="GATE_OFFICER">Gate Officer</option>
+                </select>
+              </label>
+              <button className="workspace-button workspace-button-primary" type="submit" disabled={saving}>
+                {saving ? 'Membuat akun...' : 'Buat akun staff'}
+              </button>
+            </form>
+            <div className="workspace-table-wrap">
+              <table className="workspace-table">
+                <thead><tr><th>Nama</th><th>Email</th><th>Role</th><th>Status</th><th>Aksi</th></tr></thead>
+                <tbody>
+                  {visibleUsers.map((staff) => (
+                    <tr key={staff.id}>
+                      <td>{staff.name}</td>
+                      <td>{staff.email}</td>
+                      <td>{roleLabels[staff.role] ?? staff.role}</td>
+                      <td><span className={`workspace-status status-${staff.status.toLowerCase()}`}>{staff.status}</span></td>
+                      <td>
+                        <button
+                          className="workspace-text-button"
+                          type="button"
+                          disabled={staff.id === user?.id}
+                          onClick={() => void setUserStatus(staff)}
+                        >
+                          {staff.status === 'ACTIVE' ? 'Nonaktifkan' : 'Aktifkan'}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                  {visibleUsers.length === 0 && <tr><td colSpan={5}>Belum ada akun pada hasil ini.</td></tr>}
+                </tbody>
+              </table>
+            </div>
+          </section>
+      )}
+
+      {data?.roles && data.permissions && (
+          <section className="workspace-panel" id="roles">
+            <div className="workspace-section-heading">
+              <div>
+                <span className="workspace-eyebrow">OTORISASI</span>
+                <h2>Role dan permission</h2>
+                <p>Hak akses API tetap divalidasi backend pada setiap permintaan.</p>
+              </div>
+              <label className="workspace-role-select">
+                Role yang dikelola
+                <select
+                  value={selectedRoleId ?? ''}
+                  onChange={(event) => setSelectedRoleId(Number(event.target.value))}
+                >
+                  {visibleRoles.map((role) => <option key={role.id} value={role.id}>{roleLabels[role.name] ?? role.name}</option>)}
+                </select>
+              </label>
+            </div>
+            {selectedRole && (
+              <>
+                <p className="workspace-role-description">
+                  {selectedRole.description || 'Tidak ada deskripsi.'} · {selectedRole._count.users} akun
+                </p>
+                <div className="workspace-permission-grid">
+                  {visiblePermissions.map((permission) => {
+                    const checked = (roleDrafts[selectedRole.id] ?? []).includes(permission.code)
+                    return (
+                      <label key={permission.code} className="workspace-permission">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => setRoleDrafts({
+                            ...roleDrafts,
+                            [selectedRole.id]: checked
+                              ? (roleDrafts[selectedRole.id] ?? []).filter((code) => code !== permission.code)
+                              : [...(roleDrafts[selectedRole.id] ?? []), permission.code],
+                          })}
+                        />
+                        <span><strong>{permission.code}</strong><small>{permission.description}</small></span>
+                      </label>
+                    )
+                  })}
+                </div>
+                <button className="workspace-button workspace-button-primary" type="button" disabled={saving} onClick={() => void saveRolePermissions()}>
+                  {saving ? 'Menyimpan...' : 'Simpan permission'}
+                </button>
+              </>
+            )}
+          </section>
+      )}
+
+      {data?.orders && (
+          <section className="workspace-panel" id="orders">
+            <div className="workspace-section-heading">
+              <div>
+                <span className="workspace-eyebrow">MONITORING</span>
+                <h2>Transaksi terbaru</h2>
+                <p>Informasi transaksi hanya untuk pemantauan, tidak ada aksi approve atau reject.</p>
+              </div>
+            </div>
+            <div className="workspace-table-wrap">
+              <table className="workspace-table">
+                <thead><tr><th>Kode order</th><th>Pembeli</th><th>Event</th><th>Total</th><th>Status</th><th>Dibuat</th></tr></thead>
+                <tbody>
+                  {visibleOrders.map((order) => (
+                    <tr key={order.id}>
+                      <td>{order.orderCode}</td><td>{order.buyerName}<small>{order.buyerEmail}</small></td>
+                      <td>{order.event.title}</td><td>{formatCurrency(order.totalAmount)}</td>
+                      <td><span className={`workspace-status status-${order.status.toLowerCase()}`}>{order.status}</span></td>
+                      <td>{formatDate(order.createdAt)}</td>
+                    </tr>
+                  ))}
+                  {visibleOrders.length === 0 && <tr><td colSpan={6}>Belum ada transaksi.</td></tr>}
+                </tbody>
+              </table>
+            </div>
+          </section>
+      )}
+
+      {(data?.emailLogs || data?.auditLogs) && (
+          <section className="workspace-two-column">
+            {data.emailLogs && <div className="workspace-panel" id="email-logs">
+              <div className="workspace-section-heading">
+                <div><span className="workspace-eyebrow">PENGIRIMAN</span><h2>Email log</h2></div>
+              </div>
+              <div className="workspace-list">
+                {visibleEmailLogs.map((log) => (
+                  <article className="workspace-list-row" key={log.id}>
+                    <div><strong>{log.subject}</strong><span>{log.toEmail} · {log.type}</span><small>{formatDate(log.createdAt)}</small></div>
+                    <div className="workspace-row-actions">
+                      <span className={`workspace-status status-${log.status.toLowerCase()}`}>{log.status}</span>
+                      {log.status === 'FAILED' && (
+                        <button className="workspace-text-button" type="button" onClick={() => void resendEmail(log.id)}>Kirim ulang</button>
+                      )}
+                    </div>
+                  </article>
+                ))}
+                {visibleEmailLogs.length === 0 && <p className="workspace-empty">Belum ada catatan email.</p>}
+              </div>
+            </div>}
+            {data.auditLogs && <div className="workspace-panel" id="audit-logs">
+              <div className="workspace-section-heading">
+                <div><span className="workspace-eyebrow">JEJAK AKSI</span><h2>Audit log</h2></div>
+              </div>
+              <div className="workspace-list">
+                {visibleAuditLogs.map((log) => (
+                  <article className="workspace-list-row" key={log.id}>
+                    <div><strong>{log.action}</strong><span>{log.entity}{log.entityId ? ` · ${log.entityId}` : ''}</span><small>{log.actor?.name ?? 'Sistem'} · {formatDate(log.createdAt)}</small></div>
+                  </article>
+                ))}
+                {visibleAuditLogs.length === 0 && <p className="workspace-empty">Belum ada catatan audit.</p>}
+              </div>
+            </div>}
+          </section>
+      )}
+
+      {user?.role === 'SUPER_ADMIN' && <section className="workspace-panel workspace-pricing-callout">
+            <div>
+              <span className="workspace-eyebrow">KONFIGURASI</span>
+              <h2>Harga checkout</h2>
+              <p>Atur service fee, pajak, dan proteksi untuk order baru.</p>
+            </div>
+            <Link className="workspace-button workspace-button-primary" to="/workspace/checkout-pricing">Buka pengaturan</Link>
+          </section>}
+    </>
+  )
+}
+
+type EventManagerWorkspaceProps = {
+  data: ManagerData | null
+  loading: boolean
+  error: string
+  onReload: () => void
+}
+
+function EventManagerWorkspace({ data, loading, error, onReload }: EventManagerWorkspaceProps) {
+  const { user } = useAuth()
+  const [title, setTitle] = useState('')
+  const [venueName, setVenueName] = useState('')
+  const [city, setCity] = useState('')
+  const [startAt, setStartAt] = useState('')
+  const [description, setDescription] = useState('')
+  const [voucherCode, setVoucherCode] = useState('')
+  const [voucherEventId, setVoucherEventId] = useState('')
+  const [discountType, setDiscountType] = useState<'PERCENT' | 'FIXED'>('PERCENT')
+  const [discountValue, setDiscountValue] = useState('10')
+  const [voucherStartAt, setVoucherStartAt] = useState('')
+  const [voucherEndAt, setVoucherEndAt] = useState('')
+  const [categoryEventId, setCategoryEventId] = useState('')
+  const [categoryName, setCategoryName] = useState('')
+  const [categoryPrice, setCategoryPrice] = useState('0')
+  const [categoryQuota, setCategoryQuota] = useState('100')
+  const [categoryMaxPerOrder, setCategoryMaxPerOrder] = useState('5')
+  const [saving, setSaving] = useState(false)
+  const [actionError, setActionError] = useState('')
+  const [notice, setNotice] = useState('')
+
+  const createEvent = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setSaving(true)
+    setActionError('')
+    setNotice('')
+    try {
+      await apiClient.post('/manage/events', {
+        title,
+        venueName,
+        city,
+        startAt: new Date(startAt).toISOString(),
+        ...(description.trim() ? { description: description.trim() } : {}),
+      })
+      setTitle('')
+      setVenueName('')
+      setCity('')
+      setStartAt('')
+      setDescription('')
+      setNotice('Event berhasil dibuat sebagai draft.')
+      onReload()
+    } catch (cause) {
+      setActionError(getErrorMessage(cause))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const createVoucher = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setSaving(true)
+    setActionError('')
+    setNotice('')
+    try {
+      await apiClient.post('/manage/vouchers', {
+        code: voucherCode,
+        eventId: activeVoucherEventId,
+        discountType,
+        discountValue: Number(discountValue),
+        startAt: new Date(voucherStartAt).toISOString(),
+        endAt: new Date(voucherEndAt).toISOString(),
+        isActive: true,
+        memberOnly: false,
+        minPurchase: 0,
+      })
+      setVoucherCode('')
+      setNotice('Voucher berhasil dibuat.')
+      onReload()
+    } catch (cause) {
+      setActionError(getErrorMessage(cause))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const createCategory = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!activeCategoryEventId) return
+    setSaving(true)
+    setActionError('')
+    setNotice('')
+    try {
+      await apiClient.post(`/manage/events/${activeCategoryEventId}/categories`, {
+        name: categoryName,
+        price: Number(categoryPrice),
+        quota: Number(categoryQuota),
+        maxPerOrder: Number(categoryMaxPerOrder),
+      })
+      setCategoryName('')
+      setNotice('Kategori tiket berhasil dibuat.')
+      onReload()
+    } catch (cause) {
+      setActionError(getErrorMessage(cause))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const updateEventStatus = async (eventId: string, status: string) => {
+    setActionError('')
+    setNotice('')
+    try {
+      await apiClient.patch(`/manage/events/${eventId}`, { status })
+      setNotice(`Status event diperbarui menjadi ${status}.`)
+      onReload()
+    } catch (cause) {
+      setActionError(getErrorMessage(cause))
+    }
+  }
+
+  const activeVoucherEventId = voucherEventId || data?.events?.[0]?.id || ''
+  const activeCategoryEventId = categoryEventId || data?.events?.[0]?.id || ''
+  const events = data?.events ?? []
+  const vouchers = data?.vouchers?.items ?? []
+  const categoryEvents = events.filter((event) => data?.categories[event.id] !== undefined)
+
+  return (
+    <>
+      <header className="workspace-page-heading" id="overview">
+        <div>
+          <span className="workspace-eyebrow">OPERASIONAL EVENT</span>
+          {user?.role === 'SUPER_ADMIN'
+            ? <h2 className="workspace-secondary-heading">Pengelolaan event</h2>
+            : <h1>Kelola event Anda</h1>}
+          <p>{user?.role === 'SUPER_ADMIN'
+            ? 'Kelola event dan voucher di seluruh sistem.'
+            : 'Event Manager hanya melihat dan mengelola event yang dibuat oleh akunnya sendiri.'}</p>
+        </div>
+      </header>
+      {loading && <p className="workspace-message" role="status">Memuat event dan voucher...</p>}
+      {error && <div className="workspace-alert workspace-alert-error" role="alert">{error}</div>}
+      {actionError && <div className="workspace-alert workspace-alert-error" role="alert">{actionError}</div>}
+      {notice && <div className="workspace-alert workspace-alert-success" role="status">{notice}</div>}
+      {data && (
+        <>
+          <section className="workspace-metrics workspace-metrics-compact">
+            {data.events && <article className="workspace-metric">
+              <span>{user?.role === 'SUPER_ADMIN' ? 'Event terdaftar' : 'Event dikelola'}</span>
+              <strong>{data.events.length}</strong>
+              <small>{user?.role === 'SUPER_ADMIN' ? 'Semua event' : 'Event milik akun ini'}</small>
+            </article>}
+            {data.vouchers && <article className="workspace-metric"><span>Voucher</span><strong>{data.vouchers.pagination.total}</strong><small>Voucher yang dibuat</small></article>}
+          </section>
+          {data.events && <section className="workspace-panel" id="events">
+            <div className="workspace-section-heading">
+              <div><span className="workspace-eyebrow">KATALOG EVENT</span><h2>Event yang dikelola</h2></div>
+            </div>
+            <div className="workspace-event-list">
+              {events.map((event) => (
+                <article className="workspace-event-card" key={event.id}>
+                  <div>
+                    <span className={`workspace-status status-${event.status.toLowerCase()}`}>{event.status}</span>
+                    <h3>{event.title}</h3>
+                    <p>{event.venueName}, {event.city}</p>
+                    <small>{formatDate(event.startAt)}</small>
+                    {hasPermission(user, 'event.update') && <div className="workspace-event-actions">
+                      {event.status === 'DRAFT' && (
+                        <button
+                          className="workspace-text-button"
+                          type="button"
+                          disabled={!data.categories[event.id]?.some((category) => category.isActive)}
+                          onClick={() => void updateEventStatus(event.id, 'PUBLISHED')}
+                        >
+                          Publikasikan
+                        </button>
+                      )}
+                      {event.status === 'PUBLISHED' && (
+                        <button className="workspace-text-button" type="button" onClick={() => void updateEventStatus(event.id, 'ONGOING')}>
+                          Mulai event
+                        </button>
+                      )}
+                      {event.status === 'ONGOING' && (
+                        <button className="workspace-text-button" type="button" onClick={() => void updateEventStatus(event.id, 'FINISHED')}>
+                          Selesaikan event
+                        </button>
+                      )}
+                      {['DRAFT', 'PUBLISHED', 'ONGOING'].includes(event.status) && (
+                        <button className="workspace-text-button workspace-danger-button" type="button" onClick={() => void updateEventStatus(event.id, 'CANCELLED')}>
+                          Batalkan
+                        </button>
+                      )}
+                    </div>}
+                    {event.status === 'DRAFT' && !data.categories[event.id]?.some((category) => category.isActive) && (
+                      <small>Tambahkan kategori tiket aktif untuk mempublikasikan event.</small>
+                    )}
+                  </div>
+                  <span className="workspace-event-slug">{event.slug}</span>
+                </article>
+              ))}
+              {events.length === 0 && <p className="workspace-empty">Belum ada event. Buat draft event pertama Anda.</p>}
+            </div>
+            {hasPermission(user, 'event.create') && <form className="workspace-form-grid" onSubmit={createEvent}>
+              <label>Nama event<input value={title} onChange={(event) => setTitle(event.target.value)} minLength={3} maxLength={200} required /></label>
+              <label>Venue<input value={venueName} onChange={(event) => setVenueName(event.target.value)} minLength={2} required /></label>
+              <label>Kota<input value={city} onChange={(event) => setCity(event.target.value)} minLength={2} required /></label>
+              <label>Waktu mulai<input type="datetime-local" value={startAt} onChange={(event) => setStartAt(event.target.value)} required /></label>
+              <label className="workspace-field-wide">Deskripsi<textarea value={description} onChange={(event) => setDescription(event.target.value)} maxLength={10000} rows={3} /></label>
+              <button className="workspace-button workspace-button-primary" type="submit" disabled={saving}>{saving ? 'Membuat event...' : 'Buat draft event'}</button>
+            </form>}
+            {hasPermission(user, 'ticket_category.manage') && categoryEvents.length > 0 && (
+              <div className="workspace-category-manager">
+                <div className="workspace-section-heading">
+                  <div><span className="workspace-eyebrow">KATEGORI TIKET</span><h2>Atur tiket event</h2></div>
+                  <label className="workspace-role-select">
+                    Event
+                    <select value={activeCategoryEventId} onChange={(event) => setCategoryEventId(event.target.value)}>
+                      {categoryEvents.map((event) => <option key={event.id} value={event.id}>{event.title}</option>)}
+                    </select>
+                  </label>
+                </div>
+                <div className="workspace-category-list">
+                  {(data.categories[activeCategoryEventId] ?? []).map((category) => (
+                    <div className="workspace-category-row" key={category.id}>
+                      <strong>{category.name}</strong>
+                      <span>{formatCurrency(category.price)}</span>
+                      <span>{category.sold + category.reserved} / {category.quota} terpakai atau dipesan</span>
+                      <span>{category.isActive ? 'Aktif' : 'Nonaktif'}</span>
+                    </div>
+                  ))}
+                  {(data.categories[activeCategoryEventId] ?? []).length === 0 && (
+                    <p className="workspace-empty">Belum ada kategori tiket untuk event ini.</p>
+                  )}
+                </div>
+                <form className="workspace-form-grid" onSubmit={createCategory}>
+                  <label>Nama kategori<input value={categoryName} onChange={(event) => setCategoryName(event.target.value)} maxLength={100} required /></label>
+                  <label>Harga tiket (Rp)<input type="number" min={0} value={categoryPrice} onChange={(event) => setCategoryPrice(event.target.value)} required /></label>
+                  <label>Kuota<input type="number" min={0} value={categoryQuota} onChange={(event) => setCategoryQuota(event.target.value)} required /></label>
+                  <label>Maksimal per order<input type="number" min={1} max={100} value={categoryMaxPerOrder} onChange={(event) => setCategoryMaxPerOrder(event.target.value)} required /></label>
+                  <button className="workspace-button workspace-button-primary" type="submit" disabled={saving}>{saving ? 'Membuat kategori...' : 'Tambah kategori'}</button>
+                </form>
+              </div>
+            )}
+          </section>}
+          {data.vouchers && <section className="workspace-panel" id="vouchers">
+            <div className="workspace-section-heading">
+              <div>
+                <span className="workspace-eyebrow">PROMOSI</span>
+                <h2>Voucher event</h2>
+                <p>{user?.role === 'EVENT_MANAGER'
+                  ? 'Voucher hanya dapat dipakai pada event yang dikelola akun ini.'
+                  : 'Pilih event yang terkait dengan voucher.'}</p>
+              </div>
+            </div>
+            <div className="workspace-table-wrap">
+              <table className="workspace-table">
+                <thead><tr><th>Kode</th><th>Event</th><th>Diskon</th><th>Status</th><th>Periode</th></tr></thead>
+                <tbody>
+                  {vouchers.map((voucher) => (
+                    <tr key={voucher.id}>
+                      <td>{voucher.code}</td>
+                      <td>{events.find((event) => event.id === voucher.eventId)?.title ?? 'Event tidak ditemukan'}</td>
+                      <td>{voucher.discountType === 'PERCENT' ? `${voucher.discountValue}%` : formatCurrency(voucher.discountValue)}</td>
+                      <td><span className={`workspace-status ${voucher.isActive ? 'status-active' : 'status-suspended'}`}>{voucher.isActive ? 'ACTIVE' : 'NONAKTIF'}</span></td>
+                      <td>{formatDate(voucher.startAt)}<small>{formatDate(voucher.endAt)}</small></td>
+                    </tr>
+                  ))}
+                  {vouchers.length === 0 && <tr><td colSpan={5}>Belum ada voucher untuk event ini.</td></tr>}
+                </tbody>
+              </table>
+            </div>
+            {events.length > 0 ? (
+              <form className="workspace-form-grid" onSubmit={createVoucher}>
+                <label>Kode voucher<input value={voucherCode} onChange={(event) => setVoucherCode(event.target.value)} minLength={3} maxLength={32} required /></label>
+                <label>Event
+                  <select value={activeVoucherEventId} onChange={(event) => setVoucherEventId(event.target.value)} required>
+                    {events.map((event) => <option key={event.id} value={event.id}>{event.title}</option>)}
+                  </select>
+                </label>
+                <label>Jenis diskon
+                  <select value={discountType} onChange={(event) => setDiscountType(event.target.value as typeof discountType)}>
+                    <option value="PERCENT">Persentase</option><option value="FIXED">Nominal rupiah</option>
+                  </select>
+                </label>
+                <label>Nilai diskon<input type="number" min={1} max={discountType === 'PERCENT' ? 100 : undefined} value={discountValue} onChange={(event) => setDiscountValue(event.target.value)} required /></label>
+                <label>Mulai<input type="datetime-local" value={voucherStartAt} onChange={(event) => setVoucherStartAt(event.target.value)} required /></label>
+                <label>Berakhir<input type="datetime-local" value={voucherEndAt} onChange={(event) => setVoucherEndAt(event.target.value)} required /></label>
+                <button className="workspace-button workspace-button-primary" type="submit" disabled={saving}>{saving ? 'Membuat voucher...' : 'Buat voucher'}</button>
+              </form>
+            ) : (
+              <p className="workspace-hint">Buat event terlebih dahulu sebelum menambahkan voucher.</p>
+            )}
+          </section>}
+        </>
+      )}
+    </>
+  )
+}
+
+type GateWorkspaceProps = {
+  events: GateEvent[]
+  selectedEventId: string
+  setSelectedEventId: (id: string) => void
+  stats: GateStats | null
+  setGateStats: (stats: GateStats | null) => void
+  scanResult: ScanResult | null
+  setScanResult: (result: ScanResult | null) => void
+  loading: boolean
+  error: string
+  onReload: () => void
+}
+
+function GateWorkspace({
+  events,
+  selectedEventId,
+  setSelectedEventId,
+  stats,
+  setGateStats,
+  scanResult,
+  setScanResult,
+  loading,
+  error,
+  onReload,
+}: GateWorkspaceProps) {
+  const [ticketCode, setTicketCode] = useState('')
+  const [scanning, setScanning] = useState(false)
+  const [scanError, setScanError] = useState('')
+
+  const submitScan = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!selectedEventId) return
+    setScanning(true)
+    setScanError('')
+    setScanResult(null)
+    try {
+      const response = await apiClient.post<ApiResponse<ScanResult>>('/gate/scan-manual', {
+        eventId: selectedEventId,
+        ticketCode: ticketCode.trim().toUpperCase(),
+      })
+      setScanResult(response.data.data)
+      setTicketCode('')
+      onReload()
+    } catch (cause) {
+      setScanError(getErrorMessage(cause))
+    } finally {
+      setScanning(false)
+    }
+  }
+
+  const resultLabels: Record<ScanResult['result'], string> = {
+    VALID: 'Tiket valid. Pemegang dapat masuk.',
+    ALREADY_USED: 'Tiket sudah pernah digunakan.',
+    INVALID: 'Kode tiket tidak ditemukan.',
+    WRONG_EVENT: 'Tiket ini bukan untuk event yang dipilih.',
+    CANCELLED: 'Tiket telah dibatalkan.',
+  }
+
+  return (
+    <>
+      <header className="workspace-page-heading" id="overview">
+        <div>
+          <span className="workspace-eyebrow">VALIDASI MASUK</span>
+          <h1>Pemeriksaan tiket</h1>
+          <p>Hanya event yang ditugaskan kepada akun Gate Officer ini yang dapat diperiksa.</p>
+        </div>
+      </header>
+      {loading && <p className="workspace-message" role="status">Memuat event penugasan...</p>}
+      {error && <div className="workspace-alert workspace-alert-error" role="alert">{error}</div>}
+      {scanError && <div className="workspace-alert workspace-alert-error" role="alert">{scanError}</div>}
+      {!loading && events.length === 0 && (
+        <div className="workspace-empty-panel">
+          <h2>Belum ada event yang ditugaskan</h2>
+          <p>Minta Event Manager menambahkan akun ini ke event yang akan dijaga.</p>
+        </div>
+      )}
+      {events.length > 0 && (
+        <section className="workspace-gate-layout" id="gate">
+          <div className="workspace-panel">
+            <div className="workspace-section-heading">
+              <div><span className="workspace-eyebrow">PENUGASAN</span><h2>Pilih event</h2></div>
+            </div>
+            <div className="workspace-event-list">
+              {events.map((event) => (
+                <button
+                  key={event.id}
+                  type="button"
+                  className={`workspace-event-choice${selectedEventId === event.id ? ' is-selected' : ''}`}
+                  onClick={() => {
+                    setSelectedEventId(event.id)
+                    setGateStats(null)
+                    setScanResult(null)
+                  }}
+                >
+                  <strong>{event.title}</strong>
+                  <span>{event.venueName} · {formatDate(event.startAt)}</span>
+                  <small>{event.status}</small>
+                </button>
+              ))}
+            </div>
+            {stats && (
+              <div className="workspace-gate-stats">
+                <div><span>Sudah masuk</span><strong>{stats.checkedIn}</strong></div>
+                <div><span>Sisa tiket</span><strong>{stats.remaining}</strong></div>
+                <div><span>Total valid</span><strong>{stats.totalTickets}</strong></div>
+              </div>
+            )}
+          </div>
+          <div className="workspace-panel workspace-scan-panel">
+            <span className="workspace-eyebrow">INPUT MANUAL</span>
+            <h2>Periksa kode tiket</h2>
+            <p>Gunakan kode tiket jika QR tidak dapat dipindai.</p>
+            <form className="workspace-scan-form" onSubmit={submitScan}>
+              <label htmlFor="gate-ticket-code">Kode tiket</label>
+              <input
+                id="gate-ticket-code"
+                autoComplete="off"
+                value={ticketCode}
+                onChange={(event) => setTicketCode(event.target.value.toUpperCase())}
+                placeholder="ETX-XXXXXXXX"
+                pattern="ETX-[A-Z0-9]{8}"
+                maxLength={12}
+                required
+              />
+              <button className="workspace-button workspace-button-primary" type="submit" disabled={scanning || !selectedEventId}>
+                {scanning ? 'Memeriksa...' : 'Validasi tiket'}
+              </button>
+            </form>
+            {scanResult && (
+              <div className={`workspace-scan-result result-${scanResult.result.toLowerCase()}`} role="status" aria-live="polite">
+                <strong>{resultLabels[scanResult.result]}</strong>
+                {scanResult.ticketCode && <span>{scanResult.ticketCode} · {scanResult.categoryName}</span>}
+                {scanResult.holderName && <span>Atas nama {scanResult.holderName}</span>}
+                {scanResult.usedAt && <span>Digunakan {formatDate(scanResult.usedAt)}{scanResult.previousOfficer ? ` oleh ${scanResult.previousOfficer}` : ''}</span>}
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+    </>
+  )
+}
