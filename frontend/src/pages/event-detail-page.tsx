@@ -71,26 +71,14 @@ export function EventDetailPage() {
 
   return (
     <div className="lk-detail-page">
-      <div className="lk-detail-header">
-        <div className="lk-container">
-          <nav className="lk-breadcrumbs" aria-label="Breadcrumb">
-            <Link to="/">Beranda</Link>
-            <span aria-hidden="true">/</span>
-            <Link to="/events">Jelajahi Event</Link>
-            <span aria-hidden="true">/</span>
-            <span>{event.title}</span>
-          </nav>
+      {/* Featured Visual Banner (full kiri-kanan, seperti beranda) */}
+      {event.posterUrl && (
+        <div className="lk-detail-banner-wrap">
+          <img src={event.posterUrl} alt={event.title} className="lk-detail-banner-img" />
         </div>
-      </div>
+      )}
 
       <div className="lk-container lk-detail-container">
-        {/* Featured Visual Banner */}
-        {event.posterUrl && (
-          <div className="lk-detail-banner-wrap">
-            <img src={event.posterUrl} alt={event.title} className="lk-detail-banner-img" />
-          </div>
-        )}
-
         <div className="lk-detail-layout">
           {/* Main Info */}
           <div className="lk-detail-main">

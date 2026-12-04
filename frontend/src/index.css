@@ -1,5 +1,5 @@
 :root {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-family: "Poppins", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   color: #151416;
   background: #ffffff;
   font-synthesis: none;
@@ -16,7 +16,7 @@
   --brand-light: #eef7ff;
   --brand-border: #c8e4fc;
   --brand-soft: #eef7ff;
-  --heading: "Plus Jakarta Sans", sans-serif;
+  --heading: "Poppins", sans-serif;
   --ink: #151416;
   --muted: #494a4a;
   --line: #eaedf0;

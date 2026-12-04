@@ -2,10 +2,22 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../features/auth/auth-hook'
 
+function UserIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+      <circle cx="12" cy="12" r="9.5" />
+      <circle cx="12" cy="10" r="3" />
+      <path d="M6.2 18.4c1.2-2.3 3.2-3.4 5.8-3.4s4.6 1.1 5.8 3.4" strokeLinecap="round" />
+    </svg>
+  )
+}
+
 export function SiteLayout() {
   const [headerQuery, setHeaderQuery] = useState('')
   const [menu, setMenu] = useState({ open: false, path: '' })
+  const [accountOpen, setAccountOpen] = useState(false)
   const menuButtonRef = useRef<HTMLButtonElement>(null)
+  const accountRef = useRef<HTMLDivElement>(null)
   const location = useLocation()
   const navigate = useNavigate()
   const { user } = useAuth()
@@ -30,6 +42,25 @@ export function SiteLayout() {
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [mobileMenuOpen, location.pathname])
+
+  // Tutup dropdown Akun saat klik di luar atau tekan Escape
+  useEffect(() => {
+    if (!accountOpen) return
+    const onPointerDown = (event: MouseEvent) => {
+      if (accountRef.current && !accountRef.current.contains(event.target as Node)) {
+        setAccountOpen(false)
+      }
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setAccountOpen(false)
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [accountOpen])
 
   if (user && user.role !== 'CUSTOMER') {
     return <Navigate to="/workspace" replace />
@@ -84,12 +115,39 @@ export function SiteLayout() {
             {user ? (
               <Link to="/profile" className="lk-profile-pill">Profil</Link>
             ) : (
-              <>
-                <Link to="/register" className="lk-register-pill" title="Buat akun customer EventTixx">
-                  Daftar
-                </Link>
-                <Link to="/login" state={{ from: currentPath }} className="lk-login-link">Masuk</Link>
-              </>
+              <div className="lk-account" ref={accountRef}>
+                <button
+                  type="button"
+                  className="lk-account-btn"
+                  aria-expanded={accountOpen}
+                  aria-controls="account-dropdown"
+                  onClick={() => setAccountOpen((open) => !open)}
+                >
+                  <UserIcon />
+                  <span>Akun</span>
+                </button>
+
+                {accountOpen && (
+                  <div id="account-dropdown" className="lk-account-dropdown">
+                    <Link
+                      to="/register"
+                      className="lk-account-opt lk-account-opt-secondary"
+                      title="Buat akun customer EventTixx"
+                      onClick={() => setAccountOpen(false)}
+                    >
+                      Daftar
+                    </Link>
+                    <Link
+                      to="/login"
+                      state={{ from: currentPath }}
+                      className="lk-account-opt lk-account-opt-primary"
+                      onClick={() => setAccountOpen(false)}
+                    >
+                      Masuk
+                    </Link>
+                  </div>
+                )}
+              </div>
             )}
 
             <button
@@ -114,18 +172,6 @@ export function SiteLayout() {
 
         {mobileMenuOpen && (
           <div id="mobile-nav-panel" className="lk-mobile-panel">
-            <form className="lk-mobile-search" onSubmit={onHeaderSearch} role="search">
-              <input
-                type="search"
-                value={headerQuery}
-                onChange={(e) => setHeaderQuery(e.target.value)}
-                placeholder="Cari event atau kota..."
-                aria-label="Cari event"
-              />
-              <button type="submit" className="lk-mobile-search-btn">
-                Cari
-              </button>
-            </form>
             <nav className="lk-mobile-nav" aria-label="Navigasi seluler">
               <NavLink to="/" end className="lk-mobile-nav-link">
                 Beranda
@@ -133,24 +179,24 @@ export function SiteLayout() {
               <NavLink to="/events" className="lk-mobile-nav-link">
                 Jelajahi Event
               </NavLink>
-              {user ? (
-                <NavLink to="/profile" className="lk-mobile-nav-link">
-                  Profil
-                </NavLink>
-              ) : (
-                <NavLink to="/register" className="lk-mobile-nav-link">
-                  Daftar
-                </NavLink>
-              )}
             </nav>
-            <div className="lk-mobile-guest-tip">
-              <strong>{user ? `Halo, ${user.name}` : 'Guest Checkout Aktif'}</strong>
-              <p>
-                {user
-                  ? 'Lihat tiket dan kelola akunmu dari menu Profil.'
-                  : 'Pilih tiket dan langsung bayar tanpa wajib register.'}
-              </p>
-            </div>
+
+            {user ? (
+              <div className="lk-mobile-account">
+                <Link to="/profile" className="lk-account-opt lk-account-opt-primary">
+                  Profil
+                </Link>
+              </div>
+            ) : (
+              <div className="lk-mobile-account">
+                <Link to="/register" className="lk-account-opt lk-account-opt-secondary">
+                  Daftar
+                </Link>
+                <Link to="/login" state={{ from: currentPath }} className="lk-account-opt lk-account-opt-primary">
+                  Masuk
+                </Link>
+              </div>
+            )}
           </div>
         )}
       </header>
