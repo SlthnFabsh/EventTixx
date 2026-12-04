@@ -4,15 +4,6 @@ import { getErrorMessage } from '../api/client'
 import { EventCard } from '../components/event-card'
 import { getEvents, type PublicEvent } from '../features/events/event-api'
 
-const QUICK_FILTERS = [
-  { label: 'Semua Event', path: '/events' },
-  { label: 'Konser & Musik', path: '/events?q=Music' },
-  { label: 'Festival', path: '/events?q=Festival' },
-  { label: 'Jakarta', path: '/events?city=Jakarta' },
-  { label: 'Bandung', path: '/events?city=Bandung' },
-  { label: 'Surabaya', path: '/events?city=Surabaya' },
-]
-
 export function HomePage() {
   const [activeSlide, setActiveSlide] = useState(0)
   const [events, setEvents] = useState<PublicEvent[]>([])
@@ -43,14 +34,13 @@ export function HomePage() {
     setReloadKey((k) => k + 1)
   }, [])
 
-  // Feature banners built dynamically from seeded / real events if available, otherwise high quality presets
+  // Feature banners built dynamically from seeded / real events if available, otherwise preset
   const heroBanners = events.length > 0
     ? events.slice(0, 3).map((item, idx) => ({
         id: item.id,
-        tag: idx === 0 ? 'Sedang Hangat' : 'Pilihan Editor',
         title: item.title,
         subtitle: `${item.city} · ${item.venueName}`,
-        actionText: 'Beli Tiket Sekarang',
+        actionText: 'Beli Tiket di Sini',
         link: `/events/${item.slug}`,
         bgClass: idx === 0 ? 'lk-banner-gradient-a' : idx === 1 ? 'lk-banner-gradient-b' : 'lk-banner-gradient-c',
         poster: item.posterUrl,
@@ -58,130 +48,79 @@ export function HomePage() {
     : [
         {
           id: 'placeholder-1',
-          tag: 'Konser & Festival 2027',
           title: 'Temukan Konser & Event Terbesar di Kotamu',
           subtitle: 'Checkout langsung sebagai tamu tanpa antre dan tanpa registrasi',
           actionText: 'Jelajahi Sekarang',
           link: '/events',
           bgClass: 'lk-banner-gradient-a',
-          poster: null,
+          poster: null as string | null,
         },
       ]
 
-  const featured = heroBanners[activeSlide] ?? heroBanners[0]
+  const slideCount = heroBanners.length
+  const currentIndex = activeSlide < slideCount ? activeSlide : 0
+  const featured = heroBanners[currentIndex]
+
+  const goPrev = () => setActiveSlide((currentIndex - 1 + slideCount) % slideCount)
+  const goNext = () => setActiveSlide((currentIndex + 1) % slideCount)
 
   return (
     <div className="lk-home">
-      {/* 1. HERO BANNER CAROUSEL (LOKET STYLE) */}
+      {/* 1. HERO BANNER CAROUSEL (FULL WIDTH) */}
       <section className="lk-hero-section" aria-label="Highlight Event Utama">
-        <div className="lk-container">
-          <div className={`lk-hero-banner ${featured.bgClass}`}>
-            <div className="lk-hero-content">
-              <span className="lk-hero-tag">{featured.tag}</span>
+        <div className={`lk-hero-banner ${featured.bgClass}`}>
+          {featured.poster && (
+            <img key={featured.id} src={featured.poster} alt="" className="lk-hero-bg-img" />
+          )}
+          <div className="lk-hero-overlay" aria-hidden="true" />
+
+          {slideCount > 1 && (
+            <>
+              <button type="button" className="lk-hero-arrow is-prev" aria-label="Slide sebelumnya" onClick={goPrev}>
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
+                  <path d="m12 4-6 6 6 6" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </button>
+              <button type="button" className="lk-hero-arrow is-next" aria-label="Slide berikutnya" onClick={goNext}>
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
+                  <path d="m8 4 6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </button>
+            </>
+          )}
+
+          <div className="lk-hero-caption">
+            <span className="lk-hero-city">{featured.subtitle}</span>
+            <Link to={featured.link} className="lk-hero-card">
               <h1 className="lk-hero-title">{featured.title}</h1>
-              <p className="lk-hero-sub">{featured.subtitle}</p>
-
-              <div className="lk-hero-actions">
-                <Link to={featured.link} className="lk-hero-cta">
-                  {featured.actionText}
-                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                    <path d="M4 10h12M11 5l5 5-5 5" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                </Link>
-                <div className="lk-hero-guest-badge">
-                  <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-                    <path d="M8 1a7 7 0 1 0 7 7A7.008 7.008 0 0 0 8 1Zm3.707 5.707-4.5 4.5a1 1 0 0 1-1.414 0l-2-2a1 1 0 0 1 1.414-1.414L6.5 9.086l3.793-3.793a1 1 0 0 1 1.414 1.414Z" />
-                  </svg>
-                  <span>Tanpa Login · Instant QR Ticket</span>
-                </div>
-              </div>
-            </div>
-
-            {featured.poster && (
-              <div className="lk-hero-visual" aria-hidden="true">
-                <img src={featured.poster} alt="" className="lk-hero-poster-img" />
-              </div>
-            )}
-
-            {heroBanners.length > 1 && (
-              <div className="lk-hero-dots" role="tablist" aria-label="Pilihan slide banner">
-                {heroBanners.map((banner, index) => (
-                  <button
-                    key={banner.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={activeSlide === index}
-                    aria-label={`Lihat slide ${index + 1}: ${banner.title}`}
-                    className={`lk-hero-dot ${activeSlide === index ? 'is-active' : ''}`}
-                    onClick={() => setActiveSlide(index)}
-                  />
-                ))}
-              </div>
-            )}
+              <span className="lk-hero-cta">
+                {featured.actionText}
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <path d="M4 10h12M11 5l5 5-5 5" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </span>
+            </Link>
           </div>
 
-          {/* Quick Category Chips Strip */}
-          <div className="lk-chips-strip" aria-label="Filter Cepat">
-            <span className="lk-chips-title">Cepat:</span>
-            <div className="lk-chips-list">
-              {QUICK_FILTERS.map((f) => (
-                <Link key={f.label} to={f.path} className="lk-chip">
-                  {f.label}
-                </Link>
+          {slideCount > 1 && (
+            <div className="lk-hero-dots" role="tablist" aria-label="Pilihan slide banner">
+              {heroBanners.map((banner, index) => (
+                <button
+                  key={banner.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={currentIndex === index}
+                  aria-label={`Lihat slide ${index + 1}: ${banner.title}`}
+                  className={`lk-hero-dot ${currentIndex === index ? 'is-active' : ''}`}
+                  onClick={() => setActiveSlide(index)}
+                />
               ))}
             </div>
-          </div>
+          )}
         </div>
       </section>
 
-      {/* 2. VALUE PROPOSITION: LOKET-GRADE PROFESSIONAL TRUST STRIP */}
-      <section className="lk-trust-strip">
-        <div className="lk-container">
-          <div className="lk-trust-grid">
-            <div className="lk-trust-item">
-              <div className="lk-trust-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-                  <circle cx="9" cy="7" r="4" />
-                  <path d="m19 8 2 2 4-4" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </div>
-              <div className="lk-trust-info">
-                <h4>100% Guest Checkout</h4>
-                <p>Tidak perlu bikin akun. Cukup nama, email, dan nomor HP aktif.</p>
-              </div>
-            </div>
-
-            <div className="lk-trust-item">
-              <div className="lk-trust-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                </svg>
-              </div>
-              <div className="lk-trust-info">
-                <h4>Pembayaran Resmi & Aman</h4>
-                <p>Didukung Midtrans Snap: QRIS instan, Virtual Account, & Kartu Debit/Kredit.</p>
-              </div>
-            </div>
-
-            <div className="lk-trust-item">
-              <div className="lk-trust-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                  <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
-                  <polyline points="22,6 12,13 2,6" />
-                </svg>
-              </div>
-              <div className="lk-trust-info">
-                <h4>E-Tiket & QR Langsung Terbit</h4>
-                <p>Tiket muncul di layar konfirmasi dan langsung dikirim ke email kamu.</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 3. EVENT SERU UNTUKMU (LOKET SECTION 1) */}
+      {/* 3. EVENT SERU UNTUKMU */}
       <section className="lk-section" id="events">
         <div className="lk-container">
           <div className="lk-section-header">
@@ -250,7 +189,7 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* 4. LAGI TRENDING (LOKET SECTION 2) */}
+      {/* 4. LAGI TRENDING */}
       {!loading && events.length > 0 && (
         <section className="lk-section lk-section-alt">
           <div className="lk-container">
@@ -280,12 +219,12 @@ export function HomePage() {
         </section>
       )}
 
-      {/* 5. CARA PESAN TANPA LOGIN (FLOW ELEGAN) */}
+      {/* 5. CARA PESAN TANPA LOGIN */}
       <section className="lk-section lk-how-section">
         <div className="lk-container">
           <div className="lk-how-header">
             <h2>Mudahnya Beli Tiket di EventTixx</h2>
-            <p>Tanpa download aplikasi, tanpa bikin password. Selesaikan dalam 3 langkah singkat.</p>
+            <p>Tanpa download aplikasi, tanpa bikin password. Selesaikan dalam 3 langkah.</p>
           </div>
 
           <div className="lk-how-steps">
@@ -310,7 +249,7 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* 6. FAQ (INFORMASI JELAS, BEBAS ALAY) */}
+      {/* 6. FAQ */}
       <section className="lk-section lk-faq-section" id="faq">
         <div className="lk-container lk-faq-container">
           <div className="lk-faq-header">
