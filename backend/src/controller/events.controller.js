@@ -1,6 +1,6 @@
 import { ok } from '../utils/response.js';
 import { eventsService } from '../services/events.service.js';
-import { assignStaffSchema, createCategorySchema, createEventSchema, eventCategoryParamsSchema, eventIdParamsSchema, eventStaffParamsSchema, updateCategorySchema, updateEventSchema, } from '../modules/events/events.schemas.js';
+import { adminEventsQuerySchema, assignStaffSchema, createCategorySchema, createEventSchema, eventCategoryParamsSchema, eventIdParamsSchema, eventStaffParamsSchema, rejectEventSchema, updateCategorySchema, updateEventSchema, } from '../modules/events/events.schemas.js';
 export const eventsController = {
     async list(req, res) {
         ok(res, await eventsService.list(req.user));
@@ -52,5 +52,24 @@ export const eventsController = {
         const { eventId } = eventIdParamsSchema.parse(req.params);
         await eventsService.remove(req.user, eventId);
         ok(res, null, 'Event berhasil dihapus');
+    },
+    async submit(req, res) {
+        const { eventId } = eventIdParamsSchema.parse(req.params);
+        const event = await eventsService.submit(req.user, eventId);
+        ok(res, event, 'Event berhasil diajukan untuk review admin');
+    },
+    async adminList(req, res) {
+        ok(res, await eventsService.adminList(adminEventsQuerySchema.parse(req.query)));
+    },
+    async approve(req, res) {
+        const { eventId } = eventIdParamsSchema.parse(req.params);
+        const event = await eventsService.approve(req.user, eventId);
+        ok(res, event, 'Event berhasil disetujui dan diterbitkan');
+    },
+    async reject(req, res) {
+        const { eventId } = eventIdParamsSchema.parse(req.params);
+        const { reviewNote } = rejectEventSchema.parse(req.body);
+        const event = await eventsService.reject(req.user, eventId, reviewNote);
+        ok(res, event, 'Event ditolak dengan catatan');
     },
 };

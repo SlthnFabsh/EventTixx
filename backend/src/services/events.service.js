@@ -1,14 +1,14 @@
-import { EventStatus, OrderStatus, Prisma, RoleName, } from '@prisma/client';
+import { BankAccountStatus, CommissionScope, EventStatus, OrderStatus, OrganizerStatus, Prisma, RoleName, } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
+import { managedEventWhere, resolveOrganizerId } from '../modules/organizers/access.js';
 import { AppError } from '../utils/app-error.js';
-const isSuperAdmin = (actor) => actor.role === RoleName.SUPER_ADMIN;
-const ownerFilter = (actor) => isSuperAdmin(actor) ? {} : { createdById: actor.id };
+const DEFAULT_COMMISSION_RATE_BPS = 500;
 const findManagedEvent = async (actor, eventId) => {
     const event = await prisma.event.findFirst({
         where: {
             id: eventId,
             deletedAt: null,
-            ...ownerFilter(actor),
+            ...(await managedEventWhere(actor)),
         },
     });
     if (!event) {
@@ -59,7 +59,9 @@ const assertTransition = (current, next) => {
     if (!next || next === current)
         return;
     const allowed = {
-        [EventStatus.DRAFT]: [EventStatus.PUBLISHED, EventStatus.CANCELLED],
+        [EventStatus.DRAFT]: [EventStatus.CANCELLED],
+        [EventStatus.PENDING_REVIEW]: [],
+        [EventStatus.REJECTED]: [EventStatus.DRAFT],
         [EventStatus.PUBLISHED]: [EventStatus.ONGOING, EventStatus.CANCELLED],
         [EventStatus.ONGOING]: [EventStatus.FINISHED, EventStatus.CANCELLED],
         [EventStatus.FINISHED]: [],
@@ -69,12 +71,69 @@ const assertTransition = (current, next) => {
         throw new AppError('INVALID_EVENT_TRANSITION', `Transisi status ${current} ke ${next} tidak diizinkan`, 409);
     }
 };
+const assertNotUnderReview = (event) => {
+    if (event.status === EventStatus.PENDING_REVIEW) {
+        throw new AppError('EVENT_UNDER_REVIEW', 'Event sedang menunggu review admin', 409);
+    }
+};
+const assertEventReadyForPublish = async (tx, event) => {
+    assertDateRange(event.startAt, event.endAt);
+    const organizer = await tx.organizer.findUnique({
+        where: { id: event.organizerId },
+        select: {
+            status: true,
+            bankAccounts: {
+                where: { isPrimary: true, status: BankAccountStatus.VERIFIED },
+                select: { id: true },
+            },
+        },
+    });
+    if (!organizer) {
+        throw new AppError('ORGANIZER_REQUIRED', 'Organizer event tidak ditemukan', 400);
+    }
+    if (organizer.status !== OrganizerStatus.VERIFIED) {
+        throw new AppError('ORGANIZER_NOT_VERIFIED', 'Organizer belum terverifikasi admin', 409);
+    }
+    if (organizer.bankAccounts.length === 0) {
+        throw new AppError('PRIMARY_BANK_REQUIRED', 'Tambahkan rekening utama yang sudah diverifikasi admin', 409);
+    }
+    const activeCategories = await tx.ticketCategory.count({
+        where: { eventId: event.id, isActive: true },
+    });
+    if (activeCategories === 0) {
+        throw new AppError('ACTIVE_CATEGORY_REQUIRED', 'Tambahkan minimal satu kategori tiket aktif sebelum submit', 400);
+    }
+};
+const findActiveRuleRate = (tx, where, now) => tx.commissionRule.findFirst({
+    where: {
+        isActive: true,
+        effectiveFrom: { lte: now },
+        OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }],
+        ...where,
+    },
+    orderBy: { effectiveFrom: 'desc' },
+    select: { rateBps: true },
+});
+const resolveCommissionRateBps = async (tx, event) => {
+    const now = new Date();
+    const scopes = [
+        { scope: CommissionScope.EVENT, eventId: event.id },
+        { scope: CommissionScope.ORGANIZER, organizerId: event.organizerId },
+        { scope: CommissionScope.GLOBAL },
+    ];
+    for (const scope of scopes) {
+        const rule = await findActiveRuleRate(tx, scope, now);
+        if (rule)
+            return rule.rateBps;
+    }
+    return DEFAULT_COMMISSION_RATE_BPS;
+};
 const assertEventIsManageableInTransaction = async (tx, actor, eventId) => {
     const event = await tx.event.findFirst({
         where: {
             id: eventId,
             deletedAt: null,
-            ...ownerFilter(actor),
+            ...(await managedEventWhere(actor, tx)),
         },
         select: { id: true },
     });
@@ -87,7 +146,7 @@ export const eventsService = {
         return prisma.event.findMany({
             where: {
                 deletedAt: null,
-                ...ownerFilter(actor),
+                ...(await managedEventWhere(actor)),
             },
             orderBy: [{ startAt: 'asc' }, { createdAt: 'desc' }],
         });
@@ -97,7 +156,7 @@ export const eventsService = {
             where: {
                 id: eventId,
                 deletedAt: null,
-                ...ownerFilter(actor),
+                ...(await managedEventWhere(actor)),
             },
             include: {
                 categories: { orderBy: { createdAt: 'asc' } },
@@ -117,6 +176,7 @@ export const eventsService = {
     },
     async create(actor, input) {
         assertDateRange(input.startAt, input.endAt ?? null);
+        const organizerId = await resolveOrganizerId(actor);
         const base = slugify(input.title);
         let nextSuffix = 1;
         for (let attempt = 0; attempt < 100; attempt += 1) {
@@ -126,6 +186,7 @@ export const eventsService = {
                     const event = await tx.event.create({
                         data: {
                             ...input,
+                            organizerId,
                             slug: candidate.slug,
                             createdById: actor.id,
                             status: EventStatus.DRAFT,
@@ -145,10 +206,22 @@ export const eventsService = {
     },
     async update(actor, eventId, input) {
         const current = await findManagedEvent(actor, eventId);
+        assertNotUnderReview(current);
+        if (input.status === EventStatus.PUBLISHED) {
+            throw new AppError('EVENT_APPROVAL_REQUIRED', 'Publikasi event harus lewat review admin. Gunakan endpoint submit.', 400);
+        }
         const nextStartAt = input.startAt ?? current.startAt;
         const nextEndAt = input.endAt === undefined ? current.endAt : input.endAt;
         assertDateRange(nextStartAt, nextEndAt);
         assertTransition(current.status, input.status);
+        if (input.status === EventStatus.CANCELLED) {
+            const paidOrders = await prisma.order.count({
+                where: { eventId, status: OrderStatus.PAID },
+            });
+            if (paidOrders > 0) {
+                throw new AppError('EVENT_HAS_PAID_ORDERS', 'Refund semua order lunas sebelum membatalkan event', 409);
+            }
+        }
         const titleChanged = input.title !== undefined && input.title !== current.title;
         const base = titleChanged && input.title ? slugify(input.title) : undefined;
         let nextSuffix = 1;
@@ -159,14 +232,6 @@ export const eventsService = {
             try {
                 return await prisma.$transaction(async (tx) => {
                     await assertEventIsManageableInTransaction(tx, actor, eventId);
-                    if (input.status === EventStatus.PUBLISHED) {
-                        const activeCategories = await tx.ticketCategory.count({
-                            where: { eventId, isActive: true },
-                        });
-                        if (activeCategories === 0) {
-                            throw new AppError('ACTIVE_CATEGORY_REQUIRED', 'Tambahkan minimal satu kategori tiket aktif sebelum publish', 400);
-                        }
-                    }
                     const data = {
                         ...(input.title !== undefined ? { title: input.title } : {}),
                         ...(input.description !== undefined
@@ -192,7 +257,7 @@ export const eventsService = {
                             id: eventId,
                             deletedAt: null,
                             status: current.status,
-                            ...ownerFilter(actor),
+                            ...(await managedEventWhere(actor, tx)),
                         },
                         data,
                     });
@@ -230,7 +295,7 @@ export const eventsService = {
                     id: eventId,
                     deletedAt: null,
                     status: current.status,
-                    ...ownerFilter(actor),
+                    ...(await managedEventWhere(actor, tx)),
                 },
                 data: { deletedAt: new Date() },
             });
@@ -240,6 +305,161 @@ export const eventsService = {
             await createAuditLog(tx, actor.id, 'EVENT_DELETED', 'event', eventId, { title: current.title });
         });
     },
+    async submit(actor, eventId) {
+        const current = await findManagedEvent(actor, eventId);
+        if (current.status !== EventStatus.DRAFT && current.status !== EventStatus.REJECTED) {
+            throw new AppError('INVALID_EVENT_TRANSITION', 'Hanya event DRAFT atau REJECTED yang dapat diajukan', 409);
+        }
+        return prisma.$transaction(async (tx) => {
+            await assertEventIsManageableInTransaction(tx, actor, eventId);
+            await assertEventReadyForPublish(tx, current);
+            const result = await tx.event.updateMany({
+                where: {
+                    id: eventId,
+                    deletedAt: null,
+                    status: current.status,
+                    ...(await managedEventWhere(actor, tx)),
+                },
+                data: {
+                    status: EventStatus.PENDING_REVIEW,
+                    submittedAt: new Date(),
+                    reviewedAt: null,
+                    reviewedById: null,
+                    reviewNote: null,
+                },
+            });
+            if (result.count !== 1) {
+                throw new AppError('EVENT_CHANGED', 'Event berubah bersamaan. Muat ulang lalu coba lagi.', 409);
+            }
+            await createAuditLog(tx, actor.id, 'EVENT_SUBMITTED', 'event', eventId, {
+                previousStatus: current.status,
+            });
+            return tx.event.findUnique({ where: { id: eventId } });
+        });
+    },
+    async approve(actor, eventId) {
+        return prisma.$transaction(async (tx) => {
+            const event = await tx.event.findFirst({
+                where: { id: eventId, deletedAt: null },
+                select: {
+                    id: true,
+                    status: true,
+                    organizerId: true,
+                    startAt: true,
+                    endAt: true,
+                },
+            });
+            if (!event) {
+                throw new AppError('EVENT_NOT_FOUND', 'Event tidak ditemukan', 404);
+            }
+            if (event.status !== EventStatus.PENDING_REVIEW) {
+                throw new AppError('EVENT_NOT_PENDING_REVIEW', 'Event tidak sedang menunggu review', 409);
+            }
+            await assertEventReadyForPublish(tx, event);
+            const commissionRateBps = await resolveCommissionRateBps(tx, event);
+            const result = await tx.event.updateMany({
+                where: { id: eventId, status: EventStatus.PENDING_REVIEW, deletedAt: null },
+                data: {
+                    status: EventStatus.PUBLISHED,
+                    reviewedAt: new Date(),
+                    reviewedById: actor.id,
+                    reviewNote: null,
+                    commissionRateBps,
+                },
+            });
+            if (result.count !== 1) {
+                throw new AppError('EVENT_CHANGED', 'Event berubah bersamaan. Muat ulang lalu coba lagi.', 409);
+            }
+            await createAuditLog(tx, actor.id, 'EVENT_APPROVED', 'event', eventId, {
+                commissionRateBps,
+            });
+            return tx.event.findUnique({ where: { id: eventId } });
+        });
+    },
+    async reject(actor, eventId, reviewNote) {
+        return prisma.$transaction(async (tx) => {
+            const event = await tx.event.findFirst({
+                where: { id: eventId, deletedAt: null },
+                select: { id: true, status: true },
+            });
+            if (!event) {
+                throw new AppError('EVENT_NOT_FOUND', 'Event tidak ditemukan', 404);
+            }
+            if (event.status !== EventStatus.PENDING_REVIEW) {
+                throw new AppError('EVENT_NOT_PENDING_REVIEW', 'Event tidak sedang menunggu review', 409);
+            }
+            const result = await tx.event.updateMany({
+                where: { id: eventId, status: EventStatus.PENDING_REVIEW, deletedAt: null },
+                data: {
+                    status: EventStatus.REJECTED,
+                    reviewedAt: new Date(),
+                    reviewedById: actor.id,
+                    reviewNote,
+                },
+            });
+            if (result.count !== 1) {
+                throw new AppError('EVENT_CHANGED', 'Event berubah bersamaan. Muat ulang lalu coba lagi.', 409);
+            }
+            await createAuditLog(tx, actor.id, 'EVENT_REJECTED', 'event', eventId, {
+                reviewNote,
+            });
+            return tx.event.findUnique({ where: { id: eventId } });
+        });
+    },
+    async adminList(input) {
+        const where = {
+            deletedAt: null,
+            ...(input.status ? { status: input.status } : {}),
+            ...(input.q
+                ? {
+                    OR: [
+                        { title: { contains: input.q, mode: 'insensitive' } },
+                        { slug: { contains: input.q, mode: 'insensitive' } },
+                        { organizer: { name: { contains: input.q, mode: 'insensitive' } } },
+                    ],
+                }
+                : {}),
+        };
+        const [items, total] = await Promise.all([
+            prisma.event.findMany({
+                where,
+                skip: (input.page - 1) * input.limit,
+                take: input.limit,
+                orderBy: [
+                    { submittedAt: { sort: 'desc', nulls: 'last' } },
+                    { createdAt: 'desc' },
+                ],
+                select: {
+                    id: true,
+                    title: true,
+                    slug: true,
+                    status: true,
+                    city: true,
+                    venueName: true,
+                    startAt: true,
+                    endAt: true,
+                    submittedAt: true,
+                    reviewedAt: true,
+                    reviewNote: true,
+                    commissionRateBps: true,
+                    createdAt: true,
+                    organizer: { select: { id: true, name: true, slug: true } },
+                    reviewedBy: { select: { id: true, name: true } },
+                    _count: { select: { categories: true, orders: true } },
+                },
+            }),
+            prisma.event.count({ where }),
+        ]);
+        return {
+            items,
+            pagination: {
+                page: input.page,
+                limit: input.limit,
+                total,
+                totalPages: Math.ceil(total / input.limit),
+            },
+        };
+    },
     async listCategories(actor, eventId) {
         await findManagedEvent(actor, eventId);
         return prisma.ticketCategory.findMany({
@@ -248,7 +468,7 @@ export const eventsService = {
         });
     },
     async createCategory(actor, eventId, input) {
-        await findManagedEvent(actor, eventId);
+        assertNotUnderReview(await findManagedEvent(actor, eventId));
         return prisma.$transaction(async (tx) => {
             await assertEventIsManageableInTransaction(tx, actor, eventId);
             const category = await tx.ticketCategory.create({
@@ -259,7 +479,7 @@ export const eventsService = {
         });
     },
     async updateCategory(actor, eventId, categoryId, input) {
-        await findManagedEvent(actor, eventId);
+        assertNotUnderReview(await findManagedEvent(actor, eventId));
         return prisma.$transaction(async (tx) => {
             await assertEventIsManageableInTransaction(tx, actor, eventId);
             const current = await tx.ticketCategory.findFirst({
@@ -286,7 +506,7 @@ export const eventsService = {
         });
     },
     async deactivateCategory(actor, eventId, categoryId) {
-        await findManagedEvent(actor, eventId);
+        assertNotUnderReview(await findManagedEvent(actor, eventId));
         await prisma.$transaction(async (tx) => {
             await assertEventIsManageableInTransaction(tx, actor, eventId);
             const current = await tx.ticketCategory.findFirst({

@@ -1,0 +1,16 @@
+import { Router } from 'express';
+import { authenticate, authorize } from '../middlewares/auth.js';
+import { requireSuperAdmin } from '../middlewares/super-admin.js';
+import { validate } from '../middlewares/validate.js';
+import { asyncHandler } from '../utils/async-handler.js';
+import { refundsController } from '../controller/refunds.controller.js';
+import { adminRefundsQuerySchema, orderRefundParamsSchema, refundIdParamsSchema, rejectRefundSchema, requestRefundSchema, } from '../modules/refunds/refunds.schemas.js';
+export const orderRefundsRouter = Router();
+orderRefundsRouter.use(authenticate);
+orderRefundsRouter.post('/:orderId/refund-request', authorize('refund.request'), validate({ params: orderRefundParamsSchema, body: requestRefundSchema }), asyncHandler(refundsController.request));
+export const adminRefundsRouter = Router();
+adminRefundsRouter.use(authenticate, requireSuperAdmin);
+adminRefundsRouter.get('/', authorize('refund.approve'), validate({ query: adminRefundsQuerySchema }), asyncHandler(refundsController.adminList));
+adminRefundsRouter.get('/:refundId', authorize('refund.approve'), validate({ params: refundIdParamsSchema }), asyncHandler(refundsController.adminGet));
+adminRefundsRouter.post('/:refundId/approve', authorize('refund.approve'), validate({ params: refundIdParamsSchema }), asyncHandler(refundsController.adminApprove));
+adminRefundsRouter.post('/:refundId/reject', authorize('refund.approve'), validate({ params: refundIdParamsSchema, body: rejectRefundSchema }), asyncHandler(refundsController.adminReject));

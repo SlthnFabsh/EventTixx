@@ -1,0 +1,12 @@
+import { Router } from 'express';
+import { authenticate, authorize } from '../middlewares/auth.js';
+import { requireSuperAdmin } from '../middlewares/super-admin.js';
+import { validate } from '../middlewares/validate.js';
+import { asyncHandler } from '../utils/async-handler.js';
+import { eventsController } from '../controller/events.controller.js';
+import { adminEventsQuerySchema, eventIdParamsSchema, rejectEventSchema, } from '../modules/events/events.schemas.js';
+export const adminEventsRouter = Router();
+adminEventsRouter.use(authenticate, requireSuperAdmin);
+adminEventsRouter.get('/', authorize('event.approve'), validate({ query: adminEventsQuerySchema }), asyncHandler(eventsController.adminList));
+adminEventsRouter.post('/:eventId/approve', authorize('event.approve'), validate({ params: eventIdParamsSchema }), asyncHandler(eventsController.approve));
+adminEventsRouter.post('/:eventId/reject', authorize('event.approve'), validate({ params: eventIdParamsSchema, body: rejectEventSchema }), asyncHandler(eventsController.reject));
