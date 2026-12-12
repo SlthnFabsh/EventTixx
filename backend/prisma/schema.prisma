@@ -26,6 +26,8 @@ enum EventStatus {
   ONGOING
   FINISHED
   CANCELLED
+  PENDING_REVIEW
+  REJECTED
 }
 
 enum OrderStatus {
@@ -91,6 +93,72 @@ enum EmailStatus {
   FAILED
 }
 
+enum OrganizerStatus {
+  PENDING
+  VERIFIED
+  SUSPENDED
+}
+
+enum OrganizerMemberRole {
+  OWNER
+  MANAGER
+  FINANCE
+  GATE
+}
+
+enum BankAccountStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum CommissionScope {
+  GLOBAL
+  ORGANIZER
+  EVENT
+}
+
+enum CommissionStatus {
+  ACCRUED
+  REVERSED
+}
+
+enum LedgerEntryType {
+  SALE
+  COMMISSION
+  GATEWAY_FEE
+  REFUND
+  COMMISSION_REVERSAL
+  PAYOUT
+  ADJUSTMENT
+}
+
+enum PayoutStatus {
+  REQUESTED
+  UNDER_REVIEW
+  APPROVED
+  PROCESSING
+  PAID
+  REJECTED
+  FAILED
+}
+
+enum RefundStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum WebhookStatus {
+  RECEIVED
+  PROCESSED
+  IGNORED
+  FAILED
+}
+
 // ───────────── RBAC ─────────────
 model Role {
   id          Int              @id @default(autoincrement())
@@ -145,6 +213,17 @@ model User {
   voucherRedemptions VoucherRedemption[]
   vouchersCreated    Voucher[]           @relation("VoucherCreator")
   auditLogs          AuditLog[]
+  organizerMemberships   OrganizerMember[]
+  verifiedOrganizers     Organizer[]            @relation("OrganizerVerifier")
+  bankAccountsCreated    OrganizerBankAccount[] @relation("BankAccountCreator")
+  bankAccountsVerified   OrganizerBankAccount[] @relation("BankAccountVerifier")
+  commissionRulesCreated CommissionRule[]
+  eventsReviewed         Event[]                @relation("EventReviewer")
+  payoutsRequested       Payout[]               @relation("PayoutRequester")
+  payoutsApproved        Payout[]               @relation("PayoutApprover")
+  refundsRequested       Refund[]               @relation("RefundRequester")
+  refundsApproved        Refund[]               @relation("RefundApprover")
+  ledgerEntriesCreated   FinancialLedgerEntry[]
 
   @@index([roleId])
   @@map("users")
@@ -168,6 +247,7 @@ model RefreshToken {
 model Event {
   id           String      @id @default(uuid())
   createdById  String
+  organizerId  String
   title        String
   slug         String      @unique
   description  String?     @db.Text
@@ -179,19 +259,32 @@ model Event {
   endAt        DateTime?
   status       EventStatus @default(DRAFT)
   deletedAt    DateTime?
+  submittedAt  DateTime?
+  reviewedAt   DateTime?
+  reviewedById String?
+  reviewNote   String?
+  commissionRateBps Int    @default(0)
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
 
   createdBy  User             @relation("EventCreator", fields: [createdById], references: [id])
+  organizer  Organizer        @relation(fields: [organizerId], references: [id])
+  reviewedBy User?            @relation("EventReviewer", fields: [reviewedById], references: [id])
   categories TicketCategory[]
   staff      EventStaff[]
   orders     Order[]
   tickets    Ticket[]
   vouchers   Voucher[]
   scans      TicketScan[]
+  commissionRules        CommissionRule[]
+  commissionTransactions CommissionTransaction[]
+  ledgerEntries          FinancialLedgerEntry[]
+  payouts                Payout[]
+  refunds                Refund[]
 
   @@index([status, startAt])
   @@index([city])
+  @@index([organizerId, status])
   @@map("events")
 }
 
@@ -237,6 +330,7 @@ model Order {
   orderCode         String      @unique
   userId            String? // NULL = Guest
   eventId           String
+  organizerId       String
   buyerName         String
   buyerEmail        String
   buyerPhone        String
@@ -251,6 +345,11 @@ model Order {
   taxBasis          TaxBasis    @default(TICKET_SUBTOTAL)
   protectionAmount  Int         @default(0)
   totalAmount       Int
+  commissionAmount  Int         @default(0)
+  commissionRateBps Int         @default(0)
+  gatewayFeeAmount  Int         @default(0)
+  organizerNetAmount Int        @default(0)
+  refundedAmount    Int         @default(0)
   status            OrderStatus @default(PENDING)
   accessToken       String      @unique
   expiresAt         DateTime
@@ -260,6 +359,11 @@ model Order {
 
   user                     User?                     @relation(fields: [userId], references: [id])
   event                    Event                     @relation(fields: [eventId], references: [id])
+  organizer                Organizer                 @relation(fields: [organizerId], references: [id])
+  commissionTransaction    CommissionTransaction?
+  payoutAllocation         PayoutAllocation?
+  refunds                  Refund[]
+  ledgerEntries            FinancialLedgerEntry[]
   items                    OrderItem[]
   payments                 Payment[]
   tickets                  Ticket[]
@@ -273,6 +377,7 @@ model Order {
   @@index([buyerEmail])
   @@index([userId])
   @@index([eventId, status])
+  @@index([organizerId, status])
   @@index([status, expiresAt])
   @@map("orders")
 }
@@ -316,8 +421,8 @@ model OrderAttendee {
 
 model CheckoutPricingSetting {
   id                Int      @id @default(1)
-  serviceFeeRateBps Int      @default(250)
-  localTaxRateBps   Int      @default(1000)
+  serviceFeeRateBps Int      @default(0)
+  localTaxRateBps   Int      @default(0)
   taxBasis          TaxBasis @default(TICKET_SUBTOTAL)
   protectionEnabled Boolean  @default(false)
   protectionAmount  Int      @default(10000)
@@ -337,12 +442,15 @@ model Payment {
   fraudStatus     String?
   status          PaymentStatus @default(PENDING)
   grossAmount     Int
+  provider        String        @default("MIDTRANS")
+  refundedAmount  Int           @default(0)
   rawNotification Json?
   paidAt          DateTime?
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
-  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  order   Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  refunds Refund[]
 
   @@index([orderId])
   @@index([status])
@@ -425,6 +533,7 @@ model Voucher {
   used          Int          @default(0)
   memberOnly    Boolean      @default(false)
   eventId       String?
+  organizerId   String
   startAt       DateTime
   endAt         DateTime
   isActive      Boolean      @default(true)
@@ -432,9 +541,11 @@ model Voucher {
   createdAt     DateTime     @default(now())
 
   event       Event?              @relation(fields: [eventId], references: [id])
+  organizer   Organizer           @relation(fields: [organizerId], references: [id])
   createdBy   User                @relation("VoucherCreator", fields: [createdById], references: [id])
   redemptions VoucherRedemption[]
 
+  @@index([organizerId, isActive])
   @@map("vouchers")
 }
 
@@ -497,4 +608,248 @@ model AuditLog {
   @@index([entity, entityId])
   @@index([createdAt])
   @@map("audit_logs")
+}
+
+// ───────────── MARKETPLACE / EO ─────────────
+model Organizer {
+  id           String          @id @default(uuid())
+  name         String
+  slug         String          @unique
+  description  String?         @db.Text
+  logoUrl      String?
+  contactEmail String
+  contactPhone String?
+  status       OrganizerStatus @default(PENDING)
+  verifiedAt   DateTime?
+  verifiedById String?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  verifiedBy             User?                   @relation("OrganizerVerifier", fields: [verifiedById], references: [id])
+  members                OrganizerMember[]
+  bankAccounts           OrganizerBankAccount[]
+  events                 Event[]
+  orders                 Order[]
+  vouchers               Voucher[]
+  commissionRules        CommissionRule[]
+  commissionTransactions CommissionTransaction[]
+  ledgerEntries          FinancialLedgerEntry[]
+  payouts                Payout[]
+  refunds                Refund[]
+
+  @@index([status])
+  @@map("organizers")
+}
+
+model OrganizerMember {
+  organizerId String
+  userId      String
+  memberRole  OrganizerMemberRole @default(MANAGER)
+  createdAt   DateTime            @default(now())
+
+  organizer Organizer @relation(fields: [organizerId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([organizerId, userId])
+  @@index([userId])
+  @@map("organizer_members")
+}
+
+model OrganizerBankAccount {
+  id                String            @id @default(uuid())
+  organizerId       String
+  bankCode          String
+  bankName          String
+  accountNumber     String
+  accountHolderName String
+  status            BankAccountStatus @default(PENDING)
+  isPrimary         Boolean           @default(false)
+  verifiedAt        DateTime?
+  verifiedById      String?
+  createdById       String
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  organizer  Organizer @relation(fields: [organizerId], references: [id], onDelete: Cascade)
+  verifiedBy User?     @relation("BankAccountVerifier", fields: [verifiedById], references: [id])
+  createdBy  User      @relation("BankAccountCreator", fields: [createdById], references: [id])
+  payouts    Payout[]
+
+  @@index([organizerId, status])
+  @@map("organizer_bank_accounts")
+}
+
+model CommissionRule {
+  id            String          @id @default(uuid())
+  name          String
+  scope         CommissionScope
+  organizerId   String?
+  eventId       String?
+  rateBps       Int
+  effectiveFrom DateTime
+  effectiveTo   DateTime?
+  isActive      Boolean         @default(true)
+  createdById   String
+  createdAt     DateTime        @default(now())
+
+  organizer    Organizer?              @relation(fields: [organizerId], references: [id])
+  event        Event?                  @relation(fields: [eventId], references: [id])
+  createdBy    User                    @relation(fields: [createdById], references: [id])
+  transactions CommissionTransaction[]
+
+  @@index([scope, isActive])
+  @@index([organizerId])
+  @@index([eventId])
+  @@map("commission_rules")
+}
+
+model CommissionTransaction {
+  id          String           @id @default(uuid())
+  orderId     String           @unique
+  eventId     String
+  organizerId String
+  ruleId      String?
+  baseAmount  Int
+  rateBps     Int
+  amount      Int
+  status      CommissionStatus @default(ACCRUED)
+  createdAt   DateTime         @default(now())
+
+  order     Order           @relation(fields: [orderId], references: [id])
+  event     Event           @relation(fields: [eventId], references: [id])
+  organizer Organizer       @relation(fields: [organizerId], references: [id])
+  rule      CommissionRule? @relation(fields: [ruleId], references: [id])
+
+  @@index([eventId, status])
+  @@index([organizerId, createdAt])
+  @@map("commission_transactions")
+}
+
+model FinancialLedgerEntry {
+  id          String          @id @default(uuid())
+  organizerId String?
+  eventId     String?
+  orderId     String?
+  payoutId    String?
+  refundId    String?
+  entryType   LedgerEntryType
+  amount      Int
+  currency    String          @default("IDR")
+  description String?
+  createdById String?
+  createdAt   DateTime        @default(now())
+
+  organizer Organizer? @relation(fields: [organizerId], references: [id])
+  event     Event?     @relation(fields: [eventId], references: [id])
+  order     Order?     @relation(fields: [orderId], references: [id])
+  payout    Payout?    @relation(fields: [payoutId], references: [id])
+  refund    Refund?    @relation(fields: [refundId], references: [id])
+  createdBy User?      @relation(fields: [createdById], references: [id])
+
+  @@index([organizerId, createdAt])
+  @@index([eventId, entryType])
+  @@index([orderId])
+  @@map("financial_ledger")
+}
+
+model Payout {
+  id              String       @id @default(uuid())
+  payoutCode      String       @unique
+  organizerId     String
+  eventId         String
+  bankAccountId   String
+  grossSales      Int
+  commissionTotal Int
+  gatewayFeeTotal Int
+  refundTotal     Int          @default(0)
+  netAmount       Int
+  status          PayoutStatus @default(REQUESTED)
+  requestedById   String
+  approvedById    String?
+  approvedAt      DateTime?
+  processedAt     DateTime?
+  provider        String?
+  providerRef     String?
+  failureReason   String?
+  notes           String?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  organizer     Organizer            @relation(fields: [organizerId], references: [id])
+  event         Event                @relation(fields: [eventId], references: [id])
+  bankAccount   OrganizerBankAccount @relation(fields: [bankAccountId], references: [id])
+  requestedBy   User                 @relation("PayoutRequester", fields: [requestedById], references: [id])
+  approvedBy    User?                @relation("PayoutApprover", fields: [approvedById], references: [id])
+  allocations   PayoutAllocation[]
+  ledgerEntries FinancialLedgerEntry[]
+
+  @@index([organizerId, status])
+  @@index([eventId])
+  @@map("payouts")
+}
+
+model PayoutAllocation {
+  id        String   @id @default(uuid())
+  payoutId  String
+  orderId   String   @unique
+  amount    Int
+  createdAt DateTime @default(now())
+
+  payout Payout @relation(fields: [payoutId], references: [id], onDelete: Cascade)
+  order  Order  @relation(fields: [orderId], references: [id])
+
+  @@index([payoutId])
+  @@map("payout_allocations")
+}
+
+model Refund {
+  id                       String       @id @default(uuid())
+  refundCode               String       @unique
+  orderId                  String
+  paymentId                String?
+  organizerId              String
+  eventId                  String
+  amount                   Int
+  reason                   String?
+  notes                    String?
+  status                   RefundStatus @default(REQUESTED)
+  requestedById            String?
+  approvedById             String?
+  approvedAt               DateTime?
+  processedAt              DateTime?
+  provider                 String?
+  providerRef              String?
+  commissionReversalAmount Int          @default(0)
+  gatewayFeeReversalAmount Int          @default(0)
+  createdAt                DateTime     @default(now())
+  updatedAt                DateTime     @updatedAt
+
+  order         Order     @relation(fields: [orderId], references: [id])
+  payment       Payment?  @relation(fields: [paymentId], references: [id])
+  organizer     Organizer @relation(fields: [organizerId], references: [id])
+  event         Event     @relation(fields: [eventId], references: [id])
+  requestedBy   User?     @relation("RefundRequester", fields: [requestedById], references: [id])
+  approvedBy    User?     @relation("RefundApprover", fields: [approvedById], references: [id])
+  ledgerEntries FinancialLedgerEntry[]
+
+  @@index([orderId])
+  @@index([organizerId, status])
+  @@index([eventId, status])
+  @@map("refunds")
+}
+
+model WebhookEvent {
+  id             String        @id @default(uuid())
+  provider       String
+  dedupeKey      String        @unique
+  eventType      String
+  payload        Json
+  signatureValid Boolean       @default(false)
+  status         WebhookStatus @default(RECEIVED)
+  error          String?
+  receivedAt     DateTime      @default(now())
+  processedAt    DateTime?
+
+  @@index([provider, receivedAt])
+  @@map("webhook_events")
 }

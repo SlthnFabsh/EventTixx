@@ -14,6 +14,7 @@ eventsManagementRouter.patch('/:eventId/categories/:categoryId', authorize('tick
 eventsManagementRouter.delete('/:eventId/categories/:categoryId', authorize('ticket_category.manage'), validate({ params: eventCategoryParamsSchema }), asyncHandler(eventsController.deactivateCategory));
 eventsManagementRouter.post('/:eventId/staff', authorize('event.update'), validate({ params: eventIdParamsSchema, body: assignStaffSchema }), asyncHandler(eventsController.assignGateOfficer));
 eventsManagementRouter.delete('/:eventId/staff/:userId', authorize('event.update'), validate({ params: eventStaffParamsSchema }), asyncHandler(eventsController.unassignGateOfficer));
+eventsManagementRouter.post('/:eventId/submit', authorize('event.update'), validate({ params: eventIdParamsSchema }), asyncHandler(eventsController.submit));
 eventsManagementRouter.get('/:eventId', authorize('event.update'), validate({ params: eventIdParamsSchema }), asyncHandler(eventsController.get));
 eventsManagementRouter.patch('/:eventId', authorize('event.update'), validate({ params: eventIdParamsSchema, body: updateEventSchema }), asyncHandler(eventsController.update));
 eventsManagementRouter.delete('/:eventId', authorize('event.delete'), validate({ params: eventIdParamsSchema }), asyncHandler(eventsController.remove));

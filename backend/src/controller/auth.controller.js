@@ -21,6 +21,12 @@ export const authController = {
         res.cookie(REFRESH_COOKIE, result.refreshToken, getCookieOptions());
         ok(res, result, 'Registrasi berhasil', 201);
     },
+    async registerOrganizer(req, res) {
+        const input = req.body;
+        const result = await authService.registerOrganizer(input);
+        res.cookie(REFRESH_COOKIE, result.refreshToken, getCookieOptions());
+        ok(res, result, 'Registrasi organizer berhasil, menunggu verifikasi admin', 201);
+    },
     async verifyEmail(req, res) {
         const result = await authService.verifyEmail(req.body.token);
         ok(res, result, 'Email berhasil diverifikasi');

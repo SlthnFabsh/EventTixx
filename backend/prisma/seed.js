@@ -23,6 +23,19 @@ const permissions = [
     { code: 'report.view_all', description: 'Melihat seluruh laporan' },
     { code: 'report.view_event', description: 'Melihat laporan event sendiri' },
     { code: 'audit_log.view', description: 'Melihat audit log' },
+    { code: 'organizer.manage', description: 'Mengelola profil dan anggota organizer' },
+    { code: 'organizer.verify', description: 'Memverifikasi organizer' },
+    { code: 'organizer.view_all', description: 'Melihat seluruh organizer' },
+    { code: 'event.approve', description: 'Menyetujui atau menolak event' },
+    { code: 'commission.manage', description: 'Mengelola aturan komisi' },
+    { code: 'finance.view_own', description: 'Melihat keuangan organizer sendiri' },
+    { code: 'finance.view_all', description: 'Melihat seluruh keuangan platform' },
+    { code: 'payout.request', description: 'Mengajukan pencairan dana' },
+    { code: 'payout.approve', description: 'Menyetujui dan memproses pencairan' },
+    { code: 'refund.request', description: 'Mengajukan refund' },
+    { code: 'refund.approve', description: 'Menyetujui refund' },
+    { code: 'bank_account.manage', description: 'Mengelola rekening organizer' },
+    { code: 'bank_account.verify', description: 'Memverifikasi rekening organizer' },
 ];
 const rolePermissions = {
     [RoleName.SUPER_ADMIN]: [
@@ -43,6 +56,15 @@ const rolePermissions = {
         'report.view_all',
         'report.view_event',
         'audit_log.view',
+        'organizer.manage',
+        'organizer.verify',
+        'organizer.view_all',
+        'event.approve',
+        'commission.manage',
+        'finance.view_all',
+        'payout.approve',
+        'refund.approve',
+        'bank_account.verify',
     ],
     [RoleName.EVENT_MANAGER]: [
         'event.view_public',
@@ -56,6 +78,11 @@ const rolePermissions = {
         'order.view_event',
         'ticket.view_own',
         'report.view_event',
+        'organizer.manage',
+        'finance.view_own',
+        'payout.request',
+        'refund.request',
+        'bank_account.manage',
     ],
     [RoleName.GATE_OFFICER]: [
         'event.view_public',
@@ -70,6 +97,7 @@ const rolePermissions = {
         'order.view_own',
         'ticket.view_own',
         'point.use',
+        'refund.request',
     ],
 };
 const roleDescriptions = {
@@ -201,6 +229,99 @@ const main = async () => {
             emailVerifiedAt: now,
         },
     });
+    const ownedOrganizer = await prisma.organizer.findFirst({
+        where: { members: { some: { userId: manager.id, memberRole: 'OWNER' } } },
+        orderBy: { createdAt: 'asc' },
+    });
+    const organizer = ownedOrganizer
+        ? await prisma.organizer.update({
+            where: { id: ownedOrganizer.id },
+            data: {
+                name: 'EventTixx Demo Organizer',
+                slug: 'eventtixx-demo-organizer',
+                description: 'Organizer demo untuk pengembangan marketplace EventTixx.',
+                contactEmail: manager.email,
+                contactPhone: manager.phone,
+                status: 'VERIFIED',
+                verifiedAt: now,
+                verifiedById: admin.id,
+            },
+        })
+        : await prisma.organizer.upsert({
+            where: { slug: 'eventtixx-demo-organizer' },
+            update: {
+                name: 'EventTixx Demo Organizer',
+                description: 'Organizer demo untuk pengembangan marketplace EventTixx.',
+                contactEmail: manager.email,
+                contactPhone: manager.phone,
+                status: 'VERIFIED',
+                verifiedAt: now,
+                verifiedById: admin.id,
+            },
+            create: {
+                name: 'EventTixx Demo Organizer',
+                slug: 'eventtixx-demo-organizer',
+                description: 'Organizer demo untuk pengembangan marketplace EventTixx.',
+                contactEmail: manager.email,
+                contactPhone: manager.phone,
+                status: 'VERIFIED',
+                verifiedAt: now,
+                verifiedById: admin.id,
+            },
+        });
+    await prisma.organizerMember.upsert({
+        where: { organizerId_userId: { organizerId: organizer.id, userId: manager.id } },
+        update: { memberRole: 'OWNER' },
+        create: { organizerId: organizer.id, userId: manager.id, memberRole: 'OWNER' },
+    });
+    const existingBankAccount = await prisma.organizerBankAccount.findFirst({
+        where: { organizerId: organizer.id, isPrimary: true },
+    });
+    if (existingBankAccount) {
+        await prisma.organizerBankAccount.update({
+            where: { id: existingBankAccount.id },
+            data: {
+                bankCode: 'BCA',
+                bankName: 'Bank Central Asia',
+                accountNumber: '1234567890',
+                accountHolderName: 'EventTixx Demo Organizer',
+                status: 'VERIFIED',
+                verifiedAt: now,
+                verifiedById: admin.id,
+            },
+        });
+    }
+    else {
+        await prisma.organizerBankAccount.create({
+            data: {
+                organizerId: organizer.id,
+                bankCode: 'BCA',
+                bankName: 'Bank Central Asia',
+                accountNumber: '1234567890',
+                accountHolderName: 'EventTixx Demo Organizer',
+                status: 'VERIFIED',
+                isPrimary: true,
+                verifiedAt: now,
+                verifiedById: admin.id,
+                createdById: manager.id,
+            },
+        });
+    }
+    const existingCommissionRule = await prisma.commissionRule.findFirst({
+        where: { scope: 'GLOBAL', isActive: true },
+    });
+    if (!existingCommissionRule) {
+        await prisma.commissionRule.create({
+            data: {
+                name: 'Komisi platform 5%',
+                scope: 'GLOBAL',
+                rateBps: 500,
+                effectiveFrom: now,
+                isActive: true,
+                createdById: admin.id,
+            },
+        });
+    }
     const neonStart = addDays(now, 90);
     const sunsetStart = addDays(now, 150);
     const jazzStart = addDays(now, 60);
@@ -221,6 +342,7 @@ const main = async () => {
         },
         create: {
             createdById: manager.id,
+            organizerId: organizer.id,
             title: 'Neon Horizon Music Festival 2027',
             slug: 'neon-horizon-music-festival-2027',
             description: 'Festival musik dua hari dengan lineup elektronik, pop, dan rock lokal maupun internasional.',
@@ -249,6 +371,7 @@ const main = async () => {
         },
         create: {
             createdById: manager.id,
+            organizerId: organizer.id,
             title: 'Sunset Acoustic Night 2027',
             slug: 'sunset-acoustic-night-2027',
             description: 'Malam akustik intim bersama musisi folk dan indie pilihan di Bandung.',
@@ -276,6 +399,7 @@ const main = async () => {
         },
         create: {
             createdById: manager.id,
+            organizerId: organizer.id,
             title: 'Java Jazz & Soul Experience 2027',
             slug: 'java-jazz-soul-experience-2027',
             description: 'Konser jazz dan soul spektakuler menampilkan musisi legendaris dalam format panggung megah.',
@@ -304,6 +428,7 @@ const main = async () => {
         },
         create: {
             createdById: manager.id,
+            organizerId: organizer.id,
             title: 'Sound of Nusantara Festival 2027',
             slug: 'sound-of-nusantara-festival-2027',
             description: 'Perayaan musik nusantara kontemporer berlatar kemegahan Candi Prambanan.',
@@ -314,6 +439,14 @@ const main = async () => {
             startAt: nusantaraStart,
             status: EventStatus.PUBLISHED,
         },
+    });
+    await prisma.event.updateMany({
+        where: { createdById: manager.id },
+        data: { organizerId: organizer.id },
+    });
+    await prisma.event.updateMany({
+        where: { createdById: manager.id, status: 'PUBLISHED', commissionRateBps: 0 },
+        data: { commissionRateBps: 500 },
     });
     const demoCategories = [
         {

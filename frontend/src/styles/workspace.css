@@ -417,12 +417,14 @@
 }
 
 .status-pending,
+.status-pending_review,
 .status-queued {
   background: #fff4dc;
   color: #8d5c08;
 }
 
 .status-failed,
+.status-rejected,
 .status-suspended,
 .status-expired,
 .status-cancelled,

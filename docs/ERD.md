@@ -714,3 +714,499 @@ model AuditLog {
 ```
 
 > **Catatan untuk agent:** relasi `User` ↔ `Voucher`/`VoucherRedemption` harus lengkap di kedua sisi agar `prisma validate` lolos. Jika ada error relasi, perbaiki sisi yang kurang, **jangan** menghapus relasi.
+
+---
+
+## 6. Delta Marketplace (Rencana)
+
+> Bagian ini adalah **usulan perubahan**, belum diterapkan ke `schema.prisma`.
+> Keputusan bisnis dan urutan pengerjaan ada di `docs/MARKETPLACE.md`.
+> Prinsip migrasi: **additive**. Jangan drop/rename kolom lama sampai alur baru stabil.
+
+### 6.1 Enum baru dan perubahan
+
+`EventStatus` di §5 diganti dengan versi berikut (dua nilai baru):
+
+```prisma
+enum EventStatus {
+  DRAFT
+  PENDING_REVIEW
+  REJECTED
+  PUBLISHED
+  ONGOING
+  FINISHED
+  CANCELLED
+}
+
+enum OrganizerStatus {
+  PENDING
+  VERIFIED
+  SUSPENDED
+}
+
+enum OrganizerMemberRole {
+  OWNER
+  MANAGER
+  FINANCE
+  GATE
+}
+
+enum BankAccountStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum CommissionScope {
+  GLOBAL
+  ORGANIZER
+  EVENT
+}
+
+enum CommissionStatus {
+  ACCRUED
+  REVERSED
+}
+
+enum LedgerEntryType {
+  SALE
+  COMMISSION
+  GATEWAY_FEE
+  REFUND
+  COMMISSION_REVERSAL
+  PAYOUT
+  ADJUSTMENT
+}
+
+enum PayoutStatus {
+  REQUESTED
+  UNDER_REVIEW
+  APPROVED
+  PROCESSING
+  PAID
+  REJECTED
+  FAILED
+}
+
+enum RefundStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum WebhookStatus {
+  RECEIVED
+  PROCESSED
+  IGNORED
+  FAILED
+}
+```
+
+### 6.2 Relasi baru (ringkas)
+
+```mermaid
+erDiagram
+    ORGANIZERS ||--o{ ORGANIZER_MEMBERS : has
+    USERS ||--o{ ORGANIZER_MEMBERS : joins
+    ORGANIZERS ||--o{ ORGANIZER_BANK_ACCOUNTS : owns
+    ORGANIZERS ||--o{ EVENTS : runs
+    ORGANIZERS ||--o{ COMMISSION_TRANSACTIONS : earns
+    ORGANIZERS ||--o{ FINANCIAL_LEDGER : posts
+    ORGANIZERS ||--o{ PAYOUTS : receives
+    ORGANIZERS ||--o{ REFUNDS : handles
+    EVENTS ||--o{ COMMISSION_RULES : scoped
+    EVENTS ||--o{ COMMISSION_TRANSACTIONS : generates
+    EVENTS ||--o{ PAYOUTS : settled_by
+    EVENTS ||--o{ REFUNDS : refunded_by
+    ORDERS ||--|| COMMISSION_TRANSACTIONS : one_commission
+    ORDERS ||--o| PAYOUT_ALLOCATIONS : allocated_to
+    PAYOUTS ||--o{ PAYOUT_ALLOCATIONS : contains
+    PAYOUTS ||--o{ FINANCIAL_LEDGER : posts
+    ORDERS ||--o{ REFUNDS : refunded_by
+    REFUNDS ||--o{ FINANCIAL_LEDGER : posts
+    COMMISSION_RULES ||--o{ COMMISSION_TRANSACTIONS : applied_to
+```
+
+### 6.3 Model baru
+
+Tambahkan ke `schema.prisma`:
+
+```prisma
+model Organizer {
+  id           String          @id @default(uuid())
+  name         String
+  slug         String          @unique
+  description  String?         @db.Text
+  logoUrl      String?
+  contactEmail String
+  contactPhone String?
+  status       OrganizerStatus @default(PENDING)
+  verifiedAt   DateTime?
+  verifiedById String?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  verifiedBy             User?                   @relation("OrganizerVerifier", fields: [verifiedById], references: [id])
+  members                OrganizerMember[]
+  bankAccounts           OrganizerBankAccount[]
+  events                 Event[]
+  commissionRules        CommissionRule[]
+  commissionTransactions CommissionTransaction[]
+  ledgerEntries          FinancialLedgerEntry[]
+  payouts                Payout[]
+  refunds                Refund[]
+
+  @@index([status])
+  @@map("organizers")
+}
+
+model OrganizerMember {
+  organizerId String
+  userId      String
+  memberRole  OrganizerMemberRole @default(MANAGER)
+  createdAt   DateTime            @default(now())
+
+  organizer Organizer @relation(fields: [organizerId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([organizerId, userId])
+  @@index([userId])
+  @@map("organizer_members")
+}
+
+model OrganizerBankAccount {
+  id                String            @id @default(uuid())
+  organizerId       String
+  bankCode          String
+  bankName          String
+  accountNumber     String
+  accountHolderName String
+  status            BankAccountStatus @default(PENDING)
+  isPrimary         Boolean           @default(false)
+  verifiedAt        DateTime?
+  verifiedById      String?
+  createdById       String
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  organizer  Organizer @relation(fields: [organizerId], references: [id], onDelete: Cascade)
+  verifiedBy User?     @relation("BankAccountVerifier", fields: [verifiedById], references: [id])
+  createdBy  User      @relation("BankAccountCreator", fields: [createdById], references: [id])
+  payouts    Payout[]
+
+  @@index([organizerId, status])
+  @@map("organizer_bank_accounts")
+}
+
+model CommissionRule {
+  id            String          @id @default(uuid())
+  name          String
+  scope         CommissionScope
+  organizerId   String?
+  eventId       String?
+  rateBps       Int
+  effectiveFrom DateTime
+  effectiveTo   DateTime?
+  isActive      Boolean         @default(true)
+  createdById   String
+  createdAt     DateTime        @default(now())
+
+  organizer    Organizer?              @relation(fields: [organizerId], references: [id])
+  event        Event?                  @relation(fields: [eventId], references: [id])
+  createdBy    User                    @relation(fields: [createdById], references: [id])
+  transactions CommissionTransaction[]
+
+  @@index([scope, isActive])
+  @@index([organizerId])
+  @@index([eventId])
+  @@map("commission_rules")
+}
+
+model CommissionTransaction {
+  id          String           @id @default(uuid())
+  orderId     String           @unique
+  eventId     String
+  organizerId String
+  ruleId      String?
+  baseAmount  Int
+  rateBps     Int
+  amount      Int
+  status      CommissionStatus @default(ACCRUED)
+  createdAt   DateTime         @default(now())
+
+  order     Order           @relation(fields: [orderId], references: [id])
+  event     Event           @relation(fields: [eventId], references: [id])
+  organizer Organizer       @relation(fields: [organizerId], references: [id])
+  rule      CommissionRule? @relation(fields: [ruleId], references: [id])
+
+  @@index([eventId, status])
+  @@index([organizerId, createdAt])
+  @@map("commission_transactions")
+}
+
+model FinancialLedgerEntry {
+  id          String          @id @default(uuid())
+  organizerId String?
+  eventId     String?
+  orderId     String?
+  payoutId    String?
+  refundId    String?
+  entryType   LedgerEntryType
+  amount      Int
+  currency    String          @default("IDR")
+  description String?
+  createdById String?
+  createdAt   DateTime        @default(now())
+
+  organizer Organizer? @relation(fields: [organizerId], references: [id])
+  event     Event?     @relation(fields: [eventId], references: [id])
+  order     Order?     @relation(fields: [orderId], references: [id])
+  payout    Payout?    @relation(fields: [payoutId], references: [id])
+  refund    Refund?    @relation(fields: [refundId], references: [id])
+  createdBy User?      @relation(fields: [createdById], references: [id])
+
+  @@index([organizerId, createdAt])
+  @@index([eventId, entryType])
+  @@index([orderId])
+  @@map("financial_ledger")
+}
+
+model Payout {
+  id              String       @id @default(uuid())
+  payoutCode      String       @unique
+  organizerId     String
+  eventId         String
+  bankAccountId   String
+  grossSales      Int
+  commissionTotal Int
+  gatewayFeeTotal Int
+  refundTotal     Int          @default(0)
+  netAmount       Int
+  status          PayoutStatus @default(REQUESTED)
+  requestedById   String
+  approvedById    String?
+  approvedAt      DateTime?
+  processedAt     DateTime?
+  provider        String?
+  providerRef     String?
+  failureReason   String?
+  notes           String?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  organizer    Organizer            @relation(fields: [organizerId], references: [id])
+  event        Event                @relation(fields: [eventId], references: [id])
+  bankAccount  OrganizerBankAccount @relation(fields: [bankAccountId], references: [id])
+  requestedBy  User                 @relation("PayoutRequester", fields: [requestedById], references: [id])
+  approvedBy   User?                @relation("PayoutApprover", fields: [approvedById], references: [id])
+  allocations  PayoutAllocation[]
+  ledgerEntries FinancialLedgerEntry[]
+
+  @@index([organizerId, status])
+  @@index([eventId])
+  @@map("payouts")
+}
+
+model PayoutAllocation {
+  id        String   @id @default(uuid())
+  payoutId  String
+  orderId   String   @unique
+  amount    Int
+  createdAt DateTime @default(now())
+
+  payout Payout @relation(fields: [payoutId], references: [id], onDelete: Cascade)
+  order  Order  @relation(fields: [orderId], references: [id])
+
+  @@index([payoutId])
+  @@map("payout_allocations")
+}
+
+model Refund {
+  id                       String       @id @default(uuid())
+  refundCode               String       @unique
+  orderId                  String
+  paymentId                String?
+  organizerId              String
+  eventId                  String
+  amount                   Int
+  reason                   String?
+  notes                    String?
+  status                   RefundStatus @default(REQUESTED)
+  requestedById            String?
+  approvedById             String?
+  approvedAt               DateTime?
+  processedAt              DateTime?
+  provider                 String?
+  providerRef              String?
+  commissionReversalAmount Int          @default(0)
+  gatewayFeeReversalAmount Int          @default(0)
+  createdAt                DateTime     @default(now())
+  updatedAt                DateTime     @updatedAt
+
+  order       Order     @relation(fields: [orderId], references: [id])
+  payment     Payment?  @relation(fields: [paymentId], references: [id])
+  organizer   Organizer @relation(fields: [organizerId], references: [id])
+  event       Event     @relation(fields: [eventId], references: [id])
+  requestedBy User?     @relation("RefundRequester", fields: [requestedById], references: [id])
+  approvedBy  User?     @relation("RefundApprover", fields: [approvedById], references: [id])
+  ledgerEntries FinancialLedgerEntry[]
+
+  @@index([orderId])
+  @@index([organizerId, status])
+  @@index([eventId, status])
+  @@map("refunds")
+}
+
+model WebhookEvent {
+  id             String        @id @default(uuid())
+  provider       String
+  dedupeKey      String        @unique
+  eventType      String
+  payload        Json
+  signatureValid Boolean       @default(false)
+  status         WebhookStatus @default(RECEIVED)
+  error          String?
+  receivedAt     DateTime      @default(now())
+  processedAt    DateTime?
+
+  @@index([provider, receivedAt])
+  @@map("webhook_events")
+}
+```
+
+### 6.4 Perubahan model lama
+
+Tambahkan field/relasi berikut ke model yang sudah ada:
+
+```prisma
+// Event
+  organizerId       String   // nullable di migration 1, NOT NULL setelah backfill
+  submittedAt       DateTime?
+  reviewedAt        DateTime?
+  reviewedById      String?
+  reviewNote        String?
+  commissionRateBps Int      @default(0)
+
+  organizer              Organizer              @relation(fields: [organizerId], references: [id])
+  reviewedBy             User?                  @relation("EventReviewer", fields: [reviewedById], references: [id])
+  commissionRules        CommissionRule[]
+  commissionTransactions CommissionTransaction[]
+  ledgerEntries          FinancialLedgerEntry[]
+  payouts                Payout[]
+  refunds                Refund[]
+
+  @@index([organizerId, status])
+
+// Order
+  organizerId        String   // nullable di migration 1, NOT NULL setelah backfill
+  commissionAmount   Int    @default(0)
+  commissionRateBps  Int    @default(0)
+  gatewayFeeAmount   Int    @default(0)
+  organizerNetAmount Int    @default(0)
+  refundedAmount     Int    @default(0)
+
+  organizer             Organizer              @relation(fields: [organizerId], references: [id])
+  commissionTransaction CommissionTransaction?
+  payoutAllocation      PayoutAllocation?
+  refunds               Refund[]
+  ledgerEntries         FinancialLedgerEntry[]
+
+  @@index([organizerId, status])
+
+// Payment
+  provider       String @default("MIDTRANS")
+  refundedAmount Int    @default(0)
+
+  refunds Refund[]
+
+// User
+  organizerMemberships   OrganizerMember[]
+  verifiedOrganizers     Organizer[]            @relation("OrganizerVerifier")
+  bankAccountsCreated    OrganizerBankAccount[] @relation("BankAccountCreator")
+  bankAccountsVerified   OrganizerBankAccount[] @relation("BankAccountVerifier")
+  commissionRulesCreated CommissionRule[]
+  eventsReviewed         Event[]                @relation("EventReviewer")
+  payoutsRequested       Payout[]               @relation("PayoutRequester")
+  payoutsApproved        Payout[]               @relation("PayoutApprover")
+  refundsRequested       Refund[]               @relation("RefundRequester")
+  refundsApproved        Refund[]               @relation("RefundApprover")
+  ledgerEntriesCreated   FinancialLedgerEntry[]
+```
+
+`CheckoutPricingSetting` diubah default-nya agar pembeli tidak dikenakan biaya tambahan:
+
+```prisma
+  serviceFeeRateBps Int      @default(0)
+  localTaxRateBps   Int      @default(0)
+```
+
+### 6.5 Constraint & index tambahan
+
+Prisma tidak bisa mengekspresikan partial unique index dan CHECK constraint. Tambahkan lewat migration SQL:
+
+```sql
+-- Satu rekening utama per organizer
+CREATE UNIQUE INDEX uq_organizer_primary_bank
+  ON organizer_bank_accounts ("organizerId")
+  WHERE "isPrimary" = true;
+
+-- Satu payout aktif per event (yang REJECTED/FAILED boleh dicoba ulang)
+CREATE UNIQUE INDEX uq_payout_event_active
+  ON payouts ("eventId")
+  WHERE status NOT IN ('REJECTED', 'FAILED');
+
+-- Ledger tidak boleh berisi angka nol
+ALTER TABLE financial_ledger
+  ADD CONSTRAINT chk_ledger_amount CHECK (amount <> 0);
+
+-- Tarif komisi 0–100%
+ALTER TABLE commission_rules
+  ADD CONSTRAINT chk_commission_rate CHECK ("rateBps" BETWEEN 0 AND 10000);
+
+-- Setelah backfill selesai
+ALTER TABLE events
+  ALTER COLUMN "organizerId" SET NOT NULL;
+
+ALTER TABLE orders
+  ALTER COLUMN "organizerId" SET NOT NULL;
+```
+
+Unique index untuk `commission_transactions.orderId`, `payout_allocations.orderId`, dan `webhook_events.dedupeKey` sudah dibuat oleh `@unique` di Prisma.
+
+### 6.6 Backfill & urutan migrasi
+
+1. Buat tabel/enum baru (migration 1). `events.organizerId` dan `orders.organizerId` masih **nullable**.
+2. Buat satu `organizers` demo dari user `EVENT_MANAGER` yang ada; jadikan user itu `OWNER` di `organizer_members`; buat satu rekening demo berstatus `PENDING`.
+3. Isi `events.organizerId` dari organizer demo; isi `orders.organizerId` dari `events.organizerId`.
+4. Set `NOT NULL` untuk kedua kolom (migration 2).
+5. Buat `commission_rules` global 5% (`500 bps`) yang aktif.
+6. Untuk event `PUBLISHED` lama, isi `commissionRateBps = 500` agar snapshot konsisten.
+7. Untuk order `PAID` lama: isi `commission_transactions` dan ledger (disarankan untuk data demo). Untuk data produksi, tandai sebagai legacy dan jangan hitung ulang.
+8. Tambahkan permission baru dan mapping role di seed.
+
+Catatan enum PostgreSQL:
+
+```sql
+ALTER TYPE "EventStatus" ADD VALUE 'PENDING_REVIEW';
+ALTER TYPE "EventStatus" ADD VALUE 'REJECTED';
+```
+
+Jalankan sebagai migration terpisah; jangan digabung dengan transaksi besar.
+
+### 6.7 Kamus data delta
+
+| Tabel | Catatan penting |
+|---|---|
+| `organizers` | Tenant EO. Event, voucher, laporan, payout selalu discope ke sini. |
+| `organizer_members` | Keanggotaan user di EO. `OWNER` hanya satu per organizer (validasi aplikasi). |
+| `organizer_bank_accounts` | Rekening tujuan payout. Hanya satu `isPrimary` per organizer. |
+| `commission_rules` | Aturan komisi. `rateBps` 500 = 5%. Snapshot ke `events.commissionRateBps` saat approve. |
+| `commission_transactions` | Satu baris per order. `baseAmount = subtotal - discountAmount`. |
+| `financial_ledger` | Append-only. Saldo EO = `SUM(amount)` per `organizerId`; tidak ada kolom saldo. |
+| `payouts` | Satu payout aktif per event. `netAmount` tidak boleh melebihi saldo ledger. |
+| `payout_allocations` | Satu order hanya boleh masuk satu payout (`orderId` unik). |
+| `refunds` | Refund penuh per order untuk v1. `commissionReversalAmount` dihitung proporsional. |
+| `webhook_events` | `dedupeKey` unik mencegah webhook Midtrans diproses dua kali. |

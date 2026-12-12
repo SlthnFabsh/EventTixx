@@ -13,6 +13,14 @@ export const loginSchema = z.object({
     email: z.string().trim().email('Format email tidak valid').toLowerCase(),
     password: z.string().min(1, 'Password wajib diisi'),
 });
+export const registerOrganizerSchema = registerSchema.extend({
+    organizerName: z.string().trim().min(2, 'Nama organizer minimal 2 karakter').max(150),
+    organizerPhone: z
+        .string()
+        .trim()
+        .regex(/^[0-9+]{8,20}$/, 'Nomor telepon tidak valid')
+        .optional(),
+});
 export const verifyEmailSchema = z.object({
     token: z.string().min(1).max(2048),
 });

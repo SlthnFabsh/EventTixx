@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { customAlphabet, nanoid } from 'nanoid';
 import { MAX_POINT_DISCOUNT_RATIO, ORDER_EXPIRY_MINUTES, POINT_EARN_PER_RUPIAH, POINT_VALUE_RUPIAH, } from '../config/constants.js';
 import { calculateCheckoutPrice } from '../modules/orders/checkout-pricing.js';
+import { financeService } from './finance.service.js';
 import { prisma } from '../lib/prisma.js';
 import { AppError } from '../utils/app-error.js';
 const MAX_ORDER_AMOUNT = 2_147_483_647;
@@ -46,7 +47,7 @@ const reserveCategoryStock = async (tx, eventId, categoryId, quantity, now) => {
 const createOrderTransaction = async (actor, input, orderCode, accessToken) => prisma.$transaction(async (tx) => {
     const now = new Date();
     const [event] = await tx.$queryRaw `
-      SELECT "id", "status", "deletedAt"
+      SELECT "id", "status", "deletedAt", "organizerId"
       FROM "events"
       WHERE "id" = ${input.eventId}
       FOR SHARE
@@ -55,6 +56,9 @@ const createOrderTransaction = async (actor, input, orderCode, accessToken) => p
         event.status !== EventStatus.PUBLISHED ||
         event.deletedAt !== null) {
         throw new AppError('EVENT_NOT_AVAILABLE', 'Event tidak tersedia', 409);
+    }
+    if (!event.organizerId) {
+        throw new AppError('EVENT_NOT_AVAILABLE', 'Event belum terhubung ke organizer', 409);
     }
     const member = actor
         ? await tx.user.findUnique({
@@ -235,6 +239,7 @@ const createOrderTransaction = async (actor, input, orderCode, accessToken) => p
             accessToken,
             userId: member?.id ?? null,
             eventId: input.eventId,
+            organizerId: event.organizerId,
             buyerName,
             buyerEmail,
             buyerPhone,
@@ -430,6 +435,7 @@ export const completeOrderPayment = async (tx, order) => {
             });
         }),
     });
+    await financeService.recordOrderSettlement(tx, order);
     if (!order.userId)
         return;
     const member = await tx.user.findUnique({

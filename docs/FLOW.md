@@ -330,3 +330,223 @@ Prefix `/api/v1`. 🔓 publik · 🔐 perlu login · 🛡 perlu permission terte
 | GET | `/admin/audit-logs` | 🛡 `audit_log.view` |
 
 > ⚠️ **Tidak ada** endpoint approve/reject pembayaran.
+
+---
+
+## 11. Marketplace: EO, komisi, payout, refund
+
+> Rencana, belum diimplementasikan. Skema: `docs/ERD.md` §6. Keputusan: `docs/MARKETPLACE.md`.
+
+### 11.1 Onboarding EO dan persetujuan event
+
+```mermaid
+flowchart TD
+    A([EO daftar]) --> B[POST /auth/register/organizer<br/>user EVENT_MANAGER + organizer PENDING]
+    B --> C[Verifikasi email]
+    C --> D[Lengkapi profil + rekening bank]
+    D --> E[Admin review organizer]
+    E -- Setuju --> F[Organizer VERIFIED<br/>Rekening VERIFIED]
+    E -- Tolak --> G[Organizer SUSPENDED + catatan]
+    F --> H[EO buat event DRAFT]
+    H --> I[Tambah kategori tiket, voucher, gate officer]
+    I --> J[POST /manage/events/:id/submit]
+    J --> K[PENDING_REVIEW]
+    K --> L{Admin review}
+    L -- Approve --> M[PUBLISHED<br/>snapshot commissionRateBps]
+    L -- Reject --> N[REJECTED + reviewNote]
+    N --> H
+    M --> O([Event tampil di katalog])
+```
+
+Aturan:
+
+- Submit hanya boleh jika organizer `VERIFIED`, minimal satu kategori aktif, tanggal valid, dan rekening utama `VERIFIED`.
+- EO tidak boleh mengubah status ke `PUBLISHED`; hanya admin lewat endpoint approve.
+- Saat approve, `commissionRateBps` disalin dari `commission_rules` ke `events.commissionRateBps` supaya perubahan tarif tidak mengenai event yang sudah terbit.
+
+### 11.2 Checkout → settlement → ledger
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor B as Buyer
+    participant FE as Web
+    participant API as Express API
+    participant DB as PostgreSQL
+    participant MT as Midtrans
+
+    B->>FE: Pilih tiket & bayar
+    FE->>API: POST /orders
+    API->>DB: BEGIN; lock kategori; reserve stok
+    API->>DB: INSERT order(PENDING, organizerId)
+    API-->>FE: {orderCode, totalAmount}
+    FE->>API: POST /orders/:code/pay
+    API->>MT: Snap createTransaction
+    MT-->>API: snapToken
+    API-->>FE: snapToken
+    B->>MT: Bayar
+    MT->>API: POST /payments/midtrans/notification
+    API->>API: Verifikasi signature
+    API->>DB: INSERT webhook_events (dedupeKey unik)
+    API->>DB: BEGIN; order PAID; payment SETTLEMENT; reserved→sold; buat tiket
+    API->>DB: C = floor((subtotal - discountAmount) × rateBps / 10000)
+    API->>DB: INSERT commission_transactions (ACCRUED)
+    API->>DB: INSERT ledger: SALE +base, COMMISSION -C, GATEWAY_FEE -G
+    API->>DB: COMMIT
+    API-->>MT: 200 OK
+    API-->>B: Email tiket + QR (setelah commit)
+```
+
+Catatan:
+
+- `base = subtotal - discountAmount` (voucher). Diskon poin **tidak** mengurangi dasar komisi karena ditanggung platform.
+- `G` diambil dari aturan biaya per `payment_type`, ditandai `ESTIMASI` atau `AKTUAL`.
+- Webhook duplikat tidak boleh membuat komisi/ledger ganda. `webhook_events.dedupeKey` + transaksi DB menjadi penjaganya.
+
+### 11.3 Event selesai → pencairan
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant CR as Cron
+    participant API as Express API
+    participant DB as PostgreSQL
+    actor EO as EO
+    actor AD as Admin
+    participant BK as Bank
+
+    CR->>DB: event FINISHED saat endAt lewat
+    CR->>DB: cek kelayakan payout
+    EO->>API: GET /manage/finance/summary?eventId=
+    API->>DB: SUM(ledger) + komisi + refund
+    API-->>EO: saldo tersedia
+    EO->>API: POST /manage/finance/payouts
+    API->>DB: BEGIN; validasi eligible; INSERT payout REQUESTED + allocations
+    API-->>EO: payoutCode
+    AD->>API: POST /admin/payouts/:id/approve
+    API->>DB: status APPROVED
+    AD->>BK: transfer manual
+    AD->>API: POST /admin/payouts/:id/mark-paid {providerRef}
+    API->>DB: BEGIN; status PAID; ledger PAYOUT -net; COMMIT
+```
+
+Syarat eligible:
+
+- Event `FINISHED`, masa refund ditutup, tidak ada order `PENDING`.
+- Tidak ada refund terbuka atau transaksi bermasalah.
+- Rekening tujuan `VERIFIED`.
+- Saldo ledger ≥ minimum payout.
+- Belum ada payout aktif untuk event tersebut.
+
+### 11.4 Refund → reversal
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor C as Customer/EO
+    actor AD as Admin
+    participant API as Express API
+    participant DB as PostgreSQL
+    participant MT as Midtrans
+
+    C->>API: POST /orders/:code/refund-request
+    API->>DB: INSERT refunds REQUESTED
+    AD->>API: POST /admin/refunds/:id/approve
+    API->>MT: Refund API (atau transfer manual)
+    MT-->>API: hasil refund
+    API->>DB: BEGIN; refund COMPLETED; order REFUNDED; tiket CANCELLED
+    API->>DB: commission_transactions → REVERSED
+    API->>DB: ledger REFUND -amount; COMMISSION_REVERSAL +C_rev
+    API->>DB: COMMIT
+    alt payout sudah PAID
+        API->>DB: saldo EO negatif; offset payout berikutnya
+    end
+```
+
+Aturan:
+
+- Refund v1 adalah **refund penuh per order**. Tiket ikut `CANCELLED`.
+- Komisi dibalik proporsional: `C_rev = floor((amount / base) × C)`.
+- Biaya gateway umumnya tidak dikembalikan; jangan membuat reversal `GATEWAY_FEE` kecuali provider benar-benar mengembalikannya.
+- Refund harus dicatat sebagai transaksi baru; jangan menghapus order/payment asli.
+
+### 11.5 State machine payout
+
+```mermaid
+stateDiagram-v2
+    [*] --> REQUESTED
+    REQUESTED --> UNDER_REVIEW
+    UNDER_REVIEW --> APPROVED
+    UNDER_REVIEW --> REJECTED
+    APPROVED --> PROCESSING
+    PROCESSING --> PAID
+    PROCESSING --> FAILED
+    FAILED --> PROCESSING: retry
+    REJECTED --> [*]
+    PAID --> [*]
+```
+
+### 11.6 State machine refund
+
+```mermaid
+stateDiagram-v2
+    [*] --> REQUESTED
+    REQUESTED --> APPROVED
+    REQUESTED --> REJECTED
+    APPROVED --> PROCESSING
+    PROCESSING --> COMPLETED
+    PROCESSING --> FAILED
+    FAILED --> PROCESSING: retry
+    REJECTED --> [*]
+    COMPLETED --> [*]
+```
+
+### 11.7 State machine event (versi marketplace)
+
+```mermaid
+stateDiagram-v2
+    [*] --> DRAFT
+    DRAFT --> PENDING_REVIEW: submit
+    PENDING_REVIEW --> PUBLISHED: approve
+    PENDING_REVIEW --> REJECTED: reject + note
+    REJECTED --> DRAFT: revisi
+    PUBLISHED --> ONGOING: startAt
+    ONGOING --> FINISHED: endAt
+    DRAFT --> CANCELLED: batal tanpa order PAID
+    PUBLISHED --> CANCELLED: admin approve
+    ONGOING --> CANCELLED: admin approve
+    FINISHED --> [*]
+    CANCELLED --> [*]
+```
+
+### 11.8 Endpoint marketplace (ringkas)
+
+| Method | Endpoint | Akses |
+|---|---|---|
+| POST | `/auth/register/organizer` | Publik |
+| GET/PATCH | `/manage/organizer` | EO |
+| CRUD | `/manage/organizer/bank-accounts` | EO |
+| CRUD | `/manage/organizer/members` | EO owner |
+| POST | `/manage/events/:id/submit` | EO |
+| POST | `/admin/events/:id/approve` | Admin `event.approve` |
+| POST | `/admin/events/:id/reject` | Admin `event.approve` |
+| GET | `/admin/organizers` · `/admin/organizers/:id` | Admin |
+| POST | `/admin/organizers/:id/verify` | Admin `organizer.verify` |
+| GET | `/manage/finance/summary` | EO `finance.view_own` |
+| GET | `/manage/finance/ledger` | EO `finance.view_own` |
+| GET/POST | `/manage/finance/payouts` | EO `payout.request` |
+| GET | `/admin/payouts` · `/admin/payouts/:id` | Admin `payout.approve` |
+| POST | `/admin/payouts/:id/approve` | Admin `payout.approve` |
+| POST | `/admin/payouts/:id/mark-paid` | Admin `payout.approve` |
+| POST | `/orders/:code/refund-request` | Pemilik order |
+| GET | `/admin/refunds` | Admin `refund.approve` |
+| POST | `/admin/refunds/:id/approve` | Admin `refund.approve` |
+
+### 11.9 Aturan idempotensi & konkurensi
+
+- `webhook_events.dedupeKey` unik: satu notifikasi Midtrans hanya diproses sekali.
+- `commission_transactions.orderId` unik: satu order hanya punya satu komisi.
+- `payout_allocations.orderId` unik: satu order tidak bisa masuk dua payout.
+- Partial unique `payouts(eventId)` untuk status aktif: satu event hanya punya satu payout berjalan.
+- Saat approve payout dan proses refund, gunakan row lock (`SELECT ... FOR UPDATE`) dan transisi status bersyarat (`UPDATE ... WHERE status = ...`).
+- `financial_ledger` append-only: koreksi dilakukan dengan entri baru, bukan update/delete.

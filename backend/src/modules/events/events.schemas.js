@@ -96,3 +96,16 @@ export const eventStaffParamsSchema = z.object({
     eventId: z.string().uuid(),
     userId: z.string().uuid(),
 });
+export const rejectEventSchema = z.object({
+    reviewNote: z
+        .string()
+        .trim()
+        .min(5, 'Catatan penolakan minimal 5 karakter')
+        .max(1000),
+});
+export const adminEventsQuerySchema = z.object({
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(100).default(25),
+    status: z.nativeEnum(EventStatus).optional(),
+    q: z.string().trim().min(1).max(100).optional(),
+});

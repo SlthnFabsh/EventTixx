@@ -77,6 +77,7 @@ type ManagedEvent = {
   venueName: string
   startAt: string
   status: string
+  reviewNote: string | null
 }
 
 type ManagedCategory = {
@@ -781,6 +782,18 @@ function EventManagerWorkspace({ data, loading, error, onReload }: EventManagerW
     }
   }
 
+  const submitEventForReview = async (eventId: string) => {
+    setActionError('')
+    setNotice('')
+    try {
+      await apiClient.post(`/manage/events/${eventId}/submit`)
+      setNotice('Event diajukan. Admin akan meninjau sebelum event terbit.')
+      onReload()
+    } catch (cause) {
+      setActionError(getErrorMessage(cause))
+    }
+  }
+
   const activeVoucherEventId = voucherEventId || data?.events?.[0]?.id || ''
   const activeCategoryEventId = categoryEventId || data?.events?.[0]?.id || ''
   const events = data?.events ?? []
@@ -797,7 +810,7 @@ function EventManagerWorkspace({ data, loading, error, onReload }: EventManagerW
             : <h1>Kelola event Anda</h1>}
           <p>{user?.role === 'SUPER_ADMIN'
             ? 'Kelola event dan voucher di seluruh sistem.'
-            : 'Event Manager hanya melihat dan mengelola event yang dibuat oleh akunnya sendiri.'}</p>
+            : 'Event Manager mengelola event milik organizer tempat akunnya terdaftar.'}</p>
         </div>
       </header>
       {loading && <p className="workspace-message" role="status">Memuat event dan voucher...</p>}
@@ -810,7 +823,7 @@ function EventManagerWorkspace({ data, loading, error, onReload }: EventManagerW
             {data.events && <article className="workspace-metric">
               <span>{user?.role === 'SUPER_ADMIN' ? 'Event terdaftar' : 'Event dikelola'}</span>
               <strong>{data.events.length}</strong>
-              <small>{user?.role === 'SUPER_ADMIN' ? 'Semua event' : 'Event milik akun ini'}</small>
+              <small>{user?.role === 'SUPER_ADMIN' ? 'Semua event' : 'Event milik organizer Anda'}</small>
             </article>}
             {data.vouchers && <article className="workspace-metric"><span>Voucher</span><strong>{data.vouchers.pagination.total}</strong><small>Voucher yang dibuat</small></article>}
           </section>
@@ -832,9 +845,14 @@ function EventManagerWorkspace({ data, loading, error, onReload }: EventManagerW
                           className="workspace-text-button"
                           type="button"
                           disabled={!data.categories[event.id]?.some((category) => category.isActive)}
-                          onClick={() => void updateEventStatus(event.id, 'PUBLISHED')}
+                          onClick={() => void submitEventForReview(event.id)}
                         >
-                          Publikasikan
+                          Ajukan review
+                        </button>
+                      )}
+                      {event.status === 'REJECTED' && (
+                        <button className="workspace-text-button" type="button" onClick={() => void submitEventForReview(event.id)}>
+                          Ajukan review ulang
                         </button>
                       )}
                       {event.status === 'PUBLISHED' && (
@@ -853,8 +871,14 @@ function EventManagerWorkspace({ data, loading, error, onReload }: EventManagerW
                         </button>
                       )}
                     </div>}
+                    {event.status === 'PENDING_REVIEW' && (
+                      <small>Menunggu review admin. Perubahan event ditahan sampai admin memutuskan.</small>
+                    )}
+                    {event.status === 'REJECTED' && event.reviewNote && (
+                      <small>Catatan admin: {event.reviewNote}</small>
+                    )}
                     {event.status === 'DRAFT' && !data.categories[event.id]?.some((category) => category.isActive) && (
-                      <small>Tambahkan kategori tiket aktif untuk mempublikasikan event.</small>
+                      <small>Tambahkan kategori tiket aktif sebelum mengajukan review.</small>
                     )}
                   </div>
                   <span className="workspace-event-slug">{event.slug}</span>

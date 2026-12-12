@@ -26,6 +26,10 @@ import { membersRouter } from './routes/members.routes.js';
 import { voucherManagementRouter, vouchersRouter, } from './routes/vouchers.routes.js';
 import { gateRouter } from './routes/gate.routes.js';
 import { checkoutRouter } from './routes/checkout.routes.js';
+import { adminOrganizersRouter, organizerManagementRouter, } from './routes/organizers.routes.js';
+import { adminEventsRouter } from './routes/admin-events.routes.js';
+import { adminPayoutsRouter, financeManagementRouter, } from './routes/finance.routes.js';
+import { adminRefundsRouter, orderRefundsRouter, } from './routes/refunds.routes.js';
 export const app = express();
 app.disable('x-powered-by');
 app.use(helmet());
@@ -59,10 +63,17 @@ app.patch('/api/v1/me', authenticate, validate({ body: updateMeSchema }), asyncH
 // Admin staff management
 app.use('/api/v1/admin/users', adminUsersRouter);
 app.use('/api/v1/admin', adminRouter);
+app.use('/api/v1/admin/organizers', adminOrganizersRouter);
+app.use('/api/v1/admin/events', adminEventsRouter);
+app.use('/api/v1/admin/payouts', adminPayoutsRouter);
+app.use('/api/v1/admin/refunds', adminRefundsRouter);
+app.use('/api/v1/manage/organizer', organizerManagementRouter);
+app.use('/api/v1/manage/finance', financeManagementRouter);
 app.use('/api/v1/events', publicEventsRouter);
 app.use('/api/v1/checkout', checkoutRouter);
 app.use('/api/v1/manage/events', eventsManagementRouter);
 app.use('/api/v1/orders', ordersRouter);
+app.use('/api/v1/orders', orderRefundsRouter);
 app.use('/api/v1/orders', orderPaymentsRouter);
 app.use('/api/v1/orders', orderTicketsRouter);
 app.use('/api/v1/payments', paymentsRouter);

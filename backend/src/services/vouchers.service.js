@@ -1,31 +1,36 @@
 import { DiscountType, EventStatus, RoleName, } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
+import { getManagedOrganizerIds, managedEventWhere, resolveOrganizerId, } from '../modules/organizers/access.js';
 import { AppError } from '../utils/app-error.js';
 import { computeVoucherDiscount } from './orders.service.js';
 const MAX_ORDER_AMOUNT = 2_147_483_647;
-const ownershipFilter = (actor) => actor.role === RoleName.SUPER_ADMIN ? {} : { createdById: actor.id };
+const managedVoucherWhere = async (actor, client = prisma) => {
+    const organizerIds = await getManagedOrganizerIds(actor, client);
+    if (organizerIds === null)
+        return {};
+    return { organizerId: { in: organizerIds } };
+};
 const assertEventAccess = async (tx, actor, eventId) => {
     const event = await tx.event.findFirst({
         where: {
             id: eventId,
             deletedAt: null,
-            ...(actor.role === RoleName.SUPER_ADMIN
-                ? {}
-                : { createdById: actor.id }),
+            ...(await managedEventWhere(actor, tx)),
         },
-        select: { id: true },
+        select: { id: true, organizerId: true },
     });
     if (!event) {
         throw new AppError('EVENT_NOT_FOUND', 'Event tidak ditemukan atau tidak dapat dikelola', 404);
     }
+    return event;
 };
 const assertManagerVoucherScope = (actor, eventId) => {
     if (actor.role === RoleName.EVENT_MANAGER && !eventId) {
         throw new AppError('EVENT_REQUIRED', 'Event Manager harus mengaitkan voucher dengan event miliknya', 400);
     }
 };
-const assertVoucherOwner = (actor, voucher) => {
-    if (!voucher || (actor.role !== RoleName.SUPER_ADMIN && voucher.createdById !== actor.id)) {
+const assertVoucherExists = (voucher) => {
+    if (!voucher) {
         throw new AppError('VOUCHER_NOT_FOUND', 'Voucher tidak ditemukan', 404);
     }
 };
@@ -47,7 +52,7 @@ const auditVoucher = (tx, actorId, action, voucherId, code) => tx.auditLog.creat
 export const vouchersService = {
     async list(actor, input) {
         const where = {
-            ...ownershipFilter(actor),
+            ...(await managedVoucherWhere(actor)),
             ...(input.eventId ? { eventId: input.eventId } : {}),
             ...(input.isActive === undefined ? {} : { isActive: input.isActive }),
         };
@@ -72,7 +77,7 @@ export const vouchersService = {
     },
     async get(actor, voucherId) {
         const voucher = await prisma.voucher.findFirst({
-            where: { id: voucherId, ...ownershipFilter(actor) },
+            where: { id: voucherId, ...(await managedVoucherWhere(actor)) },
         });
         if (!voucher) {
             throw new AppError('VOUCHER_NOT_FOUND', 'Voucher tidak ditemukan', 404);
@@ -89,13 +94,15 @@ export const vouchersService = {
             throw new AppError('INVALID_VOUCHER_DISCOUNT', 'Batas diskon voucher tidak valid', 400);
         }
         return prisma.$transaction(async (tx) => {
-            if (input.eventId)
-                await assertEventAccess(tx, actor, input.eventId);
+            const organizerId = input.eventId
+                ? (await assertEventAccess(tx, actor, input.eventId)).organizerId
+                : await resolveOrganizerId(actor, tx);
             const voucher = await tx.voucher.create({
                 data: {
                     ...input,
                     code,
                     eventId: input.eventId ?? null,
+                    organizerId,
                     createdById: actor.id,
                 },
             });
@@ -106,13 +113,14 @@ export const vouchersService = {
     async update(actor, voucherId, input) {
         return prisma.$transaction(async (tx) => {
             const current = await tx.voucher.findFirst({
-                where: { id: voucherId, ...ownershipFilter(actor) },
+                where: { id: voucherId, ...(await managedVoucherWhere(actor, tx)) },
             });
-            assertVoucherOwner(actor, current);
+            assertVoucherExists(current);
             const eventId = input.eventId === undefined ? current.eventId : input.eventId;
             assertManagerVoucherScope(actor, eventId);
-            if (eventId)
-                await assertEventAccess(tx, actor, eventId);
+            const organizerId = eventId
+                ? (await assertEventAccess(tx, actor, eventId)).organizerId
+                : current.organizerId;
             const startAt = input.startAt ?? current.startAt;
             const endAt = input.endAt ?? current.endAt;
             if (endAt <= startAt) {
@@ -134,6 +142,7 @@ export const vouchersService = {
                 ...input,
                 ...(input.code !== undefined ? { code: input.code.toUpperCase() } : {}),
                 ...(input.eventId !== undefined ? { eventId: input.eventId } : {}),
+                ...(organizerId !== current.organizerId ? { organizerId } : {}),
             };
             const updated = await tx.voucher.update({
                 where: { id: voucherId },
@@ -146,9 +155,9 @@ export const vouchersService = {
     async deactivate(actor, voucherId) {
         return prisma.$transaction(async (tx) => {
             const voucher = await tx.voucher.findFirst({
-                where: { id: voucherId, ...ownershipFilter(actor) },
+                where: { id: voucherId, ...(await managedVoucherWhere(actor, tx)) },
             });
-            assertVoucherOwner(actor, voucher);
+            assertVoucherExists(voucher);
             const updated = await tx.voucher.update({
                 where: { id: voucherId },
                 data: { isActive: false },

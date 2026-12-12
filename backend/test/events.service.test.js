@@ -14,6 +14,13 @@ const manager = {
     status: UserStatus.ACTIVE,
     pointBalance: 0,
 };
+const superAdmin = {
+    ...manager,
+    id: 'admin-id',
+    roleId: 1,
+    role: RoleName.SUPER_ADMIN,
+    email: 'admin@example.com',
+};
 const eventId = '00000000-0000-4000-8000-000000000001';
 const categoryId = '00000000-0000-4000-8000-000000000002';
 const replaceMethod = (target, name, value) => {
@@ -31,9 +38,12 @@ const replaceMethod = (target, name, value) => {
             Reflect.deleteProperty(target, name);
     };
 };
-test('event manager cannot read another manager event', async () => {
+test('event manager only queries events from organizers they manage', async () => {
     let query;
-    const restore = replaceMethod(prisma.event, 'findFirst', async (...args) => {
+    const restoreMembership = replaceMethod(prisma.organizerMember, 'findMany', async () => [
+        { organizerId: 'org-a' },
+    ]);
+    const restoreEvent = replaceMethod(prisma.event, 'findFirst', async (...args) => {
         query = args[0];
         return null;
     });
@@ -42,15 +52,56 @@ test('event manager cannot read another manager event', async () => {
         assert.deepEqual(query.where, {
             id: eventId,
             deletedAt: null,
-            createdById: manager.id,
+            organizerId: { in: ['org-a'] },
         });
     }
     finally {
-        restore();
+        restoreEvent();
+        restoreMembership();
+    }
+});
+test('event manager without organizer membership sees no events', async () => {
+    let query;
+    const restoreMembership = replaceMethod(prisma.organizerMember, 'findMany', async () => []);
+    const restoreEvent = replaceMethod(prisma.event, 'findFirst', async (...args) => {
+        query = args[0];
+        return null;
+    });
+    try {
+        await assert.rejects(eventsService.get(manager, eventId), (error) => error instanceof AppError && error.code === 'EVENT_NOT_FOUND');
+        assert.deepEqual(query.where, {
+            id: eventId,
+            deletedAt: null,
+            organizerId: { in: [] },
+        });
+    }
+    finally {
+        restoreEvent();
+        restoreMembership();
+    }
+});
+test('super admin reads events across organizers', async () => {
+    let query;
+    const restoreEvent = replaceMethod(prisma.event, 'findFirst', async (...args) => {
+        query = args[0];
+        return null;
+    });
+    try {
+        await assert.rejects(eventsService.get(superAdmin, eventId), (error) => error instanceof AppError && error.code === 'EVENT_NOT_FOUND');
+        assert.deepEqual(query.where, {
+            id: eventId,
+            deletedAt: null,
+        });
+    }
+    finally {
+        restoreEvent();
     }
 });
 test('category quota cannot fall below sold plus reserved tickets', async () => {
     const fakeTransaction = {
+        organizerMember: {
+            findMany: async () => [{ organizerId: 'org-a' }],
+        },
         event: {
             findFirst: async () => ({ id: eventId }),
         },
@@ -67,6 +118,9 @@ test('category quota cannot fall below sold plus reserved tickets', async () => 
             },
         },
     };
+    const restoreMembership = replaceMethod(prisma.organizerMember, 'findMany', async () => [
+        { organizerId: 'org-a' },
+    ]);
     const restoreEvent = replaceMethod(prisma.event, 'findFirst', async () => ({ id: eventId }));
     const restoreTransaction = replaceMethod(prisma, '$transaction', async (...args) => args[0](fakeTransaction));
     try {
@@ -75,5 +129,6 @@ test('category quota cannot fall below sold plus reserved tickets', async () => 
     finally {
         restoreTransaction();
         restoreEvent();
+        restoreMembership();
     }
 });
