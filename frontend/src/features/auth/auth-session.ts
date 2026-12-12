@@ -1,3 +1,11 @@
+export type OrganizerSummary = {
+  id: string
+  name: string
+  slug: string
+  status: 'PENDING' | 'VERIFIED' | 'SUSPENDED'
+  memberRole: 'OWNER' | 'MANAGER' | 'FINANCE' | 'GATE'
+}
+
 export type AuthUser = {
   id: string
   name: string
@@ -5,12 +13,14 @@ export type AuthUser = {
   phone: string | null
   role: string
   permissions?: string[]
+  organizer?: OrganizerSummary | null
 }
 
 export type AuthSession = {
   accessToken: string
   user: AuthUser
   permissions?: string[]
+  organizer?: OrganizerSummary | null
 }
 
 const ACCESS_TOKEN_KEY = 'eventtixx.accessToken'
@@ -32,9 +42,14 @@ export const getStoredUser = (): AuthUser | null => {
 }
 
 export const persistAuthSession = (session: AuthSession) => {
+  const currentUser = getStoredUser()
+  const organizer = session.organizer !== undefined
+    ? session.organizer
+    : session.user.organizer ?? currentUser?.organizer ?? null
   const user = {
     ...session.user,
     ...(session.permissions ? { permissions: session.permissions } : {}),
+    organizer,
   }
   sessionStorage.setItem(ACCESS_TOKEN_KEY, session.accessToken)
   sessionStorage.setItem(AUTH_USER_KEY, JSON.stringify(user))
@@ -46,6 +61,7 @@ export const persistAuthUser = (user: AuthUser) => {
   sessionStorage.setItem(AUTH_USER_KEY, JSON.stringify({
     ...user,
     permissions: user.permissions ?? currentUser?.permissions,
+    organizer: user.organizer !== undefined ? user.organizer : currentUser?.organizer ?? null,
   }))
   window.dispatchEvent(new Event(AUTH_SESSION_EVENT))
 }
@@ -60,16 +76,20 @@ export const authSessionEvent = AUTH_SESSION_EVENT
 
 const defaultRolePermissions: Record<string, string[]> = {
   SUPER_ADMIN: [
-    'event.view_public', 'event.create', 'event.update', 'event.delete',
+    'event.view_public', 'event.create', 'event.update', 'event.delete', 'event.approve',
     'ticket_category.manage', 'voucher.manage', 'order.create', 'order.view_own',
     'order.view_event', 'order.view_all', 'ticket.view_own', 'user.manage',
     'role.manage', 'permission.manage', 'report.view_all', 'report.view_event',
-    'audit_log.view',
+    'audit_log.view', 'organizer.manage', 'organizer.verify', 'organizer.view_all',
+    'commission.manage', 'finance.view_all', 'payout.approve', 'refund.approve',
+    'bank_account.verify',
   ],
   EVENT_MANAGER: [
     'event.view_public', 'event.create', 'event.update', 'event.delete',
     'ticket_category.manage', 'voucher.manage', 'order.create', 'order.view_own',
     'order.view_event', 'ticket.view_own', 'report.view_event',
+    'organizer.manage', 'bank_account.manage', 'finance.view_own', 'payout.request',
+    'refund.request',
   ],
   GATE_OFFICER: [
     'event.view_public', 'order.create', 'order.view_own', 'ticket.view_own',
@@ -77,7 +97,7 @@ const defaultRolePermissions: Record<string, string[]> = {
   ],
   CUSTOMER: [
     'event.view_public', 'order.create', 'order.view_own', 'ticket.view_own',
-    'point.use',
+    'point.use', 'refund.request',
   ],
 }
 

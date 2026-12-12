@@ -10,20 +10,11 @@ export type CreateOrderInput = {
     gender: 'MALE' | 'FEMALE'
   }>
   voucherCode?: string
-  protectionSelected: boolean
   pointsToUse: 0
   buyer: { name?: string; email?: string; phone?: string }
 }
 
 export type TaxBasis = 'TICKET_SUBTOTAL' | 'AFTER_DISCOUNT' | 'AFTER_SERVICE_FEE'
-
-export type CheckoutPricingSettings = {
-  serviceFeeRateBps: number
-  localTaxRateBps: number
-  taxBasis: TaxBasis
-  protectionEnabled: boolean
-  protectionAmount: number
-}
 
 export type CreatedOrder = {
   orderCode: string
@@ -74,11 +65,6 @@ export type OrderTickets = {
 export type ResendEmailResult = {
   sent: boolean
   attempts: number
-}
-
-export const getCheckoutPricing = async (): Promise<CheckoutPricingSettings> => {
-  const response = await apiClient.get<ApiResponse<CheckoutPricingSettings>>('/checkout/pricing')
-  return response.data.data
 }
 
 export const validateVoucher = async (input: {

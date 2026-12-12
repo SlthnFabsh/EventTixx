@@ -1,5 +1,4 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
 import { apiClient, getErrorMessage, type ApiResponse } from '../api/client'
 import { useAuth } from '../features/auth/auth-hook'
 import { hasPermission } from '../features/auth/auth-session'
@@ -435,7 +434,7 @@ function SuperAdminWorkspace({
         <div>
           <span className="workspace-eyebrow">PUSAT KENDALI</span>
           <h1>Ringkasan sistem</h1>
-          <p>Kelola akses staf dan pantau transaksi. Pembayaran diproses otomatis oleh Midtrans, tanpa approval manual.</p>
+          <p>Kelola akses staf dan pantau transaksi. Event organizer diterbitkan setelah review admin.</p>
         </div>
         <span className="workspace-user-chip">{user?.email}</span>
       </header>
@@ -654,11 +653,10 @@ function SuperAdminWorkspace({
 
       {user?.role === 'SUPER_ADMIN' && <section className="workspace-panel workspace-pricing-callout">
             <div>
-              <span className="workspace-eyebrow">KONFIGURASI</span>
-              <h2>Harga checkout</h2>
-              <p>Atur service fee, pajak, dan proteksi untuk order baru.</p>
+              <span className="workspace-eyebrow">BIAYA PLATFORM</span>
+              <h2>Komisi marketplace</h2>
+              <p>Komisi 5% diambil dari harga tiket setelah voucher. Pembeli tidak dikenakan biaya tambahan.</p>
             </div>
-            <Link className="workspace-button workspace-button-primary" to="/workspace/checkout-pricing">Buka pengaturan</Link>
           </section>}
     </>
   )
@@ -886,7 +884,7 @@ function EventManagerWorkspace({ data, loading, error, onReload }: EventManagerW
               ))}
               {events.length === 0 && <p className="workspace-empty">Belum ada event. Buat draft event pertama Anda.</p>}
             </div>
-            {hasPermission(user, 'event.create') && <form className="workspace-form-grid" onSubmit={createEvent}>
+            {hasPermission(user, 'event.create') && (user?.role === 'SUPER_ADMIN' || user?.organizer?.status === 'VERIFIED') && <form className="workspace-form-grid" onSubmit={createEvent}>
               <label>Nama event<input value={title} onChange={(event) => setTitle(event.target.value)} minLength={3} maxLength={200} required /></label>
               <label>Venue<input value={venueName} onChange={(event) => setVenueName(event.target.value)} minLength={2} required /></label>
               <label>Kota<input value={city} onChange={(event) => setCity(event.target.value)} minLength={2} required /></label>
@@ -894,6 +892,13 @@ function EventManagerWorkspace({ data, loading, error, onReload }: EventManagerW
               <label className="workspace-field-wide">Deskripsi<textarea value={description} onChange={(event) => setDescription(event.target.value)} maxLength={10000} rows={3} /></label>
               <button className="workspace-button workspace-button-primary" type="submit" disabled={saving}>{saving ? 'Membuat event...' : 'Buat draft event'}</button>
             </form>}
+            {hasPermission(user, 'event.create') && user?.role !== 'SUPER_ADMIN' && user?.organizer?.status !== 'VERIFIED' && (
+              <p className="workspace-hint">
+                {user?.organizer
+                  ? 'Organizer Anda belum terverifikasi. Event baru dapat dibuat setelah admin menyetujui organizer.'
+                  : 'Akun ini belum terhubung ke organizer. Daftar sebagai organizer untuk membuat event.'}
+              </p>
+            )}
             {hasPermission(user, 'ticket_category.manage') && categoryEvents.length > 0 && (
               <div className="workspace-category-manager">
                 <div className="workspace-section-heading">

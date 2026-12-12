@@ -1,5 +1,5 @@
 import { apiClient, type ApiResponse } from '../../api/client'
-import type { AuthSession, AuthUser } from './auth-session'
+import type { AuthSession, AuthUser, OrganizerSummary } from './auth-session'
 
 type LoginInput = {
   email: string
@@ -13,12 +13,23 @@ export type RegisterInput = {
   password: string
 }
 
+export type RegisterOrganizerInput = RegisterInput & {
+  organizerName: string
+  organizerPhone?: string
+}
+
 type LoginResult = AuthSession & {
   permissions: string[]
 }
 
 export type RegistrationResult = LoginResult & {
   emailVerificationSent: boolean
+}
+
+export type AuthProfile = {
+  user: AuthUser
+  permissions: string[]
+  organizer: OrganizerSummary | null
 }
 
 type RefreshResult = {
@@ -56,6 +67,11 @@ export const register = async (input: RegisterInput): Promise<RegistrationResult
   return response.data.data
 }
 
+export const registerOrganizer = async (input: RegisterOrganizerInput): Promise<RegistrationResult> => {
+  const response = await apiClient.post<ApiResponse<RegistrationResult>>('/auth/register/organizer', input)
+  return response.data.data
+}
+
 export const login = async (input: LoginInput): Promise<LoginResult> => {
   const response = await apiClient.post<ApiResponse<LoginResult>>('/auth/login', input)
   return response.data.data
@@ -68,6 +84,11 @@ export const verifyEmail = async (token: string): Promise<VerifyEmailResult> => 
 
 export const resendVerificationEmail = async (): Promise<ResendVerificationResult> => {
   const response = await apiClient.post<ApiResponse<ResendVerificationResult>>('/auth/resend-verification')
+  return response.data.data
+}
+
+export const getAuthProfile = async (): Promise<AuthProfile> => {
+  const response = await apiClient.get<ApiResponse<AuthProfile>>('/auth/me')
   return response.data.data
 }
 

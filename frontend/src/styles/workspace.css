@@ -411,16 +411,35 @@
 .status-active,
 .status-paid,
 .status-valid,
-.status-sent {
+.status-sent,
+.status-verified,
+.status-completed,
+.status-approved,
+.status-published {
   background: #e6f5ee;
   color: #1b7048;
 }
 
 .status-pending,
 .status-pending_review,
-.status-queued {
+.status-queued,
+.status-requested,
+.status-under_review,
+.status-processing {
   background: #fff4dc;
   color: #8d5c08;
+}
+
+.status-ongoing,
+.status-refunded {
+  background: #e8f0fe;
+  color: #1a4f8a;
+}
+
+.status-draft,
+.status-finished {
+  background: #eef2f6;
+  color: #536274;
 }
 
 .status-failed,
@@ -538,10 +557,119 @@
 }
 
 .workspace-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.workspace-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.workspace-toolbar label {
   display: grid;
-  align-content: start;
-  justify-items: end;
-  gap: 5px;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.workspace-toolbar input,
+.workspace-toolbar select {
+  min-height: 34px;
+  min-width: 160px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.workspace-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.workspace-detail-grid > div {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid var(--line-light);
+  border-radius: 8px;
+}
+
+.workspace-detail-grid span {
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.workspace-detail-grid strong {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.workspace-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 14px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.workspace-review-note {
+  display: grid;
+  gap: 6px;
+  margin: 14px 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.workspace-review-note textarea,
+.workspace-review-note input {
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+  font-weight: 400;
+}
+
+.workspace-payout-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.workspace-checkbox-row {
+  display: flex !important;
+  align-items: center;
+  gap: 8px;
+  align-self: end;
+  min-height: 34px;
+}
+
+.workspace-checkbox-row input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--brand-deep);
 }
 
 .workspace-pricing-callout {
@@ -571,6 +699,12 @@
   border: 1px solid #cce8d8;
   background: #effaf4;
   color: #236942;
+}
+
+.workspace-alert-warning {
+  border: 1px solid #f0dfb8;
+  background: #fff8e8;
+  color: #8d5c08;
 }
 
 .workspace-message,
@@ -924,8 +1058,19 @@
   .workspace-metrics,
   .workspace-metrics-compact,
   .workspace-two-column,
-  .workspace-gate-layout {
+  .workspace-gate-layout,
+  .workspace-detail-grid {
     grid-template-columns: 1fr;
+  }
+
+  .workspace-toolbar label {
+    width: 100%;
+  }
+
+  .workspace-toolbar input,
+  .workspace-toolbar select {
+    width: 100%;
+    min-width: 0;
   }
 
   .workspace-metric {

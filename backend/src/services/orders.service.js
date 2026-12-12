@@ -1,4 +1,4 @@
-import { DiscountType, EventStatus, OrderStatus, PointType, Prisma, RoleName, UserStatus, } from '@prisma/client';
+import { DiscountType, EventStatus, OrderStatus, PointType, Prisma, RoleName, TaxBasis, UserStatus, } from '@prisma/client';
 import crypto from 'node:crypto';
 import { customAlphabet, nanoid } from 'nanoid';
 import { MAX_POINT_DISCOUNT_RATIO, ORDER_EXPIRY_MINUTES, POINT_EARN_PER_RUPIAH, POINT_VALUE_RUPIAH, } from '../config/constants.js';
@@ -101,12 +101,6 @@ const createOrderTransaction = async (actor, input, orderCode, accessToken) => p
     }
     if (!buyerPhone) {
         throw new AppError('BUYER_PHONE_REQUIRED', 'Nomor telepon wajib diisi', 400);
-    }
-    const pricingSettings = await tx.checkoutPricingSetting.findUnique({
-        where: { id: 1 },
-    });
-    if (!pricingSettings) {
-        throw new AppError('CHECKOUT_PRICING_NOT_CONFIGURED', 'Pengaturan harga checkout belum tersedia', 503);
     }
     const orderedItems = [...input.items].sort((left, right) => left.ticketCategoryId.localeCompare(right.ticketCategoryId));
     const orderItems = [];
@@ -221,9 +215,6 @@ const createOrderTransaction = async (actor, input, orderCode, accessToken) => p
         subtotal,
         discountAmount,
         pointsDiscountAmount: pointsToUse * POINT_VALUE_RUPIAH,
-        ticketCount: orderItems.reduce((sum, item) => sum + item.quantity, 0),
-        protectionSelected: input.protectionSelected,
-        settings: pricingSettings,
     });
     const totalAmount = price.totalAmount;
     if (totalAmount > MAX_ORDER_AMOUNT) {
@@ -246,12 +237,12 @@ const createOrderTransaction = async (actor, input, orderCode, accessToken) => p
             subtotal,
             discountAmount,
             pointsUsed: pointsToUse,
-            serviceFeeAmount: price.serviceFeeAmount,
-            serviceFeeRateBps: pricingSettings.serviceFeeRateBps,
-            localTaxAmount: price.localTaxAmount,
-            localTaxRateBps: pricingSettings.localTaxRateBps,
-            taxBasis: price.taxBasis,
-            protectionAmount: price.protectionAmount,
+            serviceFeeAmount: 0,
+            serviceFeeRateBps: 0,
+            localTaxAmount: 0,
+            localTaxRateBps: 0,
+            taxBasis: TaxBasis.TICKET_SUBTOTAL,
+            protectionAmount: 0,
             totalAmount,
             expiresAt,
         },
@@ -322,11 +313,11 @@ const createOrderTransaction = async (actor, input, orderCode, accessToken) => p
         subtotal,
         discountAmount,
         pointsUsed: pointsToUse,
-        serviceFeeAmount: price.serviceFeeAmount,
-        serviceFeeRateBps: pricingSettings.serviceFeeRateBps,
-        localTaxAmount: price.localTaxAmount,
-        localTaxRateBps: pricingSettings.localTaxRateBps,
-        taxBasis: price.taxBasis,
+        serviceFeeAmount: 0,
+        serviceFeeRateBps: 0,
+        localTaxAmount: 0,
+        localTaxRateBps: 0,
+        taxBasis: TaxBasis.TICKET_SUBTOTAL,
         protectionAmount: price.protectionAmount,
         totalAmount: order.totalAmount,
         expiresAt: order.expiresAt,

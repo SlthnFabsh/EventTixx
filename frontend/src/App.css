@@ -849,7 +849,7 @@
 .checkout-gender-fieldset > legend span { color: #b42318; }
 .checkout-gender-fieldset > label { display: inline-flex; min-height: 44px; align-items: center; gap: 8px; color: var(--text-secondary); font-size: 12px; font-weight: 500; cursor: pointer; }
 .checkout-gender-fieldset > label:hover { color: var(--brand-deep); }
-.checkout-gender-fieldset input,.pricing-checkbox input { width: 18px; height: 18px; accent-color: var(--brand-deep); }
+.checkout-gender-fieldset input { width: 18px; height: 18px; accent-color: var(--brand-deep); }
 .checkout-buyer-contact { display: grid; gap: 14px; padding-top: 16px; border-top: 1px solid var(--line); }
 .checkout-contact-heading h3 { margin: 0; color: var(--ink); font-size: 15px; }
 .checkout-contact-heading p { margin: 4px 0 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
@@ -895,13 +895,6 @@
 .checkout-summary-footnote { margin: -5px 0 0; color: var(--muted); font-size: 10px; line-height: 1.5; }
 .checkout-expired-message { padding: 12px; border-radius: 6px; background: #fff7ed; color: #9a3412; font-size: 12px; line-height: 1.5; }
 .checkout-event-end-date { margin-top: 14px; color: var(--muted); font-size: 11px; }
-.pricing-settings-heading { max-width: 680px; margin-inline: auto; }
-.pricing-settings-heading h1 { margin: 8px 0; font: 800 28px/1.25 var(--heading); letter-spacing: -.6px; }
-.pricing-settings-heading p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
-.pricing-settings-card { max-width: 680px; }
-.pricing-checkbox { display: flex !important; min-height: 44px; align-items: center; gap: 10px !important; }
-.pricing-checkbox { cursor: pointer; }
-.pricing-checkbox input { flex: 0 0 auto; }
 .ticket-result { margin-top: 24px; }
 .ticket-result h2 { margin: 0; font: 800 20px var(--heading); }
 .issued-ticket { display: grid; gap: 12px; margin-top: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 8px; }
@@ -998,7 +991,6 @@
   .checkout-ticket-controls,.checkout-field-grid { grid-template-columns: 1fr; }
   .checkout-attendee-card { padding: 13px 11px; }
   .checkout-summary { border-radius: 8px; }
-  .pricing-settings-heading h1 { font-size: 24px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

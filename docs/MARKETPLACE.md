@@ -1,6 +1,6 @@
 # Rencana Marketplace EO — EventTixx
 
-Status: **Fase 6 selesai** — refund penuh per order, pembalikan komisi, dan pembatalan tiket sudah berjalan. Fase 7 berikutnya.
+Status: **Fase 7 selesai** — workspace EO/admin sudah tersedia, fee pembeli dihapus, dan alur komisi/payout/refund/approval dapat diuji end-to-end.
 Tanggal: 2026-12-12.
 Dokumen terkait: `docs/ERD.md` §6 (skema delta) dan `docs/FLOW.md` §11 (diagram alur).
 
@@ -159,7 +159,7 @@ Aturan Fase 3:
 - Event berstatus `PENDING_REVIEW` tidak bisa diubah dan kategorinya tidak bisa ditambah/dinonaktifkan (`EVENT_UNDER_REVIEW`).
 - Revisi setelah ditolak: `REJECTED` → `PATCH status=DRAFT` → submit ulang; `reviewNote` lama dibersihkan saat submit.
 - Snapshot komisi memilih aturan aktif dengan urutan prioritas `EVENT` → `ORGANIZER` → `GLOBAL`, lalu fallback 500 bps. Tarif disalin ke `events.commissionRateBps` agar perubahan tarif berikutnya tidak mengenai event yang sudah terbit.
-- UI sementara: tombol "Publikasikan" di workspace EO sudah diganti "Ajukan review" (dan "Ajukan review ulang" untuk event `REJECTED`), memanggil endpoint submit. Workspace penuh EO/admin tetap dikerjakan di Fase 7.
+- UI: tombol "Publikasikan" di workspace EO diganti "Ajukan review" (dan "Ajukan review ulang" untuk event `REJECTED`), memanggil endpoint submit. Sejak Fase 7 workspace EO/admin lengkap ada di sub-route `/workspace/*`.
 
 ### Endpoint hasil Fase 4
 
@@ -211,7 +211,7 @@ Aturan Fase 5:
 Aturan Fase 6:
 
 - Hanya order `PAID` yang bisa direfund; satu order hanya boleh punya satu refund aktif (`REFUND_ALREADY_EXISTS`).
-- `refund.amount` = `order.totalAmount`, yaitu uang yang benar-benar dibayar pembeli (termasuk fee yang masih aktif sebelum Fase 7).
+- `refund.amount` = `order.totalAmount`, yaitu uang yang benar-benar dibayar pembeli. Untuk order sebelum Fase 7 nilainya masih termasuk service fee/pajak lama; order baru tidak lagi memungut fee.
 - Dasar pembalikan ledger = `subtotal - discountAmount`; `C_rev = floor((base / base) × C) = C` untuk refund penuh. Gateway fee tidak dibalik.
 - Poin yang dipakai dikembalikan ke member saat refund disetujui.
 - Refund setelah payout `PAID` tetap diizinkan; saldo ledger event menjadi negatif dan menjadi offset pencairan berikutnya.
@@ -274,6 +274,9 @@ Rollback:
 - [x] Fase 4 — komisi + ledger saat settlement, endpoint saldo EO, backfill order `PAID` lama
 - [x] Fase 5 — payout: kelayakan event, pengajuan EO, approve/reject admin, mark paid + ledger `PAYOUT`, pelepasan alokasi saat ditolak
 - [x] Fase 6 — refund penuh per order, pembalikan komisi, tiket `CANCELLED`, guard pembatalan event
-- [ ] Fase 7 — UI workspace EO/admin, hapus fee checkout, test integrasi
+- [x] Fase 7 — UI workspace EO/admin (profil, rekening, anggota, keuangan, antrean organizer/event/payout/refund), pendaftaran organizer, hapus fee checkout, test integrasi
+- [ ] Fase 8 — pengajuan refund dari sisi pembeli/EO (butuh `orderId` di payload order publik), halaman rekonsiliasi, bukti transfer payout
 
-> Catatan Fase 1: baris `checkout_pricing_settings` yang sudah ada **masih** memakai service fee 250 bps dan pajak 1000 bps. Default schema sudah 0, tetapi data lama belum diubah; penghapusan fee pembeli dilakukan di Fase 7 agar perubahan checkout disengaja.
+> Catatan Fase 7: `calculateCheckoutPrice` tidak lagi membaca `checkout_pricing_settings`; semua order baru menulis `serviceFeeAmount`, `localTaxAmount`, dan `protectionAmount` = 0. Migration data-only `20261213090000_remove_buyer_fees` menyetel baris lama ke 0. Order historis tetap menyimpan fee lamanya untuk audit. Halaman admin "Harga checkout" dihapus; endpoint `/admin/checkout-pricing` kini tidak dipakai UI dan menjadi kandidat penghapusan di fase berikutnya.
+>
+> Refund masih hanya dapat diajukan lewat API karena payload order publik (`orderCode`, tiket) belum memuat UUID order. Antrean approve/reject admin sudah tersedia di `/workspace/admin/refunds`.

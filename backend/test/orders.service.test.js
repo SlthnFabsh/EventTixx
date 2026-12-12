@@ -73,43 +73,34 @@ test('checkout requires one attendee per ticket', () => {
     }));
 });
 
-test('checkout pricing uses configured rates and the stored tax basis', () => {
-    const settings = {
-        serviceFeeRateBps: 250,
-        localTaxRateBps: 1000,
-        taxBasis: TaxBasis.TICKET_SUBTOTAL,
-        protectionEnabled: false,
-        protectionAmount: 10000,
-    };
+test('checkout ignores configured fees and charges the ticket price only', () => {
     assert.deepEqual(calculateCheckoutPrice({
         subtotal: 300_000,
         discountAmount: 0,
         pointsDiscountAmount: 0,
-        ticketCount: 1,
-        settings,
     }), {
-        serviceFeeAmount: 7_500,
-        localTaxAmount: 30_000,
+        serviceFeeAmount: 0,
+        localTaxAmount: 0,
         protectionAmount: 0,
-        totalAmount: 337_500,
+        totalAmount: 300_000,
         taxBasis: TaxBasis.TICKET_SUBTOTAL,
     });
     assert.deepEqual(calculateCheckoutPrice({
         subtotal: 300_000,
         discountAmount: 50_000,
+        pointsDiscountAmount: 20_000,
+    }), {
+        serviceFeeAmount: 0,
+        localTaxAmount: 0,
+        protectionAmount: 0,
+        totalAmount: 230_000,
+        taxBasis: TaxBasis.TICKET_SUBTOTAL,
+    });
+    assert.equal(calculateCheckoutPrice({
+        subtotal: 100_000,
+        discountAmount: 100_000,
         pointsDiscountAmount: 0,
-        ticketCount: 1,
-        settings: { ...settings, protectionEnabled: true },
-        protectionSelected: true,
-    }).protectionAmount, 10_000);
-    assert.throws(() => calculateCheckoutPrice({
-        subtotal: 300_000,
-        discountAmount: 0,
-        pointsDiscountAmount: 0,
-        ticketCount: 1,
-        settings,
-        protectionSelected: true,
-    }));
+    }).totalAmount, 0);
 });
 test('voucher discount uses server-side percentage and fixed caps', () => {
     assert.equal(computeVoucherDiscount({
