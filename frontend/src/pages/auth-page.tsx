@@ -336,6 +336,9 @@ export function AuthPage({ initialMode }: AuthPageProps) {
                   </button>
                 </p>
                 <p className="auth-guest-link">
+                  Menyelenggarakan event? <Link to="/register/organizer">Daftar sebagai organizer</Link>
+                </p>
+                <p className="auth-guest-link">
                   <Link to={from}>Kembali dan lanjut sebagai tamu</Link>
                 </p>
               </div>

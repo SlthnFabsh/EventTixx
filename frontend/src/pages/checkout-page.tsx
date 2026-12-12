@@ -6,11 +6,8 @@ import { getEvent, type PublicEvent, type TicketCategory } from '../features/eve
 import {
   createOrder,
   createSnapPayment,
-  getCheckoutPricing,
   validateVoucher,
-  type CheckoutPricingSettings,
   type CreatedOrder,
-  type TaxBasis,
   type VoucherQuote,
 } from '../features/checkout/checkout-api'
 
@@ -57,20 +54,6 @@ const createBlankAttendees = (quantity: number, ticketCategoryId: string): Atten
     gender: '',
   }))
 
-const rateLabel = (rateBps: number) =>
-  `${new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(rateBps / 100)}%`
-
-const taxBaseFor = (
-  basis: TaxBasis,
-  subtotal: number,
-  discountAmount: number,
-  serviceFeeAmount: number,
-) => {
-  if (basis === 'AFTER_DISCOUNT') return Math.max(0, subtotal - discountAmount)
-  if (basis === 'AFTER_SERVICE_FEE') return Math.max(0, subtotal - discountAmount) + serviceFeeAmount
-  return subtotal
-}
-
 const formatCountdown = (seconds: number) => {
   const minutes = Math.floor(seconds / 60)
   const remaining = seconds % 60
@@ -82,13 +65,11 @@ export function CheckoutPage() {
   const [searchParams] = useSearchParams()
   const { user } = useAuth()
   const [event, setEvent] = useState<PublicEvent | null>(null)
-  const [pricing, setPricing] = useState<CheckoutPricingSettings | null>(null)
   const [categoryId, setCategoryId] = useState('')
   const [quantity, setQuantity] = useState(1)
   const [attendees, setAttendees] = useState<AttendeeForm[]>([])
   const [email, setEmail] = useState(user?.email ?? '')
   const [phone, setPhone] = useState(user?.phone ?? '')
-  const [protectionSelected, setProtectionSelected] = useState(false)
   const [voucherCode, setVoucherCode] = useState('')
   const [voucherQuote, setVoucherQuote] = useState<VoucherQuote | null>(null)
   const [voucherMessage, setVoucherMessage] = useState('')
@@ -103,8 +84,8 @@ export function CheckoutPage() {
 
   useEffect(() => {
     let active = true
-    Promise.all([getEvent(slug), getCheckoutPricing()])
-      .then(([eventData, pricingData]) => {
+    getEvent(slug)
+      .then((eventData) => {
         if (!active) return
         const available = eventData.categories?.filter(
           (category) => category.saleState === 'ON_SALE',
@@ -113,7 +94,6 @@ export function CheckoutPage() {
         const selected = available.find((category) => category.id === requestedCategory)
           ?? available[0]
         setEvent(eventData)
-        setPricing(pricingData)
         setCategoryId(selected?.id ?? '')
         setAttendees(createBlankAttendees(1, selected?.id ?? ''))
       })
@@ -151,21 +131,7 @@ export function CheckoutPage() {
     : 0
   const subtotal = (selectedCategory?.price ?? 0) * quantity
   const discountAmount = voucherQuote?.discountAmount ?? 0
-  const previewServiceFee = pricing
-    ? Math.floor((subtotal * pricing.serviceFeeRateBps) / 10_000)
-    : 0
-  const previewTax = pricing
-    ? Math.floor((taxBaseFor(
-        pricing.taxBasis,
-        subtotal,
-        discountAmount,
-        previewServiceFee,
-      ) * pricing.localTaxRateBps) / 10_000)
-    : 0
-  const previewProtection = pricing && pricing.protectionEnabled && protectionSelected
-    ? pricing.protectionAmount * quantity
-    : 0
-  const previewTotal = subtotal - discountAmount + previewServiceFee + previewTax + previewProtection
+  const previewTotal = Math.max(0, subtotal - discountAmount)
 
   const clearVoucher = () => {
     setVoucherQuote(null)
@@ -233,7 +199,7 @@ export function CheckoutPage() {
 
   const handleCreateOrder = async (formEvent: FormEvent<HTMLFormElement>) => {
     formEvent.preventDefault()
-    if (!event || !selectedCategory || !pricing || quantity < 1 || quantity > maxQuantity) return
+    if (!event || !selectedCategory || quantity < 1 || quantity > maxQuantity) return
 
     const completedAttendees = attendees.filter(isCompletedAttendee)
     if (completedAttendees.length !== quantity) {
@@ -254,7 +220,6 @@ export function CheckoutPage() {
           gender,
         })),
         ...(voucherQuote ? { voucherCode: voucherQuote.voucherCode } : {}),
-        protectionSelected,
         pointsToUse: 0,
         buyer: {
           ...(!user ? { name: attendees[0]?.fullName ?? '' } : {}),
@@ -294,7 +259,7 @@ export function CheckoutPage() {
   if (loading) {
     return <div className="shell flow-page"><div className="notice-card">Memuat informasi checkout...</div></div>
   }
-  if (!event || !pricing) {
+  if (!event) {
     return (
       <div className="shell flow-page">
         <div className="notice-card notice-error" role="alert">
@@ -517,20 +482,6 @@ export function CheckoutPage() {
                   <strong>-{rupiah.format(order?.discountAmount ?? discountAmount)}</strong>
                 </div>
               )}
-              <div>
-                <span>Service fee {rateLabel(order?.serviceFeeRateBps ?? pricing.serviceFeeRateBps)}</span>
-                <strong>{rupiah.format(order?.serviceFeeAmount ?? previewServiceFee)}</strong>
-              </div>
-              <div>
-                <span>Pajak lokal {rateLabel(order?.localTaxRateBps ?? pricing.localTaxRateBps)}</span>
-                <strong>{rupiah.format(order?.localTaxAmount ?? previewTax)}</strong>
-              </div>
-              {(order?.protectionAmount ?? previewProtection) > 0 && (
-                <div>
-                  <span>Proteksi tiket</span>
-                  <strong>{rupiah.format(order?.protectionAmount ?? previewProtection)}</strong>
-                </div>
-              )}
             </div>
 
             {!order && (
@@ -564,20 +515,6 @@ export function CheckoutPage() {
                   </p>
                 )}
               </div>
-            )}
-
-            {!order && pricing.protectionEnabled && (
-              <label className="checkout-protection-option">
-                <input
-                  type="checkbox"
-                  checked={protectionSelected}
-                  onChange={(eventChange) => setProtectionSelected(eventChange.target.checked)}
-                />
-                <span>
-                  <strong>Tambahkan proteksi tiket</strong>
-                  <small>{rupiah.format(pricing.protectionAmount)} per tiket</small>
-                </span>
-              </label>
             )}
 
             <div className="checkout-grand-total">

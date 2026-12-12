@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../features/auth/auth-hook'
 import { hasPermission } from '../features/auth/auth-session'
@@ -9,26 +9,41 @@ const roleTitles: Record<string, string> = {
   GATE_OFFICER: 'Gate Officer',
 }
 
-const navigation: Record<string, { label: string; href: string; permissions?: string[] }[]> = {
+type NavItem = { label: string; href: string; permissions?: string[]; group?: string }
+
+const navigation: Record<string, NavItem[]> = {
   SUPER_ADMIN: [
-    { label: 'Ringkasan', href: '#overview', permissions: ['report.view_all'] },
-    { label: 'Pengguna', href: '#users', permissions: ['user.manage'] },
-    { label: 'Event', href: '#events', permissions: ['event.create'] },
-    { label: 'Voucher', href: '#vouchers', permissions: ['voucher.manage'] },
-    { label: 'Transaksi', href: '#orders', permissions: ['order.view_all'] },
-    { label: 'Role & permission', href: '#roles', permissions: ['role.manage', 'permission.manage'] },
-    { label: 'Email log', href: '#email-logs', permissions: ['report.view_all'] },
-    { label: 'Audit log', href: '#audit-logs', permissions: ['audit_log.view'] },
-    { label: 'Harga checkout', href: '/workspace/checkout-pricing' },
+    { group: 'Operasional', label: 'Ringkasan', href: '/workspace#overview', permissions: ['report.view_all'] },
+    { label: 'Pengguna', href: '/workspace#users', permissions: ['user.manage'] },
+    { label: 'Event', href: '/workspace#events', permissions: ['event.create'] },
+    { label: 'Voucher', href: '/workspace#vouchers', permissions: ['voucher.manage'] },
+    { label: 'Transaksi', href: '/workspace#orders', permissions: ['order.view_all'] },
+    { label: 'Role & permission', href: '/workspace#roles', permissions: ['role.manage', 'permission.manage'] },
+    { label: 'Email log', href: '/workspace#email-logs', permissions: ['report.view_all'] },
+    { label: 'Audit log', href: '/workspace#audit-logs', permissions: ['audit_log.view'] },
+    { group: 'Marketplace', label: 'Organizer', href: '/workspace/admin/organizers', permissions: ['organizer.view_all'] },
+    { label: 'Review event', href: '/workspace/admin/events', permissions: ['event.approve'] },
+    { label: 'Pencairan', href: '/workspace/admin/payouts', permissions: ['payout.approve'] },
+    { label: 'Refund', href: '/workspace/admin/refunds', permissions: ['refund.approve'] },
   ],
   EVENT_MANAGER: [
-    { label: 'Ringkasan', href: '#overview', permissions: ['event.create'] },
-    { label: 'Event', href: '#events', permissions: ['event.create'] },
-    { label: 'Voucher', href: '#vouchers', permissions: ['voucher.manage'] },
+    { group: 'Operasional', label: 'Ringkasan', href: '/workspace#overview', permissions: ['event.create'] },
+    { label: 'Event', href: '/workspace#events', permissions: ['event.create'] },
+    { label: 'Voucher', href: '/workspace#vouchers', permissions: ['voucher.manage'] },
+    { group: 'Organizer', label: 'Profil organizer', href: '/workspace/organizer', permissions: ['organizer.manage'] },
+    { label: 'Rekening', href: '/workspace/bank-accounts', permissions: ['bank_account.manage'] },
+    { label: 'Anggota', href: '/workspace/members', permissions: ['organizer.manage'] },
+    { label: 'Keuangan', href: '/workspace/finance', permissions: ['finance.view_own'] },
   ],
   GATE_OFFICER: [
-    { label: 'Pemeriksaan tiket', href: '#gate', permissions: ['ticket.scan'] },
+    { group: 'Operasional', label: 'Pemeriksaan tiket', href: '/workspace#gate', permissions: ['ticket.scan'] },
   ],
+}
+
+const isNavItemActive = (href: string, pathname: string, hash: string) => {
+  const [path, anchor] = href.split('#')
+  if (anchor) return pathname === path && hash === `#${anchor}`
+  return pathname === href
 }
 
 export function StaffWorkspaceLayout() {
@@ -36,6 +51,15 @@ export function StaffWorkspaceLayout() {
   const navigate = useNavigate()
   const location = useLocation()
   const [sidebarOpen, setSidebarOpen] = useState(false)
+
+  useEffect(() => {
+    if (!location.hash) return
+    const targetId = location.hash.slice(1)
+    const timer = window.setTimeout(() => {
+      document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }, 80)
+    return () => window.clearTimeout(timer)
+  }, [location.pathname, location.hash, location.key])
 
   if (!user) {
     return <Navigate to="/login" state={{ from: '/workspace' }} replace />
@@ -116,29 +140,20 @@ export function StaffWorkspaceLayout() {
             </div>
           </div>
 
-          <div className="workspace-nav-label">Menu Navigasi</div>
           <nav className="workspace-nav" aria-label={`Menu ${roleTitles[user.role] ?? 'staff'}`}>
-            {links.map((item) => {
-              const isPath = item.href.startsWith('/')
-              const isCurrent = isPath ? location.pathname === item.href : false
-              return isPath ? (
-                <Link
-                  key={item.href}
-                  to={item.href}
-                  className={`workspace-nav-link ${isCurrent ? 'is-active' : ''}`}
-                  onClick={closeSidebar}
-                >
-                  {item.label}
-                </Link>
-              ) : (
-                <a
-                  key={item.href}
-                  href={item.href}
-                  className="workspace-nav-link"
-                  onClick={closeSidebar}
-                >
-                  {item.label}
-                </a>
+            {links.map((item, index) => {
+              const groupLabel = item.group && item.group !== links[index - 1]?.group ? item.group : ''
+              return (
+                <Fragment key={item.href}>
+                  {groupLabel && <div className="workspace-nav-label">{groupLabel}</div>}
+                  <Link
+                    to={item.href}
+                    className={`workspace-nav-link ${isNavItemActive(item.href, location.pathname, location.hash) ? 'is-active' : ''}`}
+                    onClick={closeSidebar}
+                  >
+                    {item.label}
+                  </Link>
+                </Fragment>
               )
             })}
           </nav>
