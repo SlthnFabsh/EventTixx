@@ -1,7 +1,12 @@
 import { ok } from '../utils/response.js';
 import { organizersService } from '../services/organizers.service.js';
-import { addMemberSchema, adminOrganizersQuerySchema, bankAccountParamsSchema, createBankAccountSchema, organizerBankAccountParamsSchema, organizerIdParamsSchema, organizerMemberParamsSchema, reviewBankAccountSchema, reviewOrganizerSchema, updateBankAccountSchema, updateMemberRoleSchema, updateOrganizerSchema, } from '../modules/organizers/organizers.schemas.js';
+import { addMemberSchema, adminOrganizersQuerySchema, applyOrganizerSchema, bankAccountParamsSchema, createBankAccountSchema, organizerBankAccountParamsSchema, organizerIdParamsSchema, organizerMemberParamsSchema, reviewBankAccountSchema, reviewOrganizerSchema, updateBankAccountSchema, updateMemberRoleSchema, updateOrganizerSchema, } from '../modules/organizers/organizers.schemas.js';
 export const organizersController = {
+    async apply(req, res) {
+        const input = applyOrganizerSchema.parse(req.body);
+        const result = await organizersService.apply(req.user, input);
+        ok(res, result, 'Pengajuan organizer berhasil dikirim, menunggu verifikasi admin', 201);
+    },
     async getMine(req, res) {
         ok(res, await organizersService.getMine(req.user));
     },
@@ -54,8 +59,8 @@ export const organizersController = {
     },
     async adminReview(req, res) {
         const { organizerId } = organizerIdParamsSchema.parse(req.params);
-        const { status } = reviewOrganizerSchema.parse(req.body);
-        const organizer = await organizersService.adminSetStatus(req.user, organizerId, status);
+        const { status, reason } = reviewOrganizerSchema.parse(req.body);
+        const organizer = await organizersService.adminSetStatus(req.user, organizerId, status, reason);
         ok(res, organizer, 'Status organizer berhasil diperbarui');
     },
     async adminReviewBankAccount(req, res) {

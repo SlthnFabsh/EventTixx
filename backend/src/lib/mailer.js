@@ -31,6 +31,48 @@ const createTransporter = () => {
     });
 };
 const delay = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+const sendEmailWithRetry = async ({ toEmail, type, subject, html, logContext }) => {
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+        const emailLog = await prisma.emailLog.create({
+            data: {
+                toEmail,
+                type,
+                subject,
+                status: EmailStatus.QUEUED,
+            },
+        });
+        try {
+            const transporter = createTransporter();
+            await transporter.sendMail({
+                from: env.MAIL_FROM,
+                to: toEmail,
+                subject,
+                html,
+            });
+        }
+        catch (error) {
+            const errorMessage = getSafeErrorMessage(error);
+            await prisma.emailLog.update({
+                where: { id: emailLog.id },
+                data: { status: EmailStatus.FAILED, errorMessage },
+            });
+            console.error(`${logContext} attempt ${attempt} failed:`, error instanceof Error ? error.name : 'Unknown error');
+            if (attempt < 3)
+                await delay(attempt * 500);
+            continue;
+        }
+        await prisma.emailLog.update({
+            where: { id: emailLog.id },
+            data: {
+                status: EmailStatus.SENT,
+                sentAt: new Date(),
+                errorMessage: null,
+            },
+        });
+        return { sent: true, attempts: attempt };
+    }
+    return { sent: false, attempts: 3 };
+};
 export const sendTicketEmail = async (orderId, initialEmailLogId) => {
     const order = await prisma.order.findUnique({
         where: { id: orderId },
@@ -227,4 +269,82 @@ export const sendVerificationEmail = async (user, token) => {
         return { sent: true, attempts: attempt };
     }
     return { sent: false, attempts: 3 };
+};
+export const sendRegistrationOtpEmail = async ({ email, code, expiresMinutes }) => {
+    const subject = 'Kode OTP pendaftaran EventTixx';
+    const html = `
+    <!doctype html>
+    <html lang="id">
+      <body style="font-family:Arial,sans-serif;color:#111827">
+        <h1>Verifikasi email pendaftaran</h1>
+        <p>Gunakan kode berikut untuk melanjutkan pendaftaran akun EventTixx:</p>
+        <p style="font-size:32px;font-weight:bold;letter-spacing:8px">${escapeHtml(code)}</p>
+        <p>Kode berlaku selama ${expiresMinutes} menit. Jangan bagikan kode ini kepada siapa pun.</p>
+        <p>Abaikan email ini jika Anda tidak meminta kode pendaftaran.</p>
+      </body>
+    </html>`;
+    return sendEmailWithRetry({
+        toEmail: email,
+        type: 'REGISTER_OTP',
+        subject,
+        html,
+        logContext: `Registration OTP email for ${email}`,
+    });
+};
+const organizerStatusCopy = {
+    SUBMITTED: {
+        type: 'ORGANIZER_SUBMITTED',
+        subject: 'Pengajuan organizer EventTixx diterima',
+        heading: 'Pengajuan organizer diterima',
+        body: (organizerName) => `Pengajuan organizer <strong>${escapeHtml(organizerName)}</strong> sudah kami terima dan sedang ditinjau admin. Kami akan mengabari lewat email setelah pengajuan Anda diverifikasi.`,
+    },
+    VERIFIED: {
+        type: 'ORGANIZER_VERIFIED',
+        subject: 'Organizer EventTixx Anda sudah aktif',
+        heading: 'Organizer Anda sudah aktif',
+        body: (organizerName) => `Organizer <strong>${escapeHtml(organizerName)}</strong> sudah diverifikasi. Akun Anda sekarang dapat mengelola event melalui organizer dashboard.`,
+    },
+    REJECTED: {
+        type: 'ORGANIZER_SUSPENDED',
+        subject: 'Pengajuan organizer EventTixx tidak disetujui',
+        heading: 'Pengajuan organizer tidak disetujui',
+        body: (organizerName) => `Pengajuan organizer <strong>${escapeHtml(organizerName)}</strong> belum dapat kami setujui.`,
+    },
+    SUSPENDED: {
+        type: 'ORGANIZER_SUSPENDED',
+        subject: 'Organizer EventTixx Anda ditangguhkan',
+        heading: 'Organizer Anda ditangguhkan',
+        body: (organizerName) => `Organizer <strong>${escapeHtml(organizerName)}</strong> untuk sementara ditangguhkan oleh admin.`,
+    },
+};
+export const sendOrganizerStatusEmail = async ({ toEmail, userName, organizerName, status, reason }) => {
+    const copy = organizerStatusCopy[status];
+    if (!copy) {
+        throw new AppError('ORGANIZER_EMAIL_STATUS_INVALID', 'Status email organizer tidak dikenal', 400);
+    }
+    const dashboardUrl = `${env.APP_URL.replace(/\/$/, '')}/workspace/organizer`;
+    const reasonBlock = (status === 'REJECTED' || status === 'SUSPENDED') && reason
+        ? `<p><strong>Alasan:</strong> ${escapeHtml(reason)}</p>`
+        : '';
+    const actionBlock = status === 'VERIFIED'
+        ? `<p><a href="${escapeHtml(dashboardUrl)}">Buka organizer dashboard</a></p>`
+        : '';
+    const html = `
+    <!doctype html>
+    <html lang="id">
+      <body style="font-family:Arial,sans-serif;color:#111827">
+        <h1>${escapeHtml(copy.heading)}</h1>
+        <p>Halo ${escapeHtml(userName)},</p>
+        <p>${copy.body(organizerName)}</p>
+        ${reasonBlock}
+        ${actionBlock}
+      </body>
+    </html>`;
+    return sendEmailWithRetry({
+        toEmail,
+        type: copy.type,
+        subject: copy.subject,
+        html,
+        logContext: `Organizer ${status} email for ${toEmail}`,
+    });
 };

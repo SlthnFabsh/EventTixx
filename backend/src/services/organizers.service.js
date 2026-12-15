@@ -1,4 +1,5 @@
 import { BankAccountStatus, OrganizerMemberRole, OrganizerStatus, Prisma, RoleName, } from '@prisma/client';
+import { sendOrganizerStatusEmail } from '../lib/mailer.js';
 import { prisma } from '../lib/prisma.js';
 import { requireOrganizerMembership, requireOrganizerRole, } from '../modules/organizers/access.js';
 import { AppError } from '../utils/app-error.js';
@@ -56,6 +57,72 @@ const countOwners = (client, organizerId) => client.organizerMember.count({
     where: { organizerId, memberRole: OrganizerMemberRole.OWNER },
 });
 export const organizersService = {
+    async apply(actor, input) {
+        const existing = await prisma.organizerMember.findFirst({
+            where: { userId: actor.id },
+            orderBy: { createdAt: 'asc' },
+            select: {
+                memberRole: true,
+                organizer: { select: { id: true, name: true, slug: true, status: true } },
+            },
+        });
+        if (existing) {
+            const message = existing.organizer.status === OrganizerStatus.PENDING
+                ? 'Pengajuan organizer Anda sedang ditinjau admin'
+                : 'Akun ini sudah terhubung dengan organizer';
+            throw new AppError('ORGANIZER_ALREADY_EXISTS', message, 409);
+        }
+        if (actor.role !== RoleName.CUSTOMER) {
+            throw new AppError('ROLE_NOT_ALLOWED', 'Hanya akun customer yang dapat mendaftar sebagai organizer', 403);
+        }
+        const slugBase = organizerSlugify(input.name);
+        let organizer;
+        for (let attempt = 0; attempt < 5 && !organizer; attempt += 1) {
+            const slug = await findAvailableOrganizerSlug(prisma, slugBase);
+            try {
+                organizer = await prisma.$transaction(async (tx) => {
+                    const created = await tx.organizer.create({
+                        data: {
+                            name: input.name,
+                            slug,
+                            contactEmail: actor.email,
+                            contactPhone: input.phone ?? actor.phone ?? null,
+                            status: OrganizerStatus.PENDING,
+                        },
+                        select: organizerDetail,
+                    });
+                    await tx.organizerMember.create({
+                        data: {
+                            organizerId: created.id,
+                            userId: actor.id,
+                            memberRole: OrganizerMemberRole.OWNER,
+                        },
+                    });
+                    await auditOrganizer(tx, actor.id, 'ORGANIZER_APPLIED', created.id, {
+                        name: created.name,
+                        slug: created.slug,
+                    });
+                    return created;
+                });
+            }
+            catch (error) {
+                if (!(error instanceof Prisma.PrismaClientKnownRequestError) ||
+                    error.code !== 'P2002') {
+                    throw error;
+                }
+            }
+        }
+        if (!organizer) {
+            throw new AppError('SLUG_CONFLICT', 'Tidak dapat membuat organizer, coba nama lain', 409);
+        }
+        const email = await sendOrganizerStatusEmail({
+            toEmail: actor.email,
+            userName: actor.name,
+            organizerName: organizer.name,
+            status: 'SUBMITTED',
+        });
+        return { organizer, emailSent: email.sent };
+    },
     async getMine(actor) {
         const membership = await requireOrganizerMembership(actor);
         return prisma.organizer.findUnique({
@@ -356,7 +423,24 @@ export const organizersService = {
     async adminVerify(actor, organizerId) {
         const organizer = await prisma.organizer.findUnique({
             where: { id: organizerId },
-            select: { id: true, status: true },
+            select: {
+                id: true,
+                name: true,
+                status: true,
+                members: {
+                    where: { memberRole: OrganizerMemberRole.OWNER },
+                    select: {
+                        user: {
+                            select: {
+                                id: true,
+                                name: true,
+                                email: true,
+                                role: { select: { name: true } },
+                            },
+                        },
+                    },
+                },
+            },
         });
         if (!organizer) {
             throw new AppError('ORGANIZER_NOT_FOUND', 'Organizer tidak ditemukan', 404);
@@ -364,14 +448,29 @@ export const organizersService = {
         if (organizer.status === OrganizerStatus.SUSPENDED) {
             throw new AppError('ORGANIZER_SUSPENDED', 'Organizer sedang ditangguhkan, aktifkan kembali sebelum verifikasi', 409);
         }
-        const owners = await prisma.organizerMember.count({
-            where: { organizerId, memberRole: OrganizerMemberRole.OWNER },
-        });
-        if (owners === 0) {
+        const owners = organizer.members.map((member) => member.user);
+        if (owners.length === 0) {
             throw new AppError('ORGANIZER_OWNER_REQUIRED', 'Organizer belum memiliki owner', 400);
         }
-        return prisma.$transaction(async (tx) => {
-            const updated = await tx.organizer.update({
+        const wasVerified = organizer.status === OrganizerStatus.VERIFIED;
+        const updated = await prisma.$transaction(async (tx) => {
+            const managerRole = await tx.role.findUnique({
+                where: { name: RoleName.EVENT_MANAGER },
+                select: { id: true },
+            });
+            if (!managerRole) {
+                throw new AppError('SERVER_ERROR', 'Role EVENT_MANAGER belum ter-seed', 500);
+            }
+            const promotedUserIds = owners
+                .filter((owner) => owner.role.name === RoleName.CUSTOMER)
+                .map((owner) => owner.id);
+            if (promotedUserIds.length > 0) {
+                await tx.user.updateMany({
+                    where: { id: { in: promotedUserIds } },
+                    data: { roleId: managerRole.id },
+                });
+            }
+            const result = await tx.organizer.update({
                 where: { id: organizerId },
                 data: {
                     status: OrganizerStatus.VERIFIED,
@@ -380,14 +479,35 @@ export const organizersService = {
                 },
                 select: organizerDetail,
             });
-            await auditOrganizer(tx, actor.id, 'ORGANIZER_VERIFIED', organizerId, {});
-            return updated;
+            await auditOrganizer(tx, actor.id, 'ORGANIZER_VERIFIED', organizerId, promotedUserIds.length > 0 ? { promotedUserIds } : {});
+            return result;
         });
+        if (!wasVerified) {
+            for (const owner of owners) {
+                await sendOrganizerStatusEmail({
+                    toEmail: owner.email,
+                    userName: owner.name,
+                    organizerName: updated.name,
+                    status: 'VERIFIED',
+                });
+            }
+        }
+        return updated;
     },
-    async adminSetStatus(actor, organizerId, status) {
+    async adminSetStatus(actor, organizerId, status, reason) {
         const organizer = await prisma.organizer.findUnique({
             where: { id: organizerId },
-            select: { id: true, status: true },
+            select: {
+                id: true,
+                name: true,
+                status: true,
+                members: {
+                    where: { memberRole: OrganizerMemberRole.OWNER },
+                    select: {
+                        user: { select: { name: true, email: true } },
+                    },
+                },
+            },
         });
         if (!organizer) {
             throw new AppError('ORGANIZER_NOT_FOUND', 'Organizer tidak ditemukan', 404);
@@ -395,8 +515,9 @@ export const organizersService = {
         if (status === OrganizerStatus.VERIFIED) {
             return organizersService.adminVerify(actor, organizerId);
         }
-        return prisma.$transaction(async (tx) => {
-            const updated = await tx.organizer.update({
+        const trimmedReason = reason?.trim() || undefined;
+        const updated = await prisma.$transaction(async (tx) => {
+            const result = await tx.organizer.update({
                 where: { id: organizerId },
                 data: {
                     status,
@@ -409,9 +530,23 @@ export const organizersService = {
             await auditOrganizer(tx, actor.id, 'ORGANIZER_STATUS_CHANGED', organizerId, {
                 from: organizer.status,
                 to: status,
+                ...(trimmedReason ? { reason: trimmedReason } : {}),
             });
-            return updated;
+            return result;
         });
+        if (status === OrganizerStatus.SUSPENDED && organizer.status !== OrganizerStatus.SUSPENDED) {
+            const emailStatus = organizer.status === OrganizerStatus.PENDING ? 'REJECTED' : 'SUSPENDED';
+            for (const member of organizer.members) {
+                await sendOrganizerStatusEmail({
+                    toEmail: member.user.email,
+                    userName: member.user.name,
+                    organizerName: updated.name,
+                    status: emailStatus,
+                    reason: trimmedReason,
+                });
+            }
+        }
+        return updated;
     },
     async adminReviewBankAccount(actor, organizerId, bankAccountId, status) {
         const organizer = await prisma.organizer.findUnique({

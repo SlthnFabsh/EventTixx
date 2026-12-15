@@ -76,10 +76,18 @@ export const adminOrganizersQuerySchema = z.object({
     status: z.nativeEnum(OrganizerStatus).optional(),
     q: z.string().trim().min(1).max(100).optional(),
 });
+export const applyOrganizerSchema = z.object({
+    name: z.string().trim().min(2, 'Nama organizer minimal 2 karakter').max(150),
+    phone: phone.optional(),
+    acceptedTerms: z.literal(true, {
+        message: 'Anda harus menyetujui Syarat & Ketentuan dan Kebijakan Privasi',
+    }),
+});
 export const reviewOrganizerSchema = z.object({
     status: z.enum([
         OrganizerStatus.PENDING,
         OrganizerStatus.VERIFIED,
         OrganizerStatus.SUSPENDED,
     ]),
+    reason: z.string().trim().max(500, 'Alasan maksimal 500 karakter').optional(),
 });
