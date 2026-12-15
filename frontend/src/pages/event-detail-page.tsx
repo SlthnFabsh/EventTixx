@@ -28,23 +28,25 @@ const saleLabels = {
 
 export function EventDetailPage() {
   const { slug = '' } = useParams()
-  const [event, setEvent] = useState<PublicEvent | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+  const [response, setResponse] = useState<{
+    key: string
+    data: PublicEvent | null
+    error: string
+  } | null>(null)
+
+  const settled = response?.key === slug
+  const loading = !settled
+  const error = settled && response ? response.error : ''
+  const event = settled && response ? response.data : null
 
   useEffect(() => {
     let active = true
-    setLoading(true)
-    setError('')
     getEvent(slug)
       .then((data) => {
-        if (active) setEvent(data)
+        if (active) setResponse({ key: slug, data, error: '' })
       })
       .catch((cause: unknown) => {
-        if (active) setError(getErrorMessage(cause))
-      })
-      .finally(() => {
-        if (active) setLoading(false)
+        if (active) setResponse({ key: slug, data: null, error: getErrorMessage(cause) })
       })
     return () => {
       active = false

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { getErrorMessage } from '../../api/client'
 import { DataState, Notice, StatusPill, WorkspaceHeading, WorkspacePage } from '../../components/workspace-ui'
@@ -15,27 +15,24 @@ import { formatCurrency, formatDate, postData } from '../../features/workspace/w
 
 export function OrganizerFinancePage() {
   const { user } = useAuth()
-  const [selectedEventId, setSelectedEventId] = useState('')
+  const [manualEventId, setManualEventId] = useState('')
   const [requesting, setRequesting] = useState(false)
   const [actionError, setActionError] = useState('')
   const [notice, setNotice] = useState('')
 
   const eventsQuery = useApiQuery<ManagedEventOption[]>('/manage/events')
   const bankQuery = useApiQuery<BankAccount[]>('/manage/organizer/bank-accounts')
+  const events = eventsQuery.data ?? []
+  const selectedEventId = manualEventId
+    || events.find((event) => event.status === 'FINISHED')?.id
+    || events[0]?.id
+    || ''
   const summaryQuery = useApiQuery<FinanceSummary>(
     selectedEventId
       ? `/manage/finance/summary?eventId=${encodeURIComponent(selectedEventId)}`
       : '/manage/finance/summary',
   )
   const payoutsQuery = useApiQuery<{ items: PayoutSummary[] }>('/manage/finance/payouts')
-
-  const events = eventsQuery.data ?? []
-
-  useEffect(() => {
-    if (selectedEventId || events.length === 0) return
-    const firstFinished = events.find((event) => event.status === 'FINISHED')
-    setSelectedEventId(firstFinished?.id ?? events[0].id)
-  }, [events, selectedEventId])
 
   if (!hasPermission(user, 'finance.view_own')) {
     return <Navigate to="/workspace" replace />
@@ -138,7 +135,7 @@ export function OrganizerFinancePage() {
                   Event
                   <select
                     value={selectedEventId}
-                    onChange={(event) => setSelectedEventId(event.target.value)}
+                    onChange={(event) => setManualEventId(event.target.value)}
                   >
                     {events.map((event) => (
                       <option key={event.id} value={event.id}>{event.title}</option>
