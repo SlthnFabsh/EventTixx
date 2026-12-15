@@ -7,7 +7,8 @@ import { CheckoutPage } from './pages/checkout-page'
 import { OrderStatusPage } from './pages/order-status-page'
 import { LoginPage } from './pages/login-page'
 import { RegisterPage } from './pages/register-page'
-import { RegisterOrganizerPage } from './pages/register-organizer-page'
+import { KerjasamaPage } from './pages/kerjasama-page'
+import { DaftarOrganizerPage } from './pages/daftar-organizer-page'
 import { VerifyEmailPage } from './pages/verify-email-page'
 import { ProfilePage } from './pages/profile-page'
 import { StaffWorkspaceLayout } from './components/staff-workspace-layout'
@@ -16,6 +17,7 @@ import { OrganizerProfilePage } from './pages/workspace/organizer-profile-page'
 import { BankAccountsPage } from './pages/workspace/bank-accounts-page'
 import { OrganizerMembersPage } from './pages/workspace/organizer-members-page'
 import { OrganizerFinancePage } from './pages/workspace/organizer-finance-page'
+import { WorkspaceSecurityPage } from './pages/workspace/workspace-security-page'
 import { AdminOrganizersPage } from './pages/workspace/admin-organizers-page'
 import { AdminEventsPage } from './pages/workspace/admin-events-page'
 import { AdminPayoutsPage } from './pages/workspace/admin-payouts-page'
@@ -38,7 +40,8 @@ function App() {
             <Route path="/orders/:orderCode" element={<OrderStatusPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
-            <Route path="/register/organizer" element={<RegisterOrganizerPage />} />
+            <Route path="/kerjasama" element={<KerjasamaPage />} />
+            <Route path="/daftar-organizer" element={<DaftarOrganizerPage />} />
             <Route path="/verify-email" element={<VerifyEmailPage />} />
             <Route path="/profile/*" element={<ProfilePage />} />
           </Route>
@@ -48,6 +51,7 @@ function App() {
             <Route path="bank-accounts" element={<BankAccountsPage />} />
             <Route path="members" element={<OrganizerMembersPage />} />
             <Route path="finance" element={<OrganizerFinancePage />} />
+            <Route path="keamanan" element={<WorkspaceSecurityPage />} />
             <Route path="admin/organizers" element={<AdminOrganizersPage />} />
             <Route path="admin/events" element={<AdminEventsPage />} />
             <Route path="admin/payouts" element={<AdminPayoutsPage />} />

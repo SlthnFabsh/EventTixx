@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import {
+  completeRegistration,
   getAuthProfile,
   login,
   logout,
-  register,
-  registerOrganizer,
   type AuthProfile,
-  type RegisterInput,
-  type RegisterOrganizerInput,
+  type CompleteRegistrationInput,
 } from './auth-api'
 import { AuthContext } from './auth-context-value'
 import {
@@ -15,6 +13,7 @@ import {
   clearAuthSession,
   getStoredAccessToken,
   getStoredUser,
+  persistAccessToken,
   persistAuthSession,
   persistAuthUser,
   type AuthUser,
@@ -63,42 +62,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signIn = useCallback(async (email: string, password: string) => {
     const session = await login({ email, password })
-    const baseUser: AuthUser = {
-      ...session.user,
-      permissions: session.permissions,
-      organizer: null,
-    }
-    persistAuthSession({ ...session, user: baseUser, organizer: null })
-    setUser(baseUser)
-
+    persistAccessToken(session.accessToken)
     const profile = await getAuthProfile().catch(() => null)
-    if (!profile) return
-
     const authenticatedUser: AuthUser = {
-      ...baseUser,
-      permissions: profile.permissions,
-      organizer: profile.organizer,
+      ...session.user,
+      permissions: profile?.permissions ?? session.permissions,
+      organizer: profile?.organizer ?? null,
     }
-    persistAuthSession({ ...session, user: authenticatedUser, organizer: profile.organizer })
+    persistAuthSession({ ...session, user: authenticatedUser, organizer: authenticatedUser.organizer ?? null })
     setUser(authenticatedUser)
   }, [])
 
-  const signUp = useCallback(async (input: RegisterInput) => {
-    const session = await register(input)
+  const completeSignUp = useCallback(async (input: CompleteRegistrationInput) => {
+    const session = await completeRegistration(input)
     const authenticatedUser = { ...session.user, permissions: session.permissions, organizer: null }
     persistAuthSession({ ...session, user: authenticatedUser, organizer: null })
-    setUser(authenticatedUser)
-    return session
-  }, [])
-
-  const signUpOrganizer = useCallback(async (input: RegisterOrganizerInput) => {
-    const session = await registerOrganizer(input)
-    const authenticatedUser = {
-      ...session.user,
-      permissions: session.permissions,
-      organizer: session.organizer ?? null,
-    }
-    persistAuthSession({ ...session, user: authenticatedUser, organizer: authenticatedUser.organizer })
     setUser(authenticatedUser)
     return session
   }, [])
@@ -123,7 +101,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [user])
 
   return (
-    <AuthContext.Provider value={{ user, signIn, signUp, signUpOrganizer, signOut, updateUser, syncProfile }}>
+    <AuthContext.Provider value={{ user, signIn, completeRegistration: completeSignUp, signOut, updateUser, syncProfile }}>
       {children}
     </AuthContext.Provider>
   )
