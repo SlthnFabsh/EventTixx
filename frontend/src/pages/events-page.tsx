@@ -4,44 +4,103 @@ import { getErrorMessage } from '../api/client'
 import { EventCard } from '../components/event-card'
 import { getEvents, type EventListResponse } from '../features/events/event-api'
 
+function EventFilterForm({
+  query,
+  city,
+  onSubmit,
+}: {
+  query: string
+  city: string
+  onSubmit: (query: string, city: string) => void
+}) {
+  const [formQuery, setFormQuery] = useState(query)
+  const [formCity, setFormCity] = useState(city)
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    onSubmit(formQuery, formCity)
+  }
+
+  return (
+    <form className="lk-catalog-filter-bar" onSubmit={submit}>
+      <div className="lk-filter-group">
+        <span className="lk-filter-icon" aria-hidden="true">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2">
+            <circle cx="9" cy="9" r="6" />
+            <path d="m13.5 13.5 4 4" strokeLinecap="round" />
+          </svg>
+        </span>
+        <input
+          value={formQuery}
+          onChange={(event) => setFormQuery(event.target.value)}
+          placeholder="Cari nama event, artis, atau kategori..."
+          aria-label="Cari nama event"
+        />
+      </div>
+
+      <div className="lk-filter-group lk-filter-city">
+        <span className="lk-filter-icon" aria-hidden="true">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M10 2a6 6 0 0 0-6 6c0 4.5 6 10 6 10s6-5.5 6-10a6 6 0 0 0-6-6z" />
+            <circle cx="10" cy="8" r="2" />
+          </svg>
+        </span>
+        <input
+          value={formCity}
+          onChange={(event) => setFormCity(event.target.value)}
+          placeholder="Semua kota (cth. Jakarta)"
+          aria-label="Filter kota"
+        />
+      </div>
+
+      <button className="lk-catalog-search-btn" type="submit">
+        Terapkan Filter
+      </button>
+    </form>
+  )
+}
+
 export function EventsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const query = searchParams.get('q') ?? ''
   const city = searchParams.get('city') ?? ''
   const page = Math.max(1, Number(searchParams.get('page')) || 1)
-  const [formQuery, setFormQuery] = useState(query)
-  const [formCity, setFormCity] = useState(city)
-  const [result, setResult] = useState<EventListResponse | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+  const [reloadKey, setReloadKey] = useState(0)
+  const [response, setResponse] = useState<{
+    key: string
+    data: EventListResponse | null
+    error: string
+  } | null>(null)
+
+  const requestKey = `${query}::${city}::${page}::${reloadKey}`
+  const settled = response?.key === requestKey
+  const loading = !settled
+  const error = settled && response ? response.error : ''
+  const result = settled && response ? response.data : null
 
   useEffect(() => {
-    setFormQuery(query)
-    setFormCity(city)
     let active = true
-    setLoading(true)
-    setError('')
     getEvents({ q: query || undefined, city: city || undefined, page, pageSize: 9 })
       .then((data) => {
-        if (active) setResult(data)
+        if (active) setResponse({ key: requestKey, data, error: '' })
       })
       .catch((cause: unknown) => {
-        if (active) setError(getErrorMessage(cause))
-      })
-      .finally(() => {
-        if (active) setLoading(false)
+        if (active) setResponse({ key: requestKey, data: null, error: getErrorMessage(cause) })
       })
     return () => {
       active = false
     }
-  }, [query, city, page])
+  }, [query, city, page, requestKey])
 
-  const submitSearch = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
+  const applyFilter = (nextQuery: string, nextCity: string) => {
     const next = new URLSearchParams()
-    if (formQuery.trim()) next.set('q', formQuery.trim())
-    if (formCity.trim()) next.set('city', formCity.trim())
+    if (nextQuery.trim()) next.set('q', nextQuery.trim())
+    if (nextCity.trim()) next.set('city', nextCity.trim())
     setSearchParams(next)
+  }
+
+  const clearFilter = () => {
+    setSearchParams(new URLSearchParams())
   }
 
   return (
@@ -58,41 +117,12 @@ export function EventsPage() {
             Temukan konser musik, festival, dan berbagai acara seru. Pesan tiket langsung sebagai tamu tanpa registrasi akun.
           </p>
 
-          <form className="lk-catalog-filter-bar" onSubmit={submitSearch}>
-            <div className="lk-filter-group">
-              <span className="lk-filter-icon" aria-hidden="true">
-                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2">
-                  <circle cx="9" cy="9" r="6" />
-                  <path d="m13.5 13.5 4 4" strokeLinecap="round" />
-                </svg>
-              </span>
-              <input
-                value={formQuery}
-                onChange={(event) => setFormQuery(event.target.value)}
-                placeholder="Cari nama event, artis, atau kategori..."
-                aria-label="Cari nama event"
-              />
-            </div>
-
-            <div className="lk-filter-group lk-filter-city">
-              <span className="lk-filter-icon" aria-hidden="true">
-                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M10 2a6 6 0 0 0-6 6c0 4.5 6 10 6 10s6-5.5 6-10a6 6 0 0 0-6-6z" />
-                  <circle cx="10" cy="8" r="2" />
-                </svg>
-              </span>
-              <input
-                value={formCity}
-                onChange={(event) => setFormCity(event.target.value)}
-                placeholder="Semua kota (cth. Jakarta)"
-                aria-label="Filter kota"
-              />
-            </div>
-
-            <button className="lk-catalog-search-btn" type="submit">
-              Terapkan Filter
-            </button>
-          </form>
+          <EventFilterForm
+            key={`${query}|${city}`}
+            query={query}
+            city={city}
+            onSubmit={applyFilter}
+          />
         </div>
       </div>
 
@@ -108,11 +138,7 @@ export function EventsPage() {
             <button
               type="button"
               className="lk-btn-clear-filter"
-              onClick={() => {
-                setFormQuery('')
-                setFormCity('')
-                setSearchParams(new URLSearchParams())
-              }}
+              onClick={clearFilter}
             >
               Reset Filter
             </button>
@@ -144,14 +170,7 @@ export function EventsPage() {
             <button
               type="button"
               className="lk-btn-retry"
-              onClick={() => {
-                setLoading(true)
-                setError('')
-                getEvents({ q: query || undefined, city: city || undefined, page, pageSize: 9 })
-                  .then((data) => setResult(data))
-                  .catch((err: unknown) => setError(getErrorMessage(err)))
-                  .finally(() => setLoading(false))
-              }}
+              onClick={() => setReloadKey((key) => key + 1)}
             >
               Coba Lagi
             </button>
@@ -166,11 +185,7 @@ export function EventsPage() {
             <button
               type="button"
               className="lk-btn-secondary"
-              onClick={() => {
-                setFormQuery('')
-                setFormCity('')
-                setSearchParams(new URLSearchParams())
-              }}
+              onClick={clearFilter}
             >
               Tampilkan Semua Event
             </button>

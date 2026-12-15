@@ -5,6 +5,7 @@ import {
   logout,
   register,
   registerOrganizer,
+  type AuthProfile,
   type RegisterInput,
   type RegisterOrganizerInput,
 } from './auth-api'
@@ -19,6 +20,15 @@ import {
   type AuthUser,
 } from './auth-session'
 
+const buildSyncedUser = (profile: AuthProfile): AuthUser => {
+  const currentUser = getStoredUser()
+  return {
+    ...(currentUser ?? profile.user),
+    permissions: profile.permissions,
+    organizer: profile.organizer,
+  }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(() => getStoredUser())
 
@@ -30,20 +40,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const syncProfile = useCallback(async () => {
     if (!getStoredAccessToken()) return
-    const profile = await getAuthProfile()
-    const currentUser = getStoredUser()
-    const syncedUser: AuthUser = {
-      ...(currentUser ?? profile.user),
-      permissions: profile.permissions,
-      organizer: profile.organizer,
-    }
+    const syncedUser = buildSyncedUser(await getAuthProfile())
     persistAuthUser(syncedUser)
     setUser(syncedUser)
   }, [])
 
   useEffect(() => {
-    void syncProfile().catch(() => undefined)
-  }, [syncProfile])
+    if (!getStoredAccessToken()) return
+    let active = true
+    getAuthProfile()
+      .then((profile) => {
+        if (!active) return
+        const syncedUser = buildSyncedUser(profile)
+        persistAuthUser(syncedUser)
+        setUser(syncedUser)
+      })
+      .catch(() => undefined)
+    return () => {
+      active = false
+    }
+  }, [])
 
   const signIn = useCallback(async (email: string, password: string) => {
     const session = await login({ email, password })
