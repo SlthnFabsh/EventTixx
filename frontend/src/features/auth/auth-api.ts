@@ -6,25 +6,45 @@ type LoginInput = {
   password: string
 }
 
-export type RegisterInput = {
+export type CompleteRegistrationInput = {
+  registrationToken: string
   name: string
-  email: string
   phone?: string
   password: string
 }
 
-export type RegisterOrganizerInput = RegisterInput & {
-  organizerName: string
-  organizerPhone?: string
+export type RequestOtpResult = {
+  sent: boolean
+  expiresInSeconds: number
+  resendCooldownSeconds: number
+}
+
+export type VerifyOtpResult = {
+  registrationToken: string
+  expiresInSeconds: number
+}
+
+export type ApplyOrganizerInput = {
+  name: string
+  phone?: string
+  acceptedTerms: true
+}
+
+export type ApplyOrganizerResult = {
+  organizer: {
+    id: string
+    name: string
+    slug: string
+    status: 'PENDING' | 'VERIFIED' | 'SUSPENDED'
+  }
+  emailSent: boolean
 }
 
 type LoginResult = AuthSession & {
   permissions: string[]
 }
 
-export type RegistrationResult = LoginResult & {
-  emailVerificationSent: boolean
-}
+export type RegistrationResult = LoginResult
 
 export type AuthProfile = {
   user: AuthUser
@@ -62,13 +82,23 @@ export type UpdateAccountInput = {
   newPassword?: string
 }
 
-export const register = async (input: RegisterInput): Promise<RegistrationResult> => {
-  const response = await apiClient.post<ApiResponse<RegistrationResult>>('/auth/register', input)
+export const requestRegistrationOtp = async (email: string): Promise<RequestOtpResult> => {
+  const response = await apiClient.post<ApiResponse<RequestOtpResult>>('/auth/register/request-otp', { email })
   return response.data.data
 }
 
-export const registerOrganizer = async (input: RegisterOrganizerInput): Promise<RegistrationResult> => {
-  const response = await apiClient.post<ApiResponse<RegistrationResult>>('/auth/register/organizer', input)
+export const verifyRegistrationOtp = async (email: string, code: string): Promise<VerifyOtpResult> => {
+  const response = await apiClient.post<ApiResponse<VerifyOtpResult>>('/auth/register/verify-otp', { email, code })
+  return response.data.data
+}
+
+export const completeRegistration = async (input: CompleteRegistrationInput): Promise<RegistrationResult> => {
+  const response = await apiClient.post<ApiResponse<RegistrationResult>>('/auth/register/complete', input)
+  return response.data.data
+}
+
+export const applyOrganizer = async (input: ApplyOrganizerInput): Promise<ApplyOrganizerResult> => {
+  const response = await apiClient.post<ApiResponse<ApplyOrganizerResult>>('/organizers/apply', input)
   return response.data.data
 }
 

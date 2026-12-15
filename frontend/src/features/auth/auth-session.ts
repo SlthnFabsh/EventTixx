@@ -29,6 +29,10 @@ const AUTH_SESSION_EVENT = 'eventtixx:auth-session'
 
 export const getStoredAccessToken = () => sessionStorage.getItem(ACCESS_TOKEN_KEY)
 
+export const persistAccessToken = (accessToken: string) => {
+  sessionStorage.setItem(ACCESS_TOKEN_KEY, accessToken)
+}
+
 export const getStoredUser = (): AuthUser | null => {
   const rawUser = sessionStorage.getItem(AUTH_USER_KEY)
   if (!rawUser) return null
@@ -89,7 +93,7 @@ const defaultRolePermissions: Record<string, string[]> = {
     'ticket_category.manage', 'voucher.manage', 'order.create', 'order.view_own',
     'order.view_event', 'ticket.view_own', 'report.view_event',
     'organizer.manage', 'bank_account.manage', 'finance.view_own', 'payout.request',
-    'refund.request',
+    'refund.request', 'point.use',
   ],
   GATE_OFFICER: [
     'event.view_public', 'order.create', 'order.view_own', 'ticket.view_own',
@@ -106,3 +110,9 @@ export const hasPermission = (user: AuthUser | null, permissionCode: string) => 
   const permissions = user.permissions ?? defaultRolePermissions[user.role] ?? []
   return permissions.includes(permissionCode)
 }
+
+export const isOrganizerActive = (user: AuthUser | null) =>
+  user?.organizer?.status === 'VERIFIED'
+
+export const isOrganizerPending = (user: AuthUser | null) =>
+  user?.organizer?.status === 'PENDING'

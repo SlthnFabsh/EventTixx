@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { getErrorMessage } from '../api/client'
 import { EventCard } from '../components/event-card'
 import { getEvents, type PublicEvent } from '../features/events/event-api'
 
 export function HomePage() {
+  const location = useLocation()
+  const navigate = useNavigate()
+  const flashNotice = (location.state as { notice?: string } | null)?.notice ?? ''
+  const dismissNotice = () => navigate(location.pathname, { replace: true, state: null })
   const [activeSlide, setActiveSlide] = useState(0)
   const [events, setEvents] = useState<PublicEvent[]>([])
   const [loading, setLoading] = useState(true)
@@ -66,6 +70,26 @@ export function HomePage() {
 
   return (
     <div className="lk-home">
+      {flashNotice && (
+        <div className="lk-flash-wrap">
+          <div className="lk-container">
+            <div className="lk-flash-notice" role="status">
+              <span>{flashNotice}</span>
+              <button
+                type="button"
+                className="lk-flash-close"
+                aria-label="Tutup notifikasi"
+                onClick={dismissNotice}
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <path d="M6 18 18 6M6 6l12 12" strokeLinecap="round" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* 1. HERO BANNER CAROUSEL (FULL WIDTH) */}
       <section className="lk-hero-section" aria-label="Highlight Event Utama">
         <div className={`lk-hero-banner ${featured.bgClass}`}>

@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Modal } from './modal'
 import { useAuth } from '../features/auth/auth-hook'
+import { isOrganizerActive, isOrganizerPending } from '../features/auth/auth-session'
+
+const staffRoleTitles: Record<string, string> = {
+  SUPER_ADMIN: 'Super Admin',
+  EVENT_MANAGER: 'Event Manager',
+  GATE_OFFICER: 'Gate Officer',
+}
 
 function UserIcon() {
   return (
@@ -14,20 +22,29 @@ function UserIcon() {
 
 export function SiteLayout() {
   const [headerQuery, setHeaderQuery] = useState('')
-  const [menu, setMenu] = useState({ open: false, path: '' })
-  const [accountOpen, setAccountOpen] = useState(false)
+  const [menu, setMenu] = useState({ open: false, key: '' })
+  const [accountMenu, setAccountMenu] = useState({ open: false, key: '' })
+  const [pendingModalOpen, setPendingModalOpen] = useState(false)
   const menuButtonRef = useRef<HTMLButtonElement>(null)
   const accountRef = useRef<HTMLDivElement>(null)
   const location = useLocation()
   const navigate = useNavigate()
-  const { user } = useAuth()
+  const { user, signOut } = useAuth()
   const currentPath = `${location.pathname}${location.search}`
 
-  const mobileMenuOpen = menu.open && menu.path === location.pathname
+  const mobileMenuOpen = menu.open && menu.key === location.key
   const setMobileMenuOpen = (open: boolean | ((prev: boolean) => boolean)) => {
     setMenu((prev) => {
-      const nextOpen = typeof open === 'function' ? open(prev.open && prev.path === location.pathname) : open
-      return { open: nextOpen, path: location.pathname }
+      const nextOpen = typeof open === 'function' ? open(prev.open && prev.key === location.key) : open
+      return { open: nextOpen, key: location.key }
+    })
+  }
+
+  const accountOpen = accountMenu.open && accountMenu.key === location.key
+  const setAccountOpen = (open: boolean | ((prev: boolean) => boolean)) => {
+    setAccountMenu((prev) => {
+      const nextOpen = typeof open === 'function' ? open(prev.open && prev.key === location.key) : open
+      return { open: nextOpen, key: location.key }
     })
   }
 
@@ -35,24 +52,25 @@ export function SiteLayout() {
     if (!mobileMenuOpen) return
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        setMenu({ open: false, path: location.pathname })
+        setMenu({ open: false, key: location.key })
         menuButtonRef.current?.focus()
       }
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [mobileMenuOpen, location.pathname])
+  }, [mobileMenuOpen, location.key])
 
   // Tutup dropdown Akun saat klik di luar atau tekan Escape
   useEffect(() => {
     if (!accountOpen) return
+    const closeAccountMenu = () => setAccountMenu((prev) => ({ ...prev, open: false }))
     const onPointerDown = (event: MouseEvent) => {
       if (accountRef.current && !accountRef.current.contains(event.target as Node)) {
-        setAccountOpen(false)
+        closeAccountMenu()
       }
     }
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setAccountOpen(false)
+      if (event.key === 'Escape') closeAccountMenu()
     }
     document.addEventListener('mousedown', onPointerDown)
     document.addEventListener('keydown', onKeyDown)
@@ -62,15 +80,68 @@ export function SiteLayout() {
     }
   }, [accountOpen])
 
-  if (user && user.role !== 'CUSTOMER') {
-    return <Navigate to="/workspace" replace />
-  }
+  const organizerActive = isOrganizerActive(user)
+  const organizerPending = isOrganizerPending(user)
+  const canOpenWorkspace = Boolean(user && (organizerActive || user.role !== 'CUSTOMER'))
+  const workspaceLabel = user?.organizer ? 'Organizer Dashboard' : 'Dashboard'
+  const accountRoleLabel = organizerActive
+    ? 'Customer & Organizer'
+    : organizerPending
+      ? 'Customer'
+      : user && user.role !== 'CUSTOMER'
+        ? staffRoleTitles[user.role] ?? 'Staff'
+        : 'Customer'
 
   const onHeaderSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const trimmed = headerQuery.trim()
     navigate(trimmed ? `/events?q=${encodeURIComponent(trimmed)}` : '/events')
   }
+
+  const closeAccountMenu = () => {
+    setAccountOpen(false)
+    setMobileMenuOpen(false)
+  }
+
+  const openPendingModal = () => {
+    setAccountOpen(false)
+    setMobileMenuOpen(false)
+    setPendingModalOpen(true)
+  }
+
+  const handleSignOut = async () => {
+    closeAccountMenu()
+    try {
+      await signOut()
+    } catch {
+      // Sesi lokal tetap dibersihkan oleh signOut
+    }
+    navigate('/')
+  }
+
+  const organizerCard = organizerActive ? (
+    <Link to="/workspace" className="lk-account-card lk-account-card-active" onClick={closeAccountMenu}>
+      <span className="lk-account-card-tag">Organizer [Aktif]</span>
+      <strong>Buka Organizer Dashboard</strong>
+    </Link>
+  ) : organizerPending ? (
+    <div className="lk-account-card lk-account-card-pending">
+      <span className="lk-account-card-tag">Organizer • Menunggu verifikasi</span>
+      <p>Cek email untuk kabar berikutnya.</p>
+    </div>
+  ) : user?.organizer ? (
+    <div className="lk-account-card lk-account-card-pending">
+      <span className="lk-account-card-tag">Organizer ditangguhkan</span>
+      <p>Hubungi admin EventTixx untuk informasi lebih lanjut.</p>
+    </div>
+  ) : (
+    <div className="lk-account-card">
+      <p>Ingin menyelenggarakan konser?</p>
+      <Link to="/daftar-organizer" className="lk-account-card-link" onClick={closeAccountMenu}>
+        Daftar Menjadi Organizer →
+      </Link>
+    </div>
+  )
 
   return (
     <div className="lk-app">
@@ -91,6 +162,9 @@ export function SiteLayout() {
               </NavLink>
               <NavLink to="/events" className="lk-nav-link">
                 Jelajahi Event
+              </NavLink>
+              <NavLink to="/kerjasama" className="lk-nav-link">
+                Kerjasama dengan Kami
               </NavLink>
             </nav>
           </div>
@@ -113,7 +187,53 @@ export function SiteLayout() {
 
           <div className="lk-header-right">
             {user ? (
-              <Link to="/profile" className="lk-profile-pill">Profil</Link>
+              <>
+                {organizerPending ? (
+                  <button type="button" className="lk-nav-cta" onClick={openPendingModal}>
+                    Buat Event
+                  </button>
+                ) : canOpenWorkspace ? (
+                  <Link to="/workspace" className="lk-nav-cta">
+                    {workspaceLabel}
+                  </Link>
+                ) : (
+                  <Link to="/kerjasama" className="lk-nav-cta">
+                    Buat Event
+                  </Link>
+                )}
+
+                <div className="lk-account" ref={accountRef}>
+                  <button
+                    type="button"
+                    className="lk-account-btn lk-account-btn-user"
+                    aria-expanded={accountOpen}
+                    aria-controls="account-dropdown"
+                    onClick={() => setAccountOpen((open) => !open)}
+                  >
+                    <UserIcon />
+                    <span className="lk-account-btn-name">{user.name}</span>
+                  </button>
+
+                  {accountOpen && (
+                    <div id="account-dropdown" className="lk-account-dropdown lk-account-dropdown-user">
+                      <div className="lk-account-head">
+                        <strong>{user.name}</strong>
+                        <span>{accountRoleLabel}</span>
+                      </div>
+                      <Link to="/profile" className="lk-account-row" onClick={closeAccountMenu}>
+                        Profil Saya
+                      </Link>
+                      <Link to="/profile/tickets" className="lk-account-row" onClick={closeAccountMenu}>
+                        Tiket Saya
+                      </Link>
+                      {organizerCard}
+                      <button type="button" className="lk-account-signout" onClick={handleSignOut}>
+                        Keluar
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </>
             ) : (
               <div className="lk-account" ref={accountRef}>
                 <button
@@ -132,8 +252,8 @@ export function SiteLayout() {
                     <Link
                       to="/register"
                       className="lk-account-opt lk-account-opt-secondary"
-                      title="Buat akun customer EventTixx"
-                      onClick={() => setAccountOpen(false)}
+                      title="Buat akun EventTixx"
+                      onClick={closeAccountMenu}
                     >
                       Daftar
                     </Link>
@@ -141,7 +261,7 @@ export function SiteLayout() {
                       to="/login"
                       state={{ from: currentPath }}
                       className="lk-account-opt lk-account-opt-primary"
-                      onClick={() => setAccountOpen(false)}
+                      onClick={closeAccountMenu}
                     >
                       Masuk
                     </Link>
@@ -173,26 +293,58 @@ export function SiteLayout() {
         {mobileMenuOpen && (
           <div id="mobile-nav-panel" className="lk-mobile-panel">
             <nav className="lk-mobile-nav" aria-label="Navigasi seluler">
-              <NavLink to="/" end className="lk-mobile-nav-link">
+              <NavLink to="/" end className="lk-mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>
                 Beranda
               </NavLink>
-              <NavLink to="/events" className="lk-mobile-nav-link">
+              <NavLink to="/events" className="lk-mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>
                 Jelajahi Event
               </NavLink>
+              <NavLink to="/kerjasama" className="lk-mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>
+                Kerjasama dengan Kami
+              </NavLink>
+              {user && (organizerPending ? (
+                <button type="button" className="lk-mobile-nav-link lk-mobile-nav-button" onClick={openPendingModal}>
+                  Buat Event
+                </button>
+              ) : canOpenWorkspace ? (
+                <Link to="/workspace" className="lk-mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>
+                  {workspaceLabel}
+                </Link>
+              ) : (
+                <Link to="/kerjasama" className="lk-mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>
+                  Buat Event
+                </Link>
+              ))}
             </nav>
 
             {user ? (
               <div className="lk-mobile-account">
-                <Link to="/profile" className="lk-account-opt lk-account-opt-primary">
-                  Profil
+                <div className="lk-account-head">
+                  <strong>{user.name}</strong>
+                  <span>{accountRoleLabel}</span>
+                </div>
+                <Link to="/profile" className="lk-account-opt lk-account-opt-secondary" onClick={() => setMobileMenuOpen(false)}>
+                  Profil Saya
                 </Link>
+                <Link to="/profile/tickets" className="lk-account-opt lk-account-opt-secondary" onClick={() => setMobileMenuOpen(false)}>
+                  Tiket Saya
+                </Link>
+                {organizerCard}
+                <button type="button" className="lk-account-opt lk-account-signout-mobile" onClick={handleSignOut}>
+                  Keluar
+                </button>
               </div>
             ) : (
               <div className="lk-mobile-account">
-                <Link to="/register" className="lk-account-opt lk-account-opt-secondary">
+                <Link to="/register" className="lk-account-opt lk-account-opt-secondary" onClick={() => setMobileMenuOpen(false)}>
                   Daftar
                 </Link>
-                <Link to="/login" state={{ from: currentPath }} className="lk-account-opt lk-account-opt-primary">
+                <Link
+                  to="/login"
+                  state={{ from: currentPath }}
+                  className="lk-account-opt lk-account-opt-primary"
+                  onClick={() => setMobileMenuOpen(false)}
+                >
                   Masuk
                 </Link>
               </div>
@@ -204,6 +356,29 @@ export function SiteLayout() {
       <main id="main" tabIndex={-1}>
         <Outlet />
       </main>
+
+      {pendingModalOpen && (
+        <Modal
+          titleId="pending-organizer-title"
+          title="Pengajuan organizer sedang ditinjau admin"
+          onClose={() => setPendingModalOpen(false)}
+        >
+          <p>
+            Pengajuan organizer Anda sedang ditinjau admin. Kami akan mengabari lewat email setelah
+            pengajuanmu diverifikasi.
+          </p>
+          <p>Selama menunggu, Anda tetap bisa membeli tiket event sebagai customer.</p>
+          <div className="modal-actions">
+            <button
+              type="button"
+              className="lk-account-opt lk-account-opt-primary"
+              onClick={() => setPendingModalOpen(false)}
+            >
+              Mengerti
+            </button>
+          </div>
+        </Modal>
+      )}
 
       <footer className="lk-footer">
         <div className="lk-footer-container">
@@ -224,6 +399,7 @@ export function SiteLayout() {
                 <li><Link to="/events">Semua Event</Link></li>
                 <li><Link to="/events?q=Jakarta">Event Jakarta</Link></li>
                 <li><Link to="/events?q=Bandung">Event Bandung</Link></li>
+                <li><Link to="/kerjasama">Kerjasama dengan Kami</Link></li>
               </ul>
             </div>
 
