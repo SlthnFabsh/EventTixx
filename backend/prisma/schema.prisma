@@ -243,6 +243,22 @@ model RefreshToken {
   @@map("refresh_tokens")
 }
 
+model RegistrationOtp {
+  id             String    @id @default(uuid())
+  email          String    @unique
+  codeHash       String
+  attempts       Int       @default(0)
+  expiresAt      DateTime
+  lastSentAt     DateTime
+  verifiedAt     DateTime?
+  tokenHash      String?   @unique
+  tokenExpiresAt DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@map("registration_otps")
+}
+
 // ───────────── EVENTS ─────────────
 model Event {
   id           String      @id @default(uuid())

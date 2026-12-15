@@ -15,17 +15,22 @@ const extractRefreshToken = (req) => {
         req.body?.refreshToken);
 };
 export const authController = {
-    async register(req, res) {
+    async requestRegistrationOtp(req, res) {
+        const result = await authService.requestRegistrationOtp(req.body.email);
+        ok(res, result, result.sent
+            ? 'Kode OTP berhasil dikirim ke email Anda'
+            : 'Kode OTP belum berhasil dikirim, silakan coba lagi');
+    },
+    async verifyRegistrationOtp(req, res) {
+        const { email, code } = req.body;
+        const result = await authService.verifyRegistrationOtp(email, code);
+        ok(res, result, 'Email berhasil diverifikasi');
+    },
+    async completeRegistration(req, res) {
         const input = req.body;
-        const result = await authService.register(input);
+        const result = await authService.completeRegistration(input);
         res.cookie(REFRESH_COOKIE, result.refreshToken, getCookieOptions());
         ok(res, result, 'Registrasi berhasil', 201);
-    },
-    async registerOrganizer(req, res) {
-        const input = req.body;
-        const result = await authService.registerOrganizer(input);
-        res.cookie(REFRESH_COOKIE, result.refreshToken, getCookieOptions());
-        ok(res, result, 'Registrasi organizer berhasil, menunggu verifikasi admin', 201);
     },
     async verifyEmail(req, res) {
         const result = await authService.verifyEmail(req.body.token);

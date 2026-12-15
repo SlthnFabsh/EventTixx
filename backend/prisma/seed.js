@@ -83,6 +83,7 @@ const rolePermissions = {
         'payout.request',
         'refund.request',
         'bank_account.manage',
+        'point.use',
     ],
     [RoleName.GATE_OFFICER]: [
         'event.view_public',

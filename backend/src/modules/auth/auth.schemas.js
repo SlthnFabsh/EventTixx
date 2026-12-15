@@ -1,7 +1,15 @@
 import { z } from 'zod';
-export const registerSchema = z.object({
+const email = z.string().trim().email('Format email tidak valid').toLowerCase();
+export const requestRegistrationOtpSchema = z.object({
+    email,
+});
+export const verifyRegistrationOtpSchema = z.object({
+    email,
+    code: z.string().trim().regex(/^[0-9]{6}$/, 'Kode OTP harus 6 angka'),
+});
+export const completeRegistrationSchema = z.object({
+    registrationToken: z.string().min(16, 'Token pendaftaran tidak valid').max(256),
     name: z.string().trim().min(2, 'Nama minimal 2 karakter').max(100),
-    email: z.string().trim().email('Format email tidak valid').toLowerCase(),
     phone: z
         .string()
         .trim()
@@ -10,16 +18,8 @@ export const registerSchema = z.object({
     password: z.string().min(8, 'Password minimal 8 karakter').max(100),
 });
 export const loginSchema = z.object({
-    email: z.string().trim().email('Format email tidak valid').toLowerCase(),
+    email,
     password: z.string().min(1, 'Password wajib diisi'),
-});
-export const registerOrganizerSchema = registerSchema.extend({
-    organizerName: z.string().trim().min(2, 'Nama organizer minimal 2 karakter').max(150),
-    organizerPhone: z
-        .string()
-        .trim()
-        .regex(/^[0-9+]{8,20}$/, 'Nomor telepon tidak valid')
-        .optional(),
 });
 export const verifyEmailSchema = z.object({
     token: z.string().min(1).max(2048),
