@@ -2,7 +2,8 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { getErrorMessage } from '../api/client'
 import { EventCard } from '../components/event-card'
-import { getEvents, type EventListResponse } from '../features/events/event-api'
+import { HeroBanner } from '../components/hero-banner'
+import { getEvents, type EventListResponse, type PublicEvent } from '../features/events/event-api'
 
 function EventFilterForm({
   query,
@@ -66,11 +67,26 @@ export function EventsPage() {
   const city = searchParams.get('city') ?? ''
   const page = Math.max(1, Number(searchParams.get('page')) || 1)
   const [reloadKey, setReloadKey] = useState(0)
+  const [featuredEvents, setFeaturedEvents] = useState<PublicEvent[]>([])
   const [response, setResponse] = useState<{
     key: string
     data: EventListResponse | null
     error: string
   } | null>(null)
+
+  useEffect(() => {
+    let active = true
+    getEvents({ page: 1, pageSize: 12 })
+      .then((data) => {
+        if (active) setFeaturedEvents(data.items)
+      })
+      .catch(() => {
+        // Banner memakai slide bawaan bila data event unggulan gagal dimuat
+      })
+    return () => {
+      active = false
+    }
+  }, [])
 
   const requestKey = `${query}::${city}::${page}::${reloadKey}`
   const settled = response?.key === requestKey
@@ -105,28 +121,16 @@ export function EventsPage() {
 
   return (
     <div className="lk-catalog-page">
-      <div className="lk-catalog-header">
-        <div className="lk-container">
-          <nav className="lk-breadcrumbs" aria-label="Breadcrumb">
-            <a href="/">Beranda</a>
-            <span aria-hidden="true">/</span>
-            <span>Jelajahi Event</span>
-          </nav>
-          <h1 className="lk-catalog-title">Jelajahi Event di Indonesia</h1>
-          <p className="lk-catalog-sub">
-            Temukan konser musik, festival, dan berbagai acara seru. Pesan tiket langsung sebagai tamu tanpa registrasi akun.
-          </p>
-
-          <EventFilterForm
-            key={`${query}|${city}`}
-            query={query}
-            city={city}
-            onSubmit={applyFilter}
-          />
-        </div>
-      </div>
+      <HeroBanner events={featuredEvents} />
 
       <div className="lk-container lk-catalog-body">
+        <EventFilterForm
+          key={`${query}|${city}`}
+          query={query}
+          city={city}
+          onSubmit={applyFilter}
+        />
+
         <div className="lk-catalog-meta-bar">
           <div className="lk-catalog-status">
             <h2>{query ? `Hasil pencarian “${query}”` : city ? `Event di ${city}` : 'Semua Event Tersedia'}</h2>

@@ -98,7 +98,7 @@ export function SiteLayout() {
   const organizerActive = isOrganizerActive(user)
   const organizerPending = isOrganizerPending(user)
   const canOpenWorkspace = Boolean(user && (organizerActive || user.role !== 'CUSTOMER'))
-  const workspaceLabel = user?.organizer ? 'Organizer Dashboard' : 'Dashboard'
+  const workspaceLabel = user?.role === 'GATE_OFFICER' ? 'Dashboard' : 'Buat Event'
   const accountRoleLabel = organizerActive
     ? 'Customer & Organizer'
     : organizerPending
@@ -165,20 +165,22 @@ export function SiteLayout() {
       </a>
 
       <header className="lk-header">
-        <div className="lk-header-container">
+        <div className={`lk-header-container${user ? ' lk-header-authed' : ''}`}>
           <div className="lk-header-left">
             <Link to="/" className="lk-logo" aria-label="EventTixx beranda">
               <img src="/Logo.webp" alt="EventTixx" className="lk-logo-img" />
             </Link>
 
-            <nav className="lk-nav-desktop" aria-label="Kategori dan menu utama">
-              <NavLink to="/" end className="lk-nav-link">
-                Beranda
-              </NavLink>
-              <NavLink to="/events" className="lk-nav-link">
-                Jelajahi Event
-              </NavLink>
-            </nav>
+            {!user && (
+              <nav className="lk-nav-desktop" aria-label="Kategori dan menu utama">
+                <NavLink to="/" end className="lk-nav-link">
+                  Beranda
+                </NavLink>
+                <NavLink to="/events" className="lk-nav-link">
+                  Jelajahi Event
+                </NavLink>
+              </nav>
+            )}
           </div>
 
           <div className="lk-header-center">
@@ -198,10 +200,12 @@ export function SiteLayout() {
               />
             </form>
 
-            <NavLink to="/kerjasama" className="lk-header-partner">
-              <PartnerBadgeIcon />
-              <span>Kerjasama dengan Kami</span>
-            </NavLink>
+            {!user && (
+              <NavLink to="/kerjasama" className="lk-header-partner">
+                <PartnerBadgeIcon />
+                <span>Kerjasama dengan Kami</span>
+              </NavLink>
+            )}
           </div>
 
           <div className="lk-header-right">
@@ -209,7 +213,7 @@ export function SiteLayout() {
               <>
                 {organizerPending ? (
                   <button type="button" className="lk-nav-cta" onClick={openPendingModal}>
-                    Buat Event
+                    {workspaceLabel}
                   </button>
                 ) : canOpenWorkspace ? (
                   <Link to="/workspace" className="lk-nav-cta">
@@ -217,20 +221,24 @@ export function SiteLayout() {
                   </Link>
                 ) : (
                   <Link to="/kerjasama" className="lk-nav-cta">
-                    Buat Event
+                    {workspaceLabel}
                   </Link>
                 )}
+
+                <NavLink to="/events" className="lk-nav-action">
+                  Jelajah Event
+                </NavLink>
 
                 <div className="lk-account" ref={accountRef}>
                   <button
                     type="button"
-                    className="lk-account-btn lk-account-btn-user"
+                    className="lk-account-btn lk-account-btn-user lk-account-btn-icon"
+                    aria-label="Menu akun"
                     aria-expanded={accountOpen}
                     aria-controls="account-dropdown"
                     onClick={() => setAccountOpen((open) => !open)}
                   >
                     <UserIcon />
-                    <span className="lk-account-btn-name">{user.name}</span>
                   </button>
 
                   {accountOpen && (
@@ -312,28 +320,38 @@ export function SiteLayout() {
         {mobileMenuOpen && (
           <div id="mobile-nav-panel" className="lk-mobile-panel">
             <nav className="lk-mobile-nav" aria-label="Navigasi seluler">
-              <NavLink to="/" end className="lk-mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>
-                Beranda
-              </NavLink>
-              <NavLink to="/events" className="lk-mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>
-                Jelajahi Event
-              </NavLink>
-              <NavLink to="/kerjasama" className="lk-mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>
-                Kerjasama dengan Kami
-              </NavLink>
-              {user && (organizerPending ? (
-                <button type="button" className="lk-mobile-nav-link lk-mobile-nav-button" onClick={openPendingModal}>
-                  Buat Event
-                </button>
-              ) : canOpenWorkspace ? (
-                <Link to="/workspace" className="lk-mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>
-                  {workspaceLabel}
-                </Link>
+              {user ? (
+                <>
+                  {organizerPending ? (
+                    <button type="button" className="lk-mobile-nav-link lk-mobile-nav-button" onClick={openPendingModal}>
+                      {workspaceLabel}
+                    </button>
+                  ) : canOpenWorkspace ? (
+                    <Link to="/workspace" className="lk-mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>
+                      {workspaceLabel}
+                    </Link>
+                  ) : (
+                    <Link to="/kerjasama" className="lk-mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>
+                      {workspaceLabel}
+                    </Link>
+                  )}
+                  <NavLink to="/events" className="lk-mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>
+                    Jelajah Event
+                  </NavLink>
+                </>
               ) : (
-                <Link to="/kerjasama" className="lk-mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>
-                  Buat Event
-                </Link>
-              ))}
+                <>
+                  <NavLink to="/" end className="lk-mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>
+                    Beranda
+                  </NavLink>
+                  <NavLink to="/events" className="lk-mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>
+                    Jelajahi Event
+                  </NavLink>
+                  <NavLink to="/kerjasama" className="lk-mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>
+                    Kerjasama dengan Kami
+                  </NavLink>
+                </>
+              )}
             </nav>
 
             {user ? (
