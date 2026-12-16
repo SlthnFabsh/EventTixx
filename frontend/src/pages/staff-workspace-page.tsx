@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { apiClient, getErrorMessage, type ApiResponse } from '../api/client'
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
+import { apiClient, getErrorMessage, resolveAssetUrl, type ApiResponse } from '../api/client'
 import { useAuth } from '../features/auth/auth-hook'
 import { hasPermission } from '../features/auth/auth-session'
 
@@ -68,16 +68,28 @@ type AuditLog = {
   actor: { name: string; email: string } | null
 }
 
+type ManagedEventStaff = {
+  userId: string
+  user: { id: string; name: string; email: string; status: string }
+}
+
 type ManagedEvent = {
   id: string
   title: string
   slug: string
   city: string
   venueName: string
+  venueAddress: string | null
+  description: string | null
+  posterUrl: string | null
   startAt: string
+  endAt: string | null
   status: string
   reviewNote: string | null
+  staff: ManagedEventStaff[]
 }
+
+type GateOfficer = { id: string; name: string; email: string }
 
 type ManagedCategory = {
   id: string
@@ -88,6 +100,8 @@ type ManagedCategory = {
   reserved: number
   isActive: boolean
   maxPerOrder: number
+  saleStartAt: string | null
+  saleEndAt: string | null
 }
 
 type ManagedVoucher = {
@@ -133,11 +147,32 @@ type ManagerData = {
   events: ManagedEvent[] | null
   vouchers: PageResult<ManagedVoucher> | null
   categories: Record<string, ManagedCategory[]>
+  gateOfficers: GateOfficer[] | null
 }
 
 const getData = async <T,>(path: string): Promise<T> => {
   const response = await apiClient.get<ApiResponse<T>>(path)
   return response.data.data
+}
+
+const MAX_POSTER_BYTES = 2 * 1024 * 1024
+const POSTER_ACCEPT = 'image/jpeg,image/png,image/webp'
+
+const validatePosterFile = (file: File) => {
+  if (!POSTER_ACCEPT.split(',').includes(file.type)) {
+    return 'Poster harus berupa gambar JPG, PNG, atau WebP.'
+  }
+  if (file.size > MAX_POSTER_BYTES) {
+    return 'Ukuran poster maksimal 2 MB.'
+  }
+  return ''
+}
+
+const uploadPoster = async (file: File) => {
+  const formData = new FormData()
+  formData.append('poster', file)
+  const response = await apiClient.post<ApiResponse<{ url: string }>>('/manage/events/poster', formData)
+  return response.data.data.url
 }
 
 const getEventCategories = async (events: ManagedEvent[]) => {
@@ -153,6 +188,12 @@ const formatCurrency = (amount: number) =>
 
 const formatDate = (value: string) =>
   new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
+
+const toDateTimeLocal = (value: string) => {
+  const date = new Date(value)
+  const offset = date.getTimezoneOffset() * 60_000
+  return new Date(date.getTime() - offset).toISOString().slice(0, 16)
+}
 
 const roleLabels: Record<string, string> = {
   SUPER_ADMIN: 'Super Admin',
@@ -188,7 +229,7 @@ export function StaffWorkspacePage() {
     const load = async () => {
       try {
         if (user.role === 'SUPER_ADMIN') {
-          const [dashboard, users, roles, permissions, orders, emailLogs, auditLogs, events, vouchers] = await Promise.all([
+          const [dashboard, users, roles, permissions, orders, emailLogs, auditLogs, events, vouchers, gateOfficers] = await Promise.all([
             hasPermission(user, 'report.view_all') ? getData<AdminDashboard>('/admin/dashboard') : null,
             hasPermission(user, 'user.manage') ? getData<PageResult<ManagedUser>>('/admin/users?page=1&limit=10') : null,
             hasPermission(user, 'role.manage') && hasPermission(user, 'permission.manage') ? getData<ManagedRole[]>('/admin/roles') : null,
@@ -198,13 +239,14 @@ export function StaffWorkspacePage() {
             hasPermission(user, 'audit_log.view') ? getData<PageResult<AuditLog>>('/admin/audit-logs?page=1&limit=5') : null,
             hasPermission(user, 'event.create') ? getData<ManagedEvent[]>('/manage/events') : null,
             hasPermission(user, 'voucher.manage') ? getData<PageResult<ManagedVoucher>>('/manage/vouchers?page=1&limit=20') : null,
+            hasPermission(user, 'event.update') ? getData<GateOfficer[]>('/manage/gate-officers') : null,
           ])
           const categories = events && hasPermission(user, 'ticket_category.manage')
             ? await getEventCategories(events)
             : {}
           if (active) {
             setAdminData({ dashboard, users, roles, permissions, orders, emailLogs, auditLogs })
-            setManagerData({ events, vouchers, categories })
+            setManagerData({ events, vouchers, categories, gateOfficers })
             setSelectedRoleId((current) => current ?? roles?.[0]?.id ?? null)
             setRoleDrafts(Object.fromEntries((roles ?? []).map((role) => [
               role.id,
@@ -212,14 +254,15 @@ export function StaffWorkspacePage() {
             ])))
           }
         } else if (user.role === 'EVENT_MANAGER') {
-          const [events, vouchers] = await Promise.all([
+          const [events, vouchers, gateOfficers] = await Promise.all([
             hasPermission(user, 'event.create') ? getData<ManagedEvent[]>('/manage/events') : null,
             hasPermission(user, 'voucher.manage') ? getData<PageResult<ManagedVoucher>>('/manage/vouchers?page=1&limit=20') : null,
+            hasPermission(user, 'event.update') ? getData<GateOfficer[]>('/manage/gate-officers') : null,
           ])
           const categories = events && hasPermission(user, 'ticket_category.manage')
             ? await getEventCategories(events)
             : {}
-          if (active) setManagerData({ events, vouchers, categories })
+          if (active) setManagerData({ events, vouchers, categories, gateOfficers })
         } else if (user.role === 'GATE_OFFICER') {
           const events = await getData<GateEvent[]>('/gate/events')
           if (active) {
@@ -675,6 +718,7 @@ function EventManagerWorkspace({ data, loading, error, onReload }: EventManagerW
   const [venueName, setVenueName] = useState('')
   const [city, setCity] = useState('')
   const [startAt, setStartAt] = useState('')
+  const [endAt, setEndAt] = useState('')
   const [description, setDescription] = useState('')
   const [voucherCode, setVoucherCode] = useState('')
   const [voucherEventId, setVoucherEventId] = useState('')
@@ -687,29 +731,280 @@ function EventManagerWorkspace({ data, loading, error, onReload }: EventManagerW
   const [categoryPrice, setCategoryPrice] = useState('0')
   const [categoryQuota, setCategoryQuota] = useState('100')
   const [categoryMaxPerOrder, setCategoryMaxPerOrder] = useState('5')
+  const [categorySaleStartAt, setCategorySaleStartAt] = useState('')
+  const [categorySaleEndAt, setCategorySaleEndAt] = useState('')
+  const [editingEventId, setEditingEventId] = useState('')
+  const [editTitle, setEditTitle] = useState('')
+  const [editVenueName, setEditVenueName] = useState('')
+  const [editCity, setEditCity] = useState('')
+  const [editVenueAddress, setEditVenueAddress] = useState('')
+  const [editStartAt, setEditStartAt] = useState('')
+  const [editEndAt, setEditEndAt] = useState('')
+  const [editDescription, setEditDescription] = useState('')
+  const [createPosterFile, setCreatePosterFile] = useState<File | null>(null)
+  const [createPosterPreview, setCreatePosterPreview] = useState('')
+  const [createPosterInputKey, setCreatePosterInputKey] = useState(0)
+  const [editPosterFile, setEditPosterFile] = useState<File | null>(null)
+  const [editPosterPreview, setEditPosterPreview] = useState('')
+  const [editPosterRemoved, setEditPosterRemoved] = useState(false)
+  const [editPosterInputKey, setEditPosterInputKey] = useState(0)
+  const [editingCategoryId, setEditingCategoryId] = useState('')
+  const [editCategoryName, setEditCategoryName] = useState('')
+  const [editCategoryPrice, setEditCategoryPrice] = useState('')
+  const [editCategoryQuota, setEditCategoryQuota] = useState('')
+  const [editCategoryMaxPerOrder, setEditCategoryMaxPerOrder] = useState('')
+  const [editCategorySaleStartAt, setEditCategorySaleStartAt] = useState('')
+  const [editCategorySaleEndAt, setEditCategorySaleEndAt] = useState('')
+  const [staffEventId, setStaffEventId] = useState('')
+  const [assignOfficerId, setAssignOfficerId] = useState('')
+  const [staffBusy, setStaffBusy] = useState(false)
   const [saving, setSaving] = useState(false)
   const [actionError, setActionError] = useState('')
   const [notice, setNotice] = useState('')
 
+  useEffect(() => () => {
+    if (createPosterPreview) URL.revokeObjectURL(createPosterPreview)
+  }, [createPosterPreview])
+
+  useEffect(() => () => {
+    if (editPosterPreview) URL.revokeObjectURL(editPosterPreview)
+  }, [editPosterPreview])
+
+  const handleCreatePosterChange = (changeEvent: ChangeEvent<HTMLInputElement>) => {
+    const file = changeEvent.target.files?.[0] ?? null
+    if (!file) {
+      if (createPosterPreview) URL.revokeObjectURL(createPosterPreview)
+      setCreatePosterFile(null)
+      setCreatePosterPreview('')
+      return
+    }
+    const validationError = validatePosterFile(file)
+    if (validationError) {
+      setActionError(validationError)
+      setNotice('')
+      if (createPosterPreview) URL.revokeObjectURL(createPosterPreview)
+      setCreatePosterFile(null)
+      setCreatePosterPreview('')
+      setCreatePosterInputKey((key) => key + 1)
+      return
+    }
+    if (createPosterPreview) URL.revokeObjectURL(createPosterPreview)
+    setActionError('')
+    setNotice('')
+    setCreatePosterFile(file)
+    setCreatePosterPreview(URL.createObjectURL(file))
+  }
+
+  const clearCreatePoster = () => {
+    if (createPosterPreview) URL.revokeObjectURL(createPosterPreview)
+    setCreatePosterFile(null)
+    setCreatePosterPreview('')
+    setCreatePosterInputKey((key) => key + 1)
+  }
+
+  const handleEditPosterChange = (changeEvent: ChangeEvent<HTMLInputElement>) => {
+    const file = changeEvent.target.files?.[0] ?? null
+    if (!file) return
+    const validationError = validatePosterFile(file)
+    if (validationError) {
+      setActionError(validationError)
+      setNotice('')
+      setEditPosterInputKey((key) => key + 1)
+      return
+    }
+    if (editPosterPreview) URL.revokeObjectURL(editPosterPreview)
+    setActionError('')
+    setNotice('')
+    setEditPosterRemoved(false)
+    setEditPosterFile(file)
+    setEditPosterPreview(URL.createObjectURL(file))
+  }
+
+  const removeEditPoster = () => {
+    if (editPosterPreview) URL.revokeObjectURL(editPosterPreview)
+    setEditPosterFile(null)
+    setEditPosterPreview('')
+    setEditPosterRemoved(true)
+    setEditPosterInputKey((key) => key + 1)
+  }
+
   const createEvent = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    const start = new Date(startAt)
+    const end = new Date(endAt)
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+      setActionError('Waktu mulai dan waktu selesai wajib diisi.')
+      setNotice('')
+      return
+    }
+    if (end <= start) {
+      setActionError('Waktu selesai harus setelah waktu mulai.')
+      setNotice('')
+      return
+    }
     setSaving(true)
     setActionError('')
     setNotice('')
     try {
+      const uploadedPosterUrl = createPosterFile ? await uploadPoster(createPosterFile) : null
       await apiClient.post('/manage/events', {
         title,
         venueName,
         city,
-        startAt: new Date(startAt).toISOString(),
+        startAt: start.toISOString(),
+        endAt: end.toISOString(),
         ...(description.trim() ? { description: description.trim() } : {}),
+        ...(uploadedPosterUrl ? { posterUrl: uploadedPosterUrl } : {}),
       })
       setTitle('')
       setVenueName('')
       setCity('')
       setStartAt('')
+      setEndAt('')
       setDescription('')
+      if (createPosterPreview) URL.revokeObjectURL(createPosterPreview)
+      setCreatePosterFile(null)
+      setCreatePosterPreview('')
+      setCreatePosterInputKey((key) => key + 1)
       setNotice('Event berhasil dibuat sebagai draft.')
+      onReload()
+    } catch (cause) {
+      setActionError(getErrorMessage(cause))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const startEditEvent = (event: ManagedEvent) => {
+    setEditingCategoryId('')
+    setStaffEventId('')
+    setEditingEventId(event.id)
+    setEditTitle(event.title)
+    setEditVenueName(event.venueName)
+    setEditCity(event.city)
+    setEditVenueAddress(event.venueAddress ?? '')
+    setEditStartAt(toDateTimeLocal(event.startAt))
+    setEditEndAt(event.endAt ? toDateTimeLocal(event.endAt) : '')
+    setEditDescription(event.description ?? '')
+    if (editPosterPreview) URL.revokeObjectURL(editPosterPreview)
+    setEditPosterFile(null)
+    setEditPosterPreview('')
+    setEditPosterRemoved(false)
+    setEditPosterInputKey((key) => key + 1)
+    setActionError('')
+    setNotice('')
+  }
+
+  const cancelEditEvent = () => {
+    setEditingEventId('')
+    if (editPosterPreview) URL.revokeObjectURL(editPosterPreview)
+    setEditPosterFile(null)
+    setEditPosterPreview('')
+    setEditPosterRemoved(false)
+    setEditPosterInputKey((key) => key + 1)
+    setActionError('')
+  }
+
+  const saveEventEdit = async (formEvent: FormEvent<HTMLFormElement>, eventId: string) => {
+    formEvent.preventDefault()
+    const start = new Date(editStartAt)
+    const end = new Date(editEndAt)
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+      setActionError('Waktu mulai dan waktu selesai wajib diisi.')
+      setNotice('')
+      return
+    }
+    if (end <= start) {
+      setActionError('Waktu selesai harus setelah waktu mulai.')
+      setNotice('')
+      return
+    }
+    setSaving(true)
+    setActionError('')
+    setNotice('')
+    try {
+      const posterUrl = editPosterFile
+        ? await uploadPoster(editPosterFile)
+        : editPosterRemoved
+          ? null
+          : undefined
+      await apiClient.patch(`/manage/events/${eventId}`, {
+        title: editTitle.trim(),
+        venueName: editVenueName.trim(),
+        city: editCity.trim(),
+        venueAddress: editVenueAddress.trim() ? editVenueAddress.trim() : null,
+        startAt: start.toISOString(),
+        endAt: end.toISOString(),
+        description: editDescription.trim() ? editDescription.trim() : null,
+        ...(posterUrl !== undefined ? { posterUrl } : {}),
+      })
+      setEditingEventId('')
+      if (editPosterPreview) URL.revokeObjectURL(editPosterPreview)
+      setEditPosterFile(null)
+      setEditPosterPreview('')
+      setEditPosterRemoved(false)
+      setNotice('Perubahan event berhasil disimpan.')
+      onReload()
+    } catch (cause) {
+      setActionError(getErrorMessage(cause))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const startEditCategory = (category: ManagedCategory) => {
+    setEditingEventId('')
+    setStaffEventId('')
+    setEditingCategoryId(category.id)
+    setEditCategoryName(category.name)
+    setEditCategoryPrice(String(category.price))
+    setEditCategoryQuota(String(category.quota))
+    setEditCategoryMaxPerOrder(String(category.maxPerOrder))
+    setEditCategorySaleStartAt(category.saleStartAt ? toDateTimeLocal(category.saleStartAt) : '')
+    setEditCategorySaleEndAt(category.saleEndAt ? toDateTimeLocal(category.saleEndAt) : '')
+    setActionError('')
+    setNotice('')
+  }
+
+  const cancelEditCategory = () => {
+    setEditingCategoryId('')
+    setActionError('')
+  }
+
+  const saveCategoryEdit = async (formEvent: FormEvent<HTMLFormElement>, eventId: string, categoryId: string) => {
+    formEvent.preventDefault()
+    const saleStart = new Date(editCategorySaleStartAt)
+    const saleEnd = new Date(editCategorySaleEndAt)
+    if (Number.isNaN(saleStart.getTime()) || Number.isNaN(saleEnd.getTime())) {
+      setActionError('Jadwal penjualan wajib diisi.')
+      setNotice('')
+      return
+    }
+    if (saleEnd <= saleStart) {
+      setActionError('Waktu tutup penjualan harus setelah waktu mulai penjualan.')
+      setNotice('')
+      return
+    }
+    const selectedEvent = data?.events?.find((item) => item.id === eventId)
+    if (selectedEvent && saleEnd > new Date(selectedEvent.startAt)) {
+      setActionError('Waktu tutup penjualan tidak boleh melewati waktu mulai event.')
+      setNotice('')
+      return
+    }
+    setSaving(true)
+    setActionError('')
+    setNotice('')
+    try {
+      await apiClient.patch(`/manage/events/${eventId}/categories/${categoryId}`, {
+        name: editCategoryName.trim(),
+        price: Number(editCategoryPrice),
+        quota: Number(editCategoryQuota),
+        maxPerOrder: Number(editCategoryMaxPerOrder),
+        saleStartAt: saleStart.toISOString(),
+        saleEndAt: saleEnd.toISOString(),
+      })
+      setEditingCategoryId('')
+      setNotice('Perubahan kategori tiket berhasil disimpan.')
       onReload()
     } catch (cause) {
       setActionError(getErrorMessage(cause))
@@ -781,6 +1076,24 @@ function EventManagerWorkspace({ data, loading, error, onReload }: EventManagerW
   const createCategory = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!activeCategoryEventId) return
+    const saleStart = new Date(categorySaleStartAt)
+    const saleEnd = new Date(categorySaleEndAt)
+    if (Number.isNaN(saleStart.getTime()) || Number.isNaN(saleEnd.getTime())) {
+      setActionError('Jadwal penjualan wajib diisi.')
+      setNotice('')
+      return
+    }
+    if (saleEnd <= saleStart) {
+      setActionError('Waktu tutup penjualan harus setelah waktu mulai penjualan.')
+      setNotice('')
+      return
+    }
+    const selectedEvent = events.find((item) => item.id === activeCategoryEventId)
+    if (selectedEvent && saleEnd > new Date(selectedEvent.startAt)) {
+      setActionError('Waktu tutup penjualan tidak boleh melewati waktu mulai event.')
+      setNotice('')
+      return
+    }
     setSaving(true)
     setActionError('')
     setNotice('')
@@ -790,8 +1103,12 @@ function EventManagerWorkspace({ data, loading, error, onReload }: EventManagerW
         price: Number(categoryPrice),
         quota: Number(categoryQuota),
         maxPerOrder: Number(categoryMaxPerOrder),
+        saleStartAt: saleStart.toISOString(),
+        saleEndAt: saleEnd.toISOString(),
       })
       setCategoryName('')
+      setCategorySaleStartAt('')
+      setCategorySaleEndAt('')
       setNotice('Kategori tiket berhasil dibuat.')
       onReload()
     } catch (cause) {
@@ -825,9 +1142,62 @@ function EventManagerWorkspace({ data, loading, error, onReload }: EventManagerW
     }
   }
 
+  const openStaffPanel = (event: ManagedEvent) => {
+    setEditingEventId('')
+    setEditingCategoryId('')
+    setStaffEventId((current) => (current === event.id ? '' : event.id))
+    setAssignOfficerId('')
+    setActionError('')
+    setNotice('')
+  }
+
+  const assignGateOfficer = async (formEvent: FormEvent<HTMLFormElement>, eventId: string) => {
+    formEvent.preventDefault()
+    if (!assignOfficerId) {
+      setActionError('Pilih Gate Officer yang akan ditugaskan.')
+      setNotice('')
+      return
+    }
+    setStaffBusy(true)
+    setActionError('')
+    setNotice('')
+    try {
+      await apiClient.post(`/manage/events/${eventId}/staff`, { userId: assignOfficerId })
+      setAssignOfficerId('')
+      setNotice('Gate Officer berhasil ditugaskan ke event.')
+      onReload()
+    } catch (cause) {
+      setActionError(getErrorMessage(cause))
+    } finally {
+      setStaffBusy(false)
+    }
+  }
+
+  const unassignGateOfficer = async (eventId: string, userId: string) => {
+    setStaffBusy(true)
+    setActionError('')
+    setNotice('')
+    try {
+      await apiClient.delete(`/manage/events/${eventId}/staff/${userId}`)
+      setNotice('Penugasan Gate Officer dicabut.')
+      onReload()
+    } catch (cause) {
+      setActionError(getErrorMessage(cause))
+    } finally {
+      setStaffBusy(false)
+    }
+  }
+
   const activeVoucherEventId = voucherEventId || data?.events?.[0]?.id || ''
   const activeCategoryEventId = categoryEventId || data?.events?.[0]?.id || ''
   const events = data?.events ?? []
+  const gateOfficers = data?.gateOfficers ?? []
+  const availableGateOfficers = (event: ManagedEvent) => {
+    const assignedIds = new Set((event.staff ?? []).map((assignment) => assignment.userId))
+    return gateOfficers.filter((officer) => !assignedIds.has(officer.id))
+  }
+  const activeCategoryEvent = events.find((event) => event.id === activeCategoryEventId)
+  const canEditCategories = Boolean(activeCategoryEvent && ['DRAFT', 'REJECTED'].includes(activeCategoryEvent.status))
   const vouchers = data?.vouchers?.items ?? []
   const categoryEvents = events.filter((event) => data?.categories[event.id] !== undefined)
 
@@ -860,61 +1230,206 @@ function EventManagerWorkspace({ data, loading, error, onReload }: EventManagerW
           </section>
           {data.events && <section className="workspace-panel" id="events">
             <div className="workspace-section-heading">
-              <div><span className="workspace-eyebrow">KATALOG EVENT</span><h2>Event yang dikelola</h2></div>
+              <div>
+                <span className="workspace-eyebrow">KATALOG EVENT</span>
+                <h2>Event yang dikelola</h2>
+                <p className="workspace-hint">Status event berpindah otomatis mengikuti waktu mulai dan waktu selesai. Tombol Mulai event dan Selesaikan event tetap bisa dipakai untuk menjalankan lebih awal.</p>
+              </div>
             </div>
             <div className="workspace-event-list">
-              {events.map((event) => (
-                <article className="workspace-event-card" key={event.id}>
-                  <div>
-                    <span className={`workspace-status status-${event.status.toLowerCase()}`}>{event.status}</span>
-                    <h3>{event.title}</h3>
-                    <p>{event.venueName}, {event.city}</p>
-                    <small>{formatDate(event.startAt)}</small>
-                    {hasPermission(user, 'event.update') && <div className="workspace-event-actions">
-                      {event.status === 'DRAFT' && (
-                        <button
-                          className="workspace-text-button"
-                          type="button"
-                          disabled={!data.categories[event.id]?.some((category) => category.isActive)}
-                          onClick={() => void submitEventForReview(event.id)}
-                        >
-                          Ajukan review
-                        </button>
-                      )}
-                      {event.status === 'REJECTED' && (
-                        <button className="workspace-text-button" type="button" onClick={() => void submitEventForReview(event.id)}>
-                          Ajukan review ulang
-                        </button>
-                      )}
-                      {event.status === 'PUBLISHED' && (
-                        <button className="workspace-text-button" type="button" onClick={() => void updateEventStatus(event.id, 'ONGOING')}>
-                          Mulai event
-                        </button>
-                      )}
-                      {event.status === 'ONGOING' && (
-                        <button className="workspace-text-button" type="button" onClick={() => void updateEventStatus(event.id, 'FINISHED')}>
-                          Selesaikan event
-                        </button>
-                      )}
-                      {['DRAFT', 'PUBLISHED', 'ONGOING'].includes(event.status) && (
-                        <button className="workspace-text-button workspace-danger-button" type="button" onClick={() => void updateEventStatus(event.id, 'CANCELLED')}>
-                          Batalkan
-                        </button>
-                      )}
-                    </div>}
-                    {event.status === 'PENDING_REVIEW' && (
-                      <small>Menunggu review admin. Perubahan event ditahan sampai admin memutuskan.</small>
-                    )}
-                    {event.status === 'REJECTED' && event.reviewNote && (
-                      <small>Catatan admin: {event.reviewNote}</small>
-                    )}
-                    {event.status === 'DRAFT' && !data.categories[event.id]?.some((category) => category.isActive) && (
-                      <small>Tambahkan kategori tiket aktif sebelum mengajukan review.</small>
-                    )}
-                  </div>
-                  <span className="workspace-event-slug">{event.slug}</span>
+              {events.map((event) => {
+                const isEditing = editingEventId === event.id
+                const editPosterSrc = editPosterPreview || (!editPosterRemoved ? resolveAssetUrl(event.posterUrl) : null)
+                return (
+                <article className={`workspace-event-card${isEditing ? ' is-editing' : ''}`} key={event.id}>
+                  {isEditing ? (
+                    <form className="workspace-form-grid workspace-event-edit-form" onSubmit={(formEvent) => void saveEventEdit(formEvent, event.id)}>
+                      <label>Nama event<input value={editTitle} onChange={(event) => setEditTitle(event.target.value)} minLength={3} maxLength={200} required /></label>
+                      <label>Venue<input value={editVenueName} onChange={(event) => setEditVenueName(event.target.value)} minLength={2} maxLength={200} required /></label>
+                      <label>Kota<input value={editCity} onChange={(event) => setEditCity(event.target.value)} minLength={2} maxLength={100} required /></label>
+                      <label>Waktu mulai<input type="datetime-local" value={editStartAt} onChange={(event) => setEditStartAt(event.target.value)} required /></label>
+                      <label>Waktu selesai<input type="datetime-local" value={editEndAt} onChange={(event) => setEditEndAt(event.target.value)} required /></label>
+                      <label>Alamat venue (opsional)<input value={editVenueAddress} onChange={(event) => setEditVenueAddress(event.target.value)} maxLength={500} /></label>
+                      <label className="workspace-field-wide">Deskripsi<textarea value={editDescription} onChange={(event) => setEditDescription(event.target.value)} maxLength={10000} rows={3} /></label>
+                      <div className="workspace-field-wide workspace-poster-field">
+                        <label htmlFor={`edit-event-poster-${event.id}`}>Poster event</label>
+                        {editPosterSrc ? (
+                          <div className="workspace-poster-preview">
+                            <img src={editPosterSrc} alt="Pratinjau poster event" width="120" height="160" />
+                            <button
+                              className="workspace-text-button workspace-danger-button"
+                              type="button"
+                              onClick={removeEditPoster}
+                              disabled={saving}
+                            >
+                              Hapus poster
+                            </button>
+                          </div>
+                        ) : (
+                          <p className="workspace-poster-empty">Belum ada poster untuk event ini.</p>
+                        )}
+                        <input
+                          key={editPosterInputKey}
+                          id={`edit-event-poster-${event.id}`}
+                          type="file"
+                          accept={POSTER_ACCEPT}
+                          onChange={handleEditPosterChange}
+                          disabled={saving}
+                        />
+                        <small>
+                          {editPosterRemoved && !editPosterFile ? 'Poster akan dihapus setelah perubahan disimpan. ' : ''}
+                          Format JPG, PNG, atau WebP. Ukuran maksimal 2 MB.
+                        </small>
+                      </div>
+                      <div className="workspace-event-edit-actions">
+                        <button className="workspace-button workspace-button-primary" type="submit" disabled={saving}>{saving ? 'Menyimpan...' : 'Simpan perubahan'}</button>
+                        <button className="workspace-button workspace-button-secondary" type="button" onClick={cancelEditEvent} disabled={saving}>Batal</button>
+                      </div>
+                    </form>
+                  ) : (
+                    <>
+                      <div className="workspace-event-body">
+                        {event.posterUrl && (
+                          <img
+                            className="workspace-event-thumb"
+                            src={resolveAssetUrl(event.posterUrl) ?? undefined}
+                            alt=""
+                            width="56"
+                            height="56"
+                            loading="lazy"
+                          />
+                        )}
+                        <div>
+                          <span className={`workspace-status status-${event.status.toLowerCase()}`}>{event.status}</span>
+                          <h3>{event.title}</h3>
+                          <p>{event.venueName}, {event.city}</p>
+                          <small>{formatDate(event.startAt)}{event.endAt ? ` sampai ${formatDate(event.endAt)}` : ' · waktu selesai belum diatur'}</small>
+                        {hasPermission(user, 'event.update') && <div className="workspace-event-actions">
+                          <button
+                            className="workspace-text-button"
+                            type="button"
+                            aria-expanded={staffEventId === event.id}
+                            aria-controls={`staff-panel-${event.id}`}
+                            onClick={() => openStaffPanel(event)}
+                          >
+                            Atur Gate Officer
+                          </button>
+                          {['DRAFT', 'REJECTED'].includes(event.status) && (
+                            <button className="workspace-text-button" type="button" onClick={() => startEditEvent(event)}>
+                              Edit event
+                            </button>
+                          )}
+                          {event.status === 'DRAFT' && (
+                            <button
+                              className="workspace-text-button"
+                              type="button"
+                              disabled={!data.categories[event.id]?.some((category) => category.isActive)}
+                              onClick={() => void submitEventForReview(event.id)}
+                            >
+                              Ajukan review
+                            </button>
+                          )}
+                          {event.status === 'REJECTED' && (
+                            <button className="workspace-text-button" type="button" onClick={() => void submitEventForReview(event.id)}>
+                              Ajukan review ulang
+                            </button>
+                          )}
+                          {event.status === 'PUBLISHED' && (
+                            <button className="workspace-text-button" type="button" onClick={() => void updateEventStatus(event.id, 'ONGOING')}>
+                              Mulai event
+                            </button>
+                          )}
+                          {event.status === 'ONGOING' && (
+                            <button className="workspace-text-button" type="button" onClick={() => void updateEventStatus(event.id, 'FINISHED')}>
+                              Selesaikan event
+                            </button>
+                          )}
+                          {['DRAFT', 'PUBLISHED', 'ONGOING'].includes(event.status) && (
+                            <button className="workspace-text-button workspace-danger-button" type="button" onClick={() => void updateEventStatus(event.id, 'CANCELLED')}>
+                              Batalkan
+                            </button>
+                          )}
+                        </div>}
+                        {staffEventId === event.id && (
+                          <div className="workspace-staff-panel" id={`staff-panel-${event.id}`}>
+                            <div className="workspace-staff-heading">
+                              <strong>Gate Officer event</strong>
+                              <small>Hanya petugas yang ditugaskan di sini yang dapat memindai tiket event ini lewat aplikasi mobile.</small>
+                            </div>
+                            <div className="workspace-staff-list">
+                              {(event.staff ?? []).map((assignment) => (
+                                <div className="workspace-staff-row" key={assignment.userId}>
+                                  <div>
+                                    <strong>{assignment.user.name}</strong>
+                                    <small>{assignment.user.email}{assignment.user.status !== 'ACTIVE' ? ' · akun nonaktif' : ''}</small>
+                                  </div>
+                                  <button
+                                    className="workspace-text-button workspace-danger-button"
+                                    type="button"
+                                    disabled={staffBusy}
+                                    onClick={() => void unassignGateOfficer(event.id, assignment.userId)}
+                                  >
+                                    Cabut
+                                  </button>
+                                </div>
+                              ))}
+                              {(event.staff ?? []).length === 0 && (
+                                <p className="workspace-empty">Belum ada Gate Officer yang ditugaskan ke event ini.</p>
+                              )}
+                            </div>
+                            {availableGateOfficers(event).length > 0 ? (
+                              <form className="workspace-staff-form" onSubmit={(formEvent) => void assignGateOfficer(formEvent, event.id)}>
+                                <label>
+                                  Gate Officer
+                                  <select value={assignOfficerId} onChange={(selectEvent) => setAssignOfficerId(selectEvent.target.value)} required>
+                                    <option value="">Pilih Gate Officer</option>
+                                    {availableGateOfficers(event).map((officer) => (
+                                      <option key={officer.id} value={officer.id}>{officer.name} ({officer.email})</option>
+                                    ))}
+                                  </select>
+                                </label>
+                                <button className="workspace-button workspace-button-primary" type="submit" disabled={staffBusy || !assignOfficerId}>
+                                  {staffBusy ? 'Memproses...' : 'Tugaskan'}
+                                </button>
+                              </form>
+                            ) : (
+                              <p className="workspace-empty">
+                                {gateOfficers.length === 0
+                                  ? 'Belum ada akun Gate Officer aktif. Minta Super Admin membuat akun staff dengan role Gate Officer.'
+                                  : 'Semua akun Gate Officer aktif sudah ditugaskan ke event ini.'}
+                              </p>
+                            )}
+                            <div className="workspace-staff-actions">
+                              <button
+                                className="workspace-button workspace-button-secondary"
+                                type="button"
+                                onClick={() => {
+                                  setStaffEventId('')
+                                  setAssignOfficerId('')
+                                }}
+                              >
+                                Tutup
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                        {event.status === 'PENDING_REVIEW' && (
+                          <small>Menunggu review admin. Perubahan event ditahan sampai admin memutuskan.</small>
+                        )}
+                        {event.status === 'REJECTED' && event.reviewNote && (
+                          <small>Catatan admin: {event.reviewNote}</small>
+                        )}
+                        {event.status === 'DRAFT' && !data.categories[event.id]?.some((category) => category.isActive) && (
+                          <small>Tambahkan kategori tiket aktif sebelum mengajukan review.</small>
+                        )}
+                        </div>
+                      </div>
+                      <span className="workspace-event-slug">{event.slug}</span>
+                    </>
+                  )}
                 </article>
-              ))}
+                )
+              })}
               {events.length === 0 && <p className="workspace-empty">Belum ada event. Buat draft event pertama Anda.</p>}
             </div>
             {hasPermission(user, 'event.create') && (user?.role === 'SUPER_ADMIN' || user?.organizer?.status === 'VERIFIED') && <form className="workspace-form-grid" onSubmit={createEvent}>
@@ -922,7 +1437,52 @@ function EventManagerWorkspace({ data, loading, error, onReload }: EventManagerW
               <label>Venue<input value={venueName} onChange={(event) => setVenueName(event.target.value)} minLength={2} required /></label>
               <label>Kota<input value={city} onChange={(event) => setCity(event.target.value)} minLength={2} required /></label>
               <label>Waktu mulai<input type="datetime-local" value={startAt} onChange={(event) => setStartAt(event.target.value)} required /></label>
+              <label>
+                Waktu selesai
+                <input
+                  type="datetime-local"
+                  value={endAt}
+                  onChange={(event) => {
+                    setEndAt(event.target.value)
+                    event.currentTarget.setCustomValidity('')
+                  }}
+                  onInvalid={(event) => {
+                    const input = event.currentTarget
+                    if (input.validity.valueMissing) {
+                      input.setCustomValidity('Waktu selesai event wajib diisi.')
+                    } else {
+                      input.setCustomValidity('')
+                    }
+                  }}
+                  required
+                />
+              </label>
               <label className="workspace-field-wide">Deskripsi<textarea value={description} onChange={(event) => setDescription(event.target.value)} maxLength={10000} rows={3} /></label>
+              <div className="workspace-field-wide workspace-poster-field">
+                <label htmlFor="create-event-poster">Poster event (opsional)</label>
+                <input
+                  key={createPosterInputKey}
+                  id="create-event-poster"
+                  type="file"
+                  accept={POSTER_ACCEPT}
+                  onChange={handleCreatePosterChange}
+                  disabled={saving}
+                />
+                <small>Format JPG, PNG, atau WebP. Ukuran maksimal 2 MB.</small>
+                {createPosterPreview && (
+                  <div className="workspace-poster-preview">
+                    <img src={createPosterPreview} alt="Pratinjau poster event" width="120" height="160" />
+                    <button
+                      className="workspace-text-button workspace-danger-button"
+                      type="button"
+                      onClick={clearCreatePoster}
+                      disabled={saving}
+                    >
+                      Hapus pilihan
+                    </button>
+                  </div>
+                )}
+              </div>
               <button className="workspace-button workspace-button-primary" type="submit" disabled={saving}>{saving ? 'Membuat event...' : 'Buat draft event'}</button>
             </form>}
             {hasPermission(user, 'event.create') && user?.role !== 'SUPER_ADMIN' && user?.organizer?.status !== 'VERIFIED' && (
@@ -938,19 +1498,50 @@ function EventManagerWorkspace({ data, loading, error, onReload }: EventManagerW
                   <div><span className="workspace-eyebrow">KATEGORI TIKET</span><h2>Atur tiket event</h2></div>
                   <label className="workspace-role-select">
                     Event
-                    <select value={activeCategoryEventId} onChange={(event) => setCategoryEventId(event.target.value)}>
+                    <select
+                      value={activeCategoryEventId}
+                      onChange={(event) => {
+                        setCategoryEventId(event.target.value)
+                        setEditingCategoryId('')
+                      }}
+                    >
                       {categoryEvents.map((event) => <option key={event.id} value={event.id}>{event.title}</option>)}
                     </select>
                   </label>
                 </div>
                 <div className="workspace-category-list">
                   {(data.categories[activeCategoryEventId] ?? []).map((category) => (
-                    <div className="workspace-category-row" key={category.id}>
-                      <strong>{category.name}</strong>
-                      <span>{formatCurrency(category.price)}</span>
-                      <span>{category.sold + category.reserved} / {category.quota} terpakai atau dipesan</span>
-                      <span>{category.isActive ? 'Aktif' : 'Nonaktif'}</span>
-                    </div>
+                    editingCategoryId === category.id ? (
+                      <form className="workspace-form-grid workspace-category-edit-form" key={category.id} onSubmit={(formEvent) => void saveCategoryEdit(formEvent, activeCategoryEventId, category.id)}>
+                        <label>Nama kategori<input value={editCategoryName} onChange={(event) => setEditCategoryName(event.target.value)} maxLength={100} required /></label>
+                        <label>Harga tiket (Rp)<input type="number" min={0} value={editCategoryPrice} onChange={(event) => setEditCategoryPrice(event.target.value)} required /></label>
+                        <label>Kuota<input type="number" min={0} value={editCategoryQuota} onChange={(event) => setEditCategoryQuota(event.target.value)} required /></label>
+                        <label>Maksimal per order<input type="number" min={1} max={100} value={editCategoryMaxPerOrder} onChange={(event) => setEditCategoryMaxPerOrder(event.target.value)} required /></label>
+                        <label>Mulai penjualan<input type="datetime-local" value={editCategorySaleStartAt} onChange={(event) => setEditCategorySaleStartAt(event.target.value)} required /></label>
+                        <label>Tutup penjualan<input type="datetime-local" value={editCategorySaleEndAt} onChange={(event) => setEditCategorySaleEndAt(event.target.value)} required /></label>
+                        <div className="workspace-event-edit-actions">
+                          <button className="workspace-button workspace-button-primary" type="submit" disabled={saving}>{saving ? 'Menyimpan...' : 'Simpan kategori'}</button>
+                          <button className="workspace-button workspace-button-secondary" type="button" onClick={cancelEditCategory} disabled={saving}>Batal</button>
+                        </div>
+                      </form>
+                    ) : (
+                      <div className="workspace-category-row" key={category.id}>
+                        <div className="workspace-category-name">
+                          <strong>{category.name}</strong>
+                          <small>{category.saleStartAt && category.saleEndAt
+                            ? `${formatDate(category.saleStartAt)} sampai ${formatDate(category.saleEndAt)}`
+                            : 'Jadwal penjualan belum diatur'}</small>
+                        </div>
+                        <span>{formatCurrency(category.price)}</span>
+                        <span>{category.sold + category.reserved} / {category.quota} terpakai atau dipesan</span>
+                        <div className="workspace-category-actions">
+                          <span>{category.isActive ? 'Aktif' : 'Nonaktif'}</span>
+                          {canEditCategories && hasPermission(user, 'ticket_category.manage') && (
+                            <button className="workspace-text-button" type="button" onClick={() => startEditCategory(category)}>Edit</button>
+                          )}
+                        </div>
+                      </div>
+                    )
                   ))}
                   {(data.categories[activeCategoryEventId] ?? []).length === 0 && (
                     <p className="workspace-empty">Belum ada kategori tiket untuk event ini.</p>
@@ -961,6 +1552,46 @@ function EventManagerWorkspace({ data, loading, error, onReload }: EventManagerW
                   <label>Harga tiket (Rp)<input type="number" min={0} value={categoryPrice} onChange={(event) => setCategoryPrice(event.target.value)} required /></label>
                   <label>Kuota<input type="number" min={0} value={categoryQuota} onChange={(event) => setCategoryQuota(event.target.value)} required /></label>
                   <label>Maksimal per order<input type="number" min={1} max={100} value={categoryMaxPerOrder} onChange={(event) => setCategoryMaxPerOrder(event.target.value)} required /></label>
+                  <label>
+                    Mulai penjualan
+                    <input
+                      type="datetime-local"
+                      value={categorySaleStartAt}
+                      onChange={(event) => {
+                        setCategorySaleStartAt(event.target.value)
+                        event.currentTarget.setCustomValidity('')
+                      }}
+                      onInvalid={(event) => {
+                        const input = event.currentTarget
+                        if (input.validity.valueMissing) {
+                          input.setCustomValidity('Waktu mulai penjualan wajib diisi.')
+                        } else {
+                          input.setCustomValidity('')
+                        }
+                      }}
+                      required
+                    />
+                  </label>
+                  <label>
+                    Tutup penjualan
+                    <input
+                      type="datetime-local"
+                      value={categorySaleEndAt}
+                      onChange={(event) => {
+                        setCategorySaleEndAt(event.target.value)
+                        event.currentTarget.setCustomValidity('')
+                      }}
+                      onInvalid={(event) => {
+                        const input = event.currentTarget
+                        if (input.validity.valueMissing) {
+                          input.setCustomValidity('Waktu tutup penjualan wajib diisi.')
+                        } else {
+                          input.setCustomValidity('')
+                        }
+                      }}
+                      required
+                    />
+                  </label>
                   <button className="workspace-button workspace-button-primary" type="submit" disabled={saving}>{saving ? 'Membuat kategori...' : 'Tambah kategori'}</button>
                 </form>
               </div>

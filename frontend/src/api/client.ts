@@ -17,6 +17,14 @@ export const apiClient = axios.create({
   headers: { Accept: 'application/json' },
 })
 
+const backendOrigin = apiBaseUrl.replace(/\/api\/v1$/, '')
+
+export const resolveAssetUrl = (value: string | null | undefined): string | null => {
+  if (!value) return null
+  if (/^https?:\/\//i.test(value)) return value
+  return `${backendOrigin}${value.startsWith('/') ? value : `/${value}`}`
+}
+
 apiClient.interceptors.request.use((config) => {
   const accessToken = getStoredAccessToken()
   if (accessToken) {

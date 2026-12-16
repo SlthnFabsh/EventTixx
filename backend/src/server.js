@@ -2,16 +2,19 @@ import { env } from './config/env.js';
 import { app } from './app.js';
 import { prisma } from './lib/prisma.js';
 import { startOrderExpirationJob } from './jobs/expire-orders.js';
+import { startEventStatusJob } from './jobs/event-status.js';
 const server = app.listen(env.PORT, () => {
     console.log(`EventTixx API [${env.NODE_ENV}] running on ${env.API_URL} (port ${env.PORT})`);
 });
 const orderExpirationTask = startOrderExpirationJob();
+const eventStatusTask = startEventStatusJob();
 let shuttingDown = false;
 const shutdown = async (signal, exitCode = 0) => {
     if (shuttingDown)
         return;
     shuttingDown = true;
     orderExpirationTask.stop();
+    eventStatusTask.stop();
     console.log(`${signal} received, shutting down...`);
     const forceExit = setTimeout(() => {
         console.error('Shutdown timeout, forcing exit');

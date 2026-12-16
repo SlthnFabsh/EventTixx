@@ -43,7 +43,7 @@ API menggunakan `http://localhost:5000` secara default. Jika backend berada di a
 - **Event Manager** melihat event yang dibuat oleh akunnya, membuat draft dan kategori tiket, mengubah status event, serta membuat voucher untuk event tersebut.
 - **Gate Officer** hanya melihat event aktif yang ditugaskan kepadanya dan dapat memvalidasi kode tiket manual. Backend membatasi scan berdasarkan penugasan event.
 
-Menu area kerja mengikuti permission dari login dan refresh. Backend tetap menjadi penentu akses untuk setiap API. Laporan penjualan per event belum memiliki route backend. Route penugasan Gate Officer tersedia, tetapi form pemilihan petugas belum tersedia di web karena backend belum menyediakan daftar petugas untuk Event Manager.
+Menu area kerja mengikuti permission dari login dan refresh. Backend tetap menjadi penentu akses untuk setiap API. Laporan penjualan per event belum memiliki route backend. Event Manager dapat menugaskan atau mencabut Gate Officer lewat tombol **Atur Gate Officer** pada kartu event di `/workspace`. Daftar petugas aktif diambil dari `GET /api/v1/manage/gate-officers` (permission `event.update`).
 
 Super Admin dapat mengatur service fee, pajak, dasar perhitungan pajak, dan opsi proteksi tiket dari **Pengaturan Harga**. Perubahan hanya berlaku untuk order baru.
 Email verifikasi membutuhkan konfigurasi SMTP pada `backend/.env`. Tautan email membuka halaman `/verify-email`.

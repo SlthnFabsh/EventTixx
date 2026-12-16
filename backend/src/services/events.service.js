@@ -1,6 +1,7 @@
-import { BankAccountStatus, CommissionScope, EventStatus, OrderStatus, OrganizerStatus, Prisma, RoleName, } from '@prisma/client';
+import { BankAccountStatus, CommissionScope, EventStatus, OrderStatus, OrganizerStatus, Prisma, RoleName, UserStatus, } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 import { managedEventWhere, resolveOrganizerId } from '../modules/organizers/access.js';
+import { removeLocalPoster } from '../lib/uploads.js';
 import { AppError } from '../utils/app-error.js';
 const DEFAULT_COMMISSION_RATE_BPS = 500;
 const findManagedEvent = async (actor, eventId) => {
@@ -45,14 +46,23 @@ const createAuditLog = (tx, actorId, action, entity, entityId, metadata) => tx.a
         metadata,
     },
 });
-const assertDateRange = (startAt, endAt) => {
-    if (endAt && endAt <= startAt) {
+const assertDateRange = (startAt, endAt, { required = false } = {}) => {
+    if (!endAt) {
+        if (required) {
+            throw new AppError('EVENT_END_REQUIRED', 'Waktu selesai event wajib diisi', 400);
+        }
+        return;
+    }
+    if (endAt <= startAt) {
         throw new AppError('INVALID_EVENT_DATES', 'Waktu selesai harus setelah waktu mulai', 400);
     }
 };
-const assertSaleWindow = (saleStartAt, saleEndAt) => {
+const assertSaleWindow = (saleStartAt, saleEndAt, eventStartAt) => {
     if (saleStartAt && saleEndAt && saleEndAt <= saleStartAt) {
         throw new AppError('INVALID_SALE_WINDOW', 'Waktu akhir penjualan harus setelah waktu mulai', 400);
+    }
+    if (saleEndAt && eventStartAt && saleEndAt > eventStartAt) {
+        throw new AppError('INVALID_SALE_WINDOW', 'Waktu akhir penjualan tidak boleh melewati waktu mulai event', 400);
     }
 };
 const assertTransition = (current, next) => {
@@ -77,7 +87,7 @@ const assertNotUnderReview = (event) => {
     }
 };
 const assertEventReadyForPublish = async (tx, event) => {
-    assertDateRange(event.startAt, event.endAt);
+    assertDateRange(event.startAt, event.endAt, { required: true });
     const organizer = await tx.organizer.findUnique({
         where: { id: event.organizerId },
         select: {
@@ -148,7 +158,27 @@ export const eventsService = {
                 deletedAt: null,
                 ...(await managedEventWhere(actor)),
             },
+            include: {
+                staff: {
+                    include: {
+                        user: {
+                            select: { id: true, name: true, email: true, status: true },
+                        },
+                    },
+                    orderBy: { createdAt: 'asc' },
+                },
+            },
             orderBy: [{ startAt: 'asc' }, { createdAt: 'desc' }],
+        });
+    },
+    async listGateOfficers() {
+        return prisma.user.findMany({
+            where: {
+                role: { name: RoleName.GATE_OFFICER },
+                status: UserStatus.ACTIVE,
+            },
+            select: { id: true, name: true, email: true },
+            orderBy: { name: 'asc' },
         });
     },
     async get(actor, eventId) {
@@ -175,7 +205,7 @@ export const eventsService = {
         return event;
     },
     async create(actor, input) {
-        assertDateRange(input.startAt, input.endAt ?? null);
+        assertDateRange(input.startAt, input.endAt, { required: true });
         const organizerId = await resolveOrganizerId(actor);
         const base = slugify(input.title);
         let nextSuffix = 1;
@@ -210,9 +240,22 @@ export const eventsService = {
         if (input.status === EventStatus.PUBLISHED) {
             throw new AppError('EVENT_APPROVAL_REQUIRED', 'Publikasi event harus lewat review admin. Gunakan endpoint submit.', 400);
         }
+        if (![EventStatus.DRAFT, EventStatus.REJECTED].includes(current.status) &&
+            (input.startAt !== undefined || input.endAt !== undefined)) {
+            throw new AppError('EVENT_SCHEDULE_LOCKED', 'Jadwal event hanya dapat diubah saat event masih draft atau ditolak admin', 409);
+        }
         const nextStartAt = input.startAt ?? current.startAt;
         const nextEndAt = input.endAt === undefined ? current.endAt : input.endAt;
         assertDateRange(nextStartAt, nextEndAt);
+        if (input.startAt !== undefined) {
+            const conflictingCategory = await prisma.ticketCategory.findFirst({
+                where: { eventId, saleEndAt: { gt: nextStartAt } },
+                select: { name: true },
+            });
+            if (conflictingCategory) {
+                throw new AppError('INVALID_SALE_WINDOW', `Waktu mulai event tidak boleh lebih awal dari waktu tutup penjualan kategori ${conflictingCategory.name}`, 400);
+            }
+        }
         assertTransition(current.status, input.status);
         if (input.status === EventStatus.CANCELLED) {
             const paidOrders = await prisma.order.count({
@@ -230,7 +273,7 @@ export const eventsService = {
                 ? await findAvailableSlug(prisma.event, base, nextSuffix, eventId)
                 : { slug: current.slug, suffix: 1 };
             try {
-                return await prisma.$transaction(async (tx) => {
+                const updatedEvent = await prisma.$transaction(async (tx) => {
                     await assertEventIsManageableInTransaction(tx, actor, eventId);
                     const data = {
                         ...(input.title !== undefined ? { title: input.title } : {}),
@@ -271,6 +314,10 @@ export const eventsService = {
                     await createAuditLog(tx, actor.id, 'EVENT_UPDATED', 'event', event.id, { fields: Object.keys(input) });
                     return event;
                 });
+                if (input.posterUrl !== undefined && current.posterUrl && current.posterUrl !== updatedEvent.posterUrl) {
+                    await removeLocalPoster(current.posterUrl);
+                }
+                return updatedEvent;
             }
             catch (error) {
                 if (!base || !isUniqueConflict(error))
@@ -468,7 +515,9 @@ export const eventsService = {
         });
     },
     async createCategory(actor, eventId, input) {
-        assertNotUnderReview(await findManagedEvent(actor, eventId));
+        const event = await findManagedEvent(actor, eventId);
+        assertNotUnderReview(event);
+        assertSaleWindow(input.saleStartAt ?? null, input.saleEndAt ?? null, event.startAt);
         return prisma.$transaction(async (tx) => {
             await assertEventIsManageableInTransaction(tx, actor, eventId);
             const category = await tx.ticketCategory.create({
@@ -479,7 +528,12 @@ export const eventsService = {
         });
     },
     async updateCategory(actor, eventId, categoryId, input) {
-        assertNotUnderReview(await findManagedEvent(actor, eventId));
+        const event = await findManagedEvent(actor, eventId);
+        assertNotUnderReview(event);
+        if (![EventStatus.DRAFT, EventStatus.REJECTED].includes(event.status) &&
+            (input.saleStartAt !== undefined || input.saleEndAt !== undefined)) {
+            throw new AppError('CATEGORY_SALE_WINDOW_LOCKED', 'Jadwal penjualan kategori hanya dapat diubah saat event masih draft atau ditolak admin', 409);
+        }
         return prisma.$transaction(async (tx) => {
             await assertEventIsManageableInTransaction(tx, actor, eventId);
             const current = await tx.ticketCategory.findFirst({
@@ -496,7 +550,7 @@ export const eventsService = {
                 ? current.saleStartAt
                 : input.saleStartAt;
             const saleEndAt = input.saleEndAt === undefined ? current.saleEndAt : input.saleEndAt;
-            assertSaleWindow(saleStartAt, saleEndAt);
+            assertSaleWindow(saleStartAt, saleEndAt, event.startAt);
             const category = await tx.ticketCategory.update({
                 where: { id: categoryId },
                 data: input,
@@ -555,4 +609,54 @@ export const eventsService = {
             }
         });
     },
+};
+
+const transitionScheduledEvents = async (fromStatus, toStatus, where, action, now) => prisma.$transaction(async (tx) => {
+    const events = await tx.event.findMany({
+        where: {
+            status: fromStatus,
+            deletedAt: null,
+            ...where,
+        },
+        select: { id: true, title: true },
+    });
+    if (events.length === 0)
+        return 0;
+    const ids = events.map((event) => event.id);
+    const result = await tx.event.updateMany({
+        where: {
+            id: { in: ids },
+            status: fromStatus,
+            deletedAt: null,
+            ...where,
+        },
+        data: { status: toStatus },
+    });
+    if (result.count > 0) {
+        await tx.auditLog.createMany({
+            data: events.map((event) => ({
+                actorId: null,
+                action,
+                entity: 'event',
+                entityId: event.id,
+                metadata: {
+                    title: event.title,
+                    from: fromStatus,
+                    to: toStatus,
+                    scheduledAt: now.toISOString(),
+                },
+            })),
+        });
+    }
+    return result.count;
+});
+
+export const syncScheduledEventStatuses = async (now = new Date()) => {
+    const started = await transitionScheduledEvents(EventStatus.PUBLISHED, EventStatus.ONGOING, {
+        startAt: { lte: now },
+    }, 'EVENT_AUTO_STARTED', now);
+    const finished = await transitionScheduledEvents(EventStatus.ONGOING, EventStatus.FINISHED, {
+        endAt: { not: null, lte: now },
+    }, 'EVENT_AUTO_FINISHED', now);
+    return { started, finished };
 };

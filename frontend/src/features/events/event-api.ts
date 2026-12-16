@@ -23,6 +23,7 @@ export type PublicEvent = {
   city: string
   startAt: string
   endAt: string | null
+  status?: string
   categories?: TicketCategory[]
 }
 

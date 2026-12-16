@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { getErrorMessage } from '../api/client'
+import { getErrorMessage, resolveAssetUrl } from '../api/client'
 import { getEvent, type PublicEvent } from '../features/events/event-api'
 
 const dateFormatter = new Intl.DateTimeFormat('id-ID', {
@@ -70,13 +70,15 @@ export function EventDetailPage() {
   const startingPrice = event.categories?.length
     ? Math.min(...event.categories.map((c) => c.price))
     : null
+  const hasOnSaleCategory = event.categories?.some((category) => category.saleState === 'ON_SALE') ?? false
+  const showClosedNotice = (event.categories?.length ?? 0) > 0 && !hasOnSaleCategory
 
   return (
     <div className="lk-detail-page">
       {/* Featured Visual Banner (full kiri-kanan, seperti beranda) */}
       {event.posterUrl && (
         <div className="lk-detail-banner-wrap">
-          <img src={event.posterUrl} alt={event.title} className="lk-detail-banner-img" />
+          <img src={resolveAssetUrl(event.posterUrl) ?? undefined} alt={event.title} className="lk-detail-banner-img" />
         </div>
       )}
 
@@ -126,17 +128,19 @@ export function EventDetailPage() {
             </div>
 
             {/* Guest Checkout Banner */}
-            <div className="lk-guest-reassurance">
-              <div className="lk-guest-reassurance-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" />
-                </svg>
+            {hasOnSaleCategory && (
+              <div className="lk-guest-reassurance">
+                <div className="lk-guest-reassurance-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" />
+                  </svg>
+                </div>
+                <div>
+                  <strong>Beli Tiket Instan Tanpa Buat Akun</strong>
+                  <p>Cukup pilih tiket, isi nama serta email penerima tiket, lalu selesaikan pembayaran via QRIS atau VA.</p>
+                </div>
               </div>
-              <div>
-                <strong>Beli Tiket Instan Tanpa Buat Akun</strong>
-                <p>Cukup pilih tiket, isi nama serta email penerima tiket, lalu selesaikan pembayaran via QRIS atau VA.</p>
-              </div>
-            </div>
+            )}
 
             {/* Event Description */}
             <section className="lk-detail-section">
@@ -158,6 +162,11 @@ export function EventDetailPage() {
               {!event.categories?.length && (
                 <div className="lk-alert">
                   <p>Kategori tiket untuk acara ini belum dirilis atau sedang dalam penyesuaian kuota.</p>
+                </div>
+              )}
+              {showClosedNotice && (
+                <div className="lk-alert lk-alert-closed">
+                  <p>Penjualan tiket untuk event ini sudah ditutup.</p>
                 </div>
               )}
 
@@ -218,9 +227,15 @@ export function EventDetailPage() {
                 </strong>
               </div>
 
-              <a href="#tiket" className="lk-sidebar-cta">
-                Pilih Kategori Tiket
-              </a>
+              {hasOnSaleCategory ? (
+                <a href="#tiket" className="lk-sidebar-cta">
+                  Pilih Kategori Tiket
+                </a>
+              ) : (
+                <span className="lk-sidebar-cta is-disabled">
+                  Penjualan Ditutup
+                </span>
+              )}
 
               <div className="lk-sidebar-features">
                 <div className="lk-sidebar-feature">

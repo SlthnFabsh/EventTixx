@@ -1,9 +1,19 @@
 import { ok } from '../utils/response.js';
+import { AppError } from '../utils/app-error.js';
 import { eventsService } from '../services/events.service.js';
 import { adminEventsQuerySchema, assignStaffSchema, createCategorySchema, createEventSchema, eventCategoryParamsSchema, eventIdParamsSchema, eventStaffParamsSchema, rejectEventSchema, updateCategorySchema, updateEventSchema, } from '../modules/events/events.schemas.js';
 export const eventsController = {
     async list(req, res) {
         ok(res, await eventsService.list(req.user));
+    },
+    async listGateOfficers(req, res) {
+        ok(res, await eventsService.listGateOfficers());
+    },
+    async uploadPoster(req, res) {
+        if (!req.file) {
+            throw new AppError('POSTER_REQUIRED', 'Pilih file poster terlebih dahulu', 400);
+        }
+        ok(res, { url: `/uploads/events/${req.file.filename}` }, 'Poster berhasil diunggah', 201);
     },
     async create(req, res) {
         const event = await eventsService.create(req.user, createEventSchema.parse(req.body));

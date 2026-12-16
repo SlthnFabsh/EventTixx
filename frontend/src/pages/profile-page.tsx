@@ -1,7 +1,7 @@
 import QRCode from 'qrcode'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, Navigate, NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { getErrorMessage } from '../api/client'
+import { getErrorMessage, resolveAssetUrl } from '../api/client'
 import {
   getAccountProfile,
   resendVerificationEmail,
@@ -430,7 +430,7 @@ function TicketHistory() {
                 {ticket.event.posterUrl ? (
                   <img
                     className="profile-ticket-poster"
-                    src={ticket.event.posterUrl}
+                    src={resolveAssetUrl(ticket.event.posterUrl) ?? undefined}
                     alt={`Poster ${ticket.event.title}`}
                     width="120"
                     height="144"

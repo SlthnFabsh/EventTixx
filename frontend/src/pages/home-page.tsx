@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { getErrorMessage } from '../api/client'
+import { getErrorMessage, resolveAssetUrl } from '../api/client'
 import { EventCard } from '../components/event-card'
 import { getEvents, type PublicEvent } from '../features/events/event-api'
 
@@ -94,7 +94,12 @@ export function HomePage() {
       <section className="lk-hero-section" aria-label="Highlight Event Utama">
         <div className={`lk-hero-banner ${featured.bgClass}`}>
           {featured.poster && (
-            <img key={featured.id} src={featured.poster} alt="" className="lk-hero-bg-img" />
+            <img
+              key={featured.id}
+              src={resolveAssetUrl(featured.poster) ?? undefined}
+              alt=""
+              className="lk-hero-bg-img"
+            />
           )}
           <div className="lk-hero-overlay" aria-hidden="true" />
 

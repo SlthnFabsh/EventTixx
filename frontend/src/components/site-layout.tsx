@@ -20,6 +20,21 @@ function UserIcon() {
   )
 }
 
+function PartnerBadgeIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <path
+        d="M20.20 12.00 Q21.47 14.54 19.10 16.10 Q18.93 18.93 16.10 19.10 Q14.54 21.47 12.00 20.20 Q9.46 21.47 7.90 19.10 Q5.07 18.93 4.90 16.10 Q2.53 14.54 3.80 12.00 Q2.53 9.46 4.90 7.90 Q5.07 5.07 7.90 4.90 Q9.46 2.53 12.00 3.80 Q14.54 2.53 16.10 4.90 Q18.93 5.07 19.10 7.90 Q21.47 9.46 20.20 12.00 Z"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M12.00 7.60 L13.12 10.46 L16.18 10.64 L13.81 12.59 L14.59 15.56 L12.00 13.90 L9.41 15.56 L10.19 12.59 L7.82 10.64 L10.88 10.46 Z"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
 export function SiteLayout() {
   const [headerQuery, setHeaderQuery] = useState('')
   const [menu, setMenu] = useState({ open: false, key: '' })
@@ -163,27 +178,31 @@ export function SiteLayout() {
               <NavLink to="/events" className="lk-nav-link">
                 Jelajahi Event
               </NavLink>
-              <NavLink to="/kerjasama" className="lk-nav-link">
-                Kerjasama dengan Kami
-              </NavLink>
             </nav>
           </div>
 
-          <form className="lk-header-search" onSubmit={onHeaderSearch} role="search">
-            <span className="lk-header-search-icon" aria-hidden="true">
-              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2">
-                <circle cx="9" cy="9" r="6" />
-                <path d="m13.5 13.5 4 4" strokeLinecap="round" />
-              </svg>
-            </span>
-            <input
-              type="search"
-              value={headerQuery}
-              onChange={(e) => setHeaderQuery(e.target.value)}
-              placeholder="Cari event, konser musik, atau kota..."
-              aria-label="Cari event"
-            />
-          </form>
+          <div className="lk-header-center">
+            <form className="lk-header-search" onSubmit={onHeaderSearch} role="search">
+              <span className="lk-header-search-icon" aria-hidden="true">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2">
+                  <circle cx="9" cy="9" r="6" />
+                  <path d="m13.5 13.5 4 4" strokeLinecap="round" />
+                </svg>
+              </span>
+              <input
+                type="search"
+                value={headerQuery}
+                onChange={(e) => setHeaderQuery(e.target.value)}
+                placeholder="Cari event, konser musik, atau kota..."
+                aria-label="Cari event"
+              />
+            </form>
+
+            <NavLink to="/kerjasama" className="lk-header-partner">
+              <PartnerBadgeIcon />
+              <span>Kerjasama dengan Kami</span>
+            </NavLink>
+          </div>
 
           <div className="lk-header-right">
             {user ? (

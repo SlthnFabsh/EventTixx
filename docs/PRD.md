@@ -104,7 +104,7 @@ Legenda: ✅ boleh · ❌ tidak · 🔸 terbatas (hanya miliknya / event yang di
 - **AUTH-6** Akun staff (Event Manager, Gate Officer) **dibuat oleh Super Admin**, bukan registrasi publik.
 
 ### 5.2 Katalog Event (EVT) — publik
-- **EVT-1** Daftar event berstatus `PUBLISHED`, dengan pencarian (judul), filter (kota, tanggal), dan pagination.
+- **EVT-1** Daftar event berstatus `PUBLISHED` dan `ONGOING` (event yang sedang berlangsung tetap tampil sampai `FINISHED`), dengan pencarian (judul), filter (kota, tanggal), dan pagination.
 - **EVT-2** Detail event: poster, deskripsi, venue, jadwal, daftar kategori tiket + harga + sisa kuota.
 - **EVT-3** Status kategori: tersedia / hampir habis / sold out / belum dibuka / ditutup.
 

@@ -37,7 +37,7 @@ const draftEvent = {
     organizerId,
     status: EventStatus.DRAFT,
     startAt: new Date('2027-01-01T10:00:00.000Z'),
-    endAt: null,
+    endAt: new Date('2027-01-01T14:00:00.000Z'),
 };
 const mockManagedEvent = (event) => {
     const restoreMembership = replaceMethod(prisma.organizerMember, 'findMany', async () => [

@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client';
+import multer from 'multer';
 import { ZodError } from 'zod';
 import { env } from '../config/env.js';
 import { AppError } from '../utils/app-error.js';
@@ -18,6 +19,14 @@ const handleError = (error, req, res) => {
     }
     if (error instanceof ZodError) {
         fail(res, 'VALIDATION_ERROR', 'Input tidak valid', 400, formatZodIssues(error));
+        return;
+    }
+    if (error instanceof multer.MulterError) {
+        if (error.code === 'LIMIT_FILE_SIZE') {
+            fail(res, 'POSTER_TOO_LARGE', 'Ukuran poster maksimal 2 MB', 400);
+            return;
+        }
+        fail(res, 'UPLOAD_ERROR', 'Unggahan poster gagal diproses', 400);
         return;
     }
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
