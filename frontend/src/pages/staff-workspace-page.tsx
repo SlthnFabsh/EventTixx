@@ -2,6 +2,7 @@ import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
 import { apiClient, getErrorMessage, resolveAssetUrl, type ApiResponse } from '../api/client'
 import { useAuth } from '../features/auth/auth-hook'
 import { hasPermission } from '../features/auth/auth-session'
+import { EventWorkspacePage } from './workspace/events/events-page'
 
 type PageResult<T> = {
   items: T[]
@@ -254,15 +255,7 @@ export function StaffWorkspacePage() {
             ])))
           }
         } else if (user.role === 'EVENT_MANAGER') {
-          const [events, vouchers, gateOfficers] = await Promise.all([
-            hasPermission(user, 'event.create') ? getData<ManagedEvent[]>('/manage/events') : null,
-            hasPermission(user, 'voucher.manage') ? getData<PageResult<ManagedVoucher>>('/manage/vouchers?page=1&limit=20') : null,
-            hasPermission(user, 'event.update') ? getData<GateOfficer[]>('/manage/gate-officers') : null,
-          ])
-          const categories = events && hasPermission(user, 'ticket_category.manage')
-            ? await getEventCategories(events)
-            : {}
-          if (active) setManagerData({ events, vouchers, categories, gateOfficers })
+          if (active) setLoading(false)
         } else if (user.role === 'GATE_OFFICER') {
           const events = await getData<GateEvent[]>('/gate/events')
           if (active) {
@@ -327,14 +320,7 @@ export function StaffWorkspacePage() {
         )}
         </>
       )}
-      {user.role === 'EVENT_MANAGER' && (
-        <EventManagerWorkspace
-          data={managerData}
-          loading={loading}
-          error={error}
-          onReload={reload}
-        />
-      )}
+      {user.role === 'EVENT_MANAGER' && <EventWorkspacePage />}
       {user.role === 'GATE_OFFICER' && (
         <GateWorkspace
           events={gateEvents}
