@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { resolveAssetUrl } from '../api/client'
 import type { PublicEvent } from '../features/events/event-api'
 
 const dateFormatter = new Intl.DateTimeFormat('id-ID', {
@@ -35,7 +36,7 @@ export function EventCard({ event }: Props) {
         <div className="lk-card-media">
           {event.posterUrl ? (
             <img
-              src={event.posterUrl}
+              src={resolveAssetUrl(event.posterUrl) ?? undefined}
               alt={event.title}
               className="lk-card-image"
               loading="lazy"

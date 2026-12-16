@@ -132,3 +132,119 @@ test('category quota cannot fall below sold plus reserved tickets', async () => 
         restoreMembership();
     }
 });
+test('listGateOfficers returns only active gate officer accounts', async () => {
+    let query;
+    const restore = replaceMethod(prisma.user, 'findMany', async (args) => {
+        query = args;
+        return [{ id: 'gate-id', name: 'Gate Officer', email: 'gate@example.com' }];
+    });
+    try {
+        const result = await eventsService.listGateOfficers();
+        assert.deepEqual(query.where, {
+            role: { name: RoleName.GATE_OFFICER },
+            status: UserStatus.ACTIVE,
+        });
+        assert.deepEqual(query.select, { id: true, name: true, email: true });
+        assert.equal(result.length, 1);
+    }
+    finally {
+        restore();
+    }
+});
+test('event list includes assigned gate officers', async () => {
+    let query;
+    const restoreMembership = replaceMethod(prisma.organizerMember, 'findMany', async () => [{ organizerId: 'org-a' }]);
+    const restoreEvent = replaceMethod(prisma.event, 'findMany', async (args) => {
+        query = args;
+        return [];
+    });
+    try {
+        await eventsService.list(manager);
+        assert.deepEqual(query.where, { deletedAt: null, organizerId: { in: ['org-a'] } });
+        assert.deepEqual(query.include.staff.include.user.select, {
+            id: true,
+            name: true,
+            email: true,
+            status: true,
+        });
+    }
+    finally {
+        restoreEvent();
+        restoreMembership();
+    }
+});
+test('assignGateOfficer rejects a user without the gate officer role', async () => {
+    const fakeTransaction = {
+        organizerMember: { findMany: async () => [{ organizerId: 'org-a' }] },
+        event: { findFirst: async () => ({ id: eventId }) },
+        user: { findUnique: async () => ({ id: 'customer-id', role: { name: RoleName.CUSTOMER } }) },
+        eventStaff: {
+            upsert: async () => {
+                throw new Error('Assignment should not be created');
+            },
+        },
+    };
+    const restoreMembership = replaceMethod(prisma.organizerMember, 'findMany', async () => [{ organizerId: 'org-a' }]);
+    const restoreEvent = replaceMethod(prisma.event, 'findFirst', async () => ({ id: eventId }));
+    const restoreTransaction = replaceMethod(prisma, '$transaction', async (...args) => args[0](fakeTransaction));
+    try {
+        await assert.rejects(eventsService.assignGateOfficer(manager, eventId, 'customer-id'), (error) => error instanceof AppError && error.code === 'INVALID_STAFF_ROLE');
+    }
+    finally {
+        restoreTransaction();
+        restoreEvent();
+        restoreMembership();
+    }
+});
+test('assignGateOfficer upserts the event staff assignment', async () => {
+    const calls = [];
+    const fakeTransaction = {
+        organizerMember: { findMany: async () => [{ organizerId: 'org-a' }] },
+        event: { findFirst: async () => ({ id: eventId }) },
+        user: { findUnique: async () => ({ id: 'gate-id', role: { name: RoleName.GATE_OFFICER } }) },
+        eventStaff: {
+            upsert: async (args) => {
+                calls.push(args);
+                return { eventId, userId: 'gate-id' };
+            },
+        },
+    };
+    const restoreMembership = replaceMethod(prisma.organizerMember, 'findMany', async () => [{ organizerId: 'org-a' }]);
+    const restoreEvent = replaceMethod(prisma.event, 'findFirst', async () => ({ id: eventId }));
+    const restoreTransaction = replaceMethod(prisma, '$transaction', async (...args) => args[0](fakeTransaction));
+    try {
+        await eventsService.assignGateOfficer(manager, eventId, 'gate-id');
+        assert.deepEqual(calls[0].where, { eventId_userId: { eventId, userId: 'gate-id' } });
+        assert.deepEqual(calls[0].create, { eventId, userId: 'gate-id' });
+    }
+    finally {
+        restoreTransaction();
+        restoreEvent();
+        restoreMembership();
+    }
+});
+test('unassignGateOfficer removes the event staff assignment', async () => {
+    const calls = [];
+    const fakeTransaction = {
+        organizerMember: { findMany: async () => [{ organizerId: 'org-a' }] },
+        event: { findFirst: async () => ({ id: eventId }) },
+        eventStaff: {
+            deleteMany: async (args) => {
+                calls.push(args);
+                return { count: 1 };
+            },
+        },
+    };
+    const restoreMembership = replaceMethod(prisma.organizerMember, 'findMany', async () => [{ organizerId: 'org-a' }]);
+    const restoreEvent = replaceMethod(prisma.event, 'findFirst', async () => ({ id: eventId }));
+    const restoreTransaction = replaceMethod(prisma, '$transaction', async (...args) => args[0](fakeTransaction));
+    try {
+        await eventsService.unassignGateOfficer(manager, eventId, 'gate-id');
+        assert.deepEqual(calls[0].where, { eventId, userId: 'gate-id' });
+    }
+    finally {
+        restoreTransaction();
+        restoreEvent();
+        restoreMembership();
+    }
+});

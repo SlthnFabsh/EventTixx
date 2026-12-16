@@ -105,12 +105,54 @@ main#main {
 }
 
 /* Header Search Input */
+.lk-header-center {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+}
+
 .lk-header-search {
   flex: 1;
   max-width: 560px;
+  min-width: 0;
   position: relative;
   display: flex;
   align-items: center;
+}
+
+.lk-header-partner {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 10px;
+  color: var(--brand-navy);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.lk-header-partner svg {
+  width: 21px;
+  height: 21px;
+  flex-shrink: 0;
+}
+
+.lk-header-partner:hover,
+.lk-header-partner.active {
+  background: #e9f1fb;
+  color: var(--brand-navy);
+}
+
+.lk-header-partner:focus-visible {
+  outline: 3px solid rgba(11, 98, 168, 0.28);
+  outline-offset: 2px;
 }
 
 .lk-header-search-icon {
@@ -368,10 +410,19 @@ main#main {
     margin-left: auto;
   }
 
-  .lk-header-search {
+  .lk-header-center {
     order: 3;
     flex: 1 1 100%;
     max-width: none;
+  }
+
+  .lk-header-search {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+
+  .lk-header-partner {
+    display: none;
   }
 
   /* Ikon search di kanan */
@@ -1081,6 +1132,15 @@ main#main {
   margin: 2px 0 0;
   color: #b91c1c;
   font-size: 13px;
+}
+
+.lk-alert-closed {
+  background: var(--brand-light);
+  border-color: var(--brand-border);
+}
+
+.lk-alert-closed p {
+  color: var(--brand-navy);
 }
 
 .lk-btn-retry {
@@ -1835,6 +1895,18 @@ main#main {
 .lk-sidebar-cta:hover {
   background: #8bd0ff;
   transform: translateY(-1px);
+}
+
+.lk-sidebar-cta.is-disabled {
+  background: #e6edf5;
+  color: #536274;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.lk-sidebar-cta.is-disabled:hover {
+  background: #e6edf5;
+  transform: none;
 }
 
 .lk-sidebar-features {

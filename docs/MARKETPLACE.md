@@ -156,6 +156,7 @@ Aturan scoping: `events` dan `vouchers` difilter lewat `organizerId` yang berasa
 Aturan Fase 3:
 
 - EO tidak bisa set `PUBLISHED` lewat `PATCH /manage/events/:id` (`EVENT_APPROVAL_REQUIRED`).
+- Jadwal event (`startAt`/`endAt`) hanya bisa diubah saat event `DRAFT`/`REJECTED`; setelah `PUBLISHED`/`ONGOING` dikunci (`EVENT_SCHEDULE_LOCKED`). Jadwal penjualan kategori (`saleStartAt`/`saleEndAt`) juga dikunci setelah event terbit (`CATEGORY_SALE_WINDOW_LOCKED`). Perubahan status manual (`Mulai event`/`Selesaikan event`) tetap boleh.
 - Event berstatus `PENDING_REVIEW` tidak bisa diubah dan kategorinya tidak bisa ditambah/dinonaktifkan (`EVENT_UNDER_REVIEW`).
 - Revisi setelah ditolak: `REJECTED` → `PATCH status=DRAFT` → submit ulang; `reviewNote` lama dibersihkan saat submit.
 - Snapshot komisi memilih aturan aktif dengan urutan prioritas `EVENT` → `ORGANIZER` → `GLOBAL`, lalu fallback 500 bps. Tarif disalin ke `events.commissionRateBps` agar perubahan tarif berikutnya tidak mengenai event yang sudah terbit.

@@ -1,5 +1,7 @@
 import { EventStatus } from '@prisma/client';
 import { z } from 'zod';
+import { isLocalPosterPath } from '../../lib/uploads.js';
+const isPosterUrl = (value) => isLocalPosterPath(value) || /^https?:\/\/[^\s]+$/i.test(value);
 const eventStatusSchema = z.enum([
     EventStatus.DRAFT,
     EventStatus.PUBLISHED,
@@ -10,12 +12,18 @@ const eventStatusSchema = z.enum([
 const eventFields = {
     title: z.string().trim().min(3).max(200),
     description: z.string().max(10_000).nullable().optional(),
-    posterUrl: z.string().url().nullable().optional(),
+    posterUrl: z
+        .string()
+        .trim()
+        .max(500)
+        .refine(isPosterUrl, { message: 'Poster harus berupa URL http(s) atau file upload lokal' })
+        .nullable()
+        .optional(),
     venueName: z.string().trim().min(2).max(200),
     venueAddress: z.string().trim().max(500).nullable().optional(),
     city: z.string().trim().min(2).max(100),
     startAt: z.coerce.date(),
-    endAt: z.coerce.date().nullable().optional(),
+    endAt: z.coerce.date(),
 };
 const validateEventDates = (data, ctx) => {
     if (data.endAt && data.endAt <= data.startAt) {
