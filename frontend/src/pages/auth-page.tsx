@@ -30,10 +30,7 @@ const resolveAfterLogin = (nextUser: AuthUser | null, from: string) => {
   return from
 }
 
-const resolveAfterRegister = (from: string) => {
-  if (from === '/daftar-organizer' || from === '/kerjasama') return '/'
-  return from
-}
+const resolveAfterRegister = () => '/'
 
 export function AuthPage({ initialMode }: AuthPageProps) {
   const { user, signIn, completeRegistration } = useAuth()
@@ -74,7 +71,7 @@ export function AuthPage({ initialMode }: AuthPageProps) {
   }, [resendCooldown])
 
   const afterLoginDestination = resolveAfterLogin(user, from)
-  const afterRegisterDestination = resolveAfterRegister(from)
+  const afterRegisterDestination = resolveAfterRegister()
   if (user) {
     const destination = mode === 'register' ? afterRegisterDestination : afterLoginDestination
     return <Navigate to={destination} replace />
