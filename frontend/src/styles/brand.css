@@ -177,7 +177,7 @@ main#main {
   color: var(--text-primary);
   background: #f3f5f8;
   border: 1px solid transparent;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-sm);
   outline: none;
   transition: all 0.2s ease;
 }
@@ -197,6 +197,33 @@ main#main {
   display: flex;
   align-items: center;
   gap: 12px;
+}
+
+@media (min-width: 901px) {
+  .lk-header-container.lk-header-authed .lk-header-left,
+  .lk-header-container.lk-header-authed .lk-header-right {
+    flex: 1 1 0;
+  }
+
+  .lk-header-container.lk-header-authed .lk-header-right {
+    justify-content: flex-end;
+  }
+
+  .lk-header-container.lk-header-authed .lk-header-center {
+    flex: 0 1 560px;
+  }
+}
+
+@media (min-width: 901px) and (max-width: 1180px) {
+  .lk-header-container.lk-header-authed .lk-header-center {
+    flex-basis: 340px;
+  }
+}
+
+@media (min-width: 901px) and (max-width: 980px) {
+  .lk-header-container.lk-header-authed .lk-header-center {
+    flex-basis: 260px;
+  }
 }
 
 .lk-profile-pill {
@@ -381,7 +408,8 @@ main#main {
 }
 
 @media (max-width: 900px) {
-  .lk-nav-desktop {
+  .lk-nav-desktop,
+  .lk-nav-action {
     display: none;
   }
 
@@ -439,7 +467,7 @@ main#main {
   .lk-header-search input {
     height: 46px;
     padding: 0 48px 0 16px;
-    border-radius: 12px;
+    border-radius: var(--radius-sm);
   }
 
   /* Akun masuk ke menu garis 3 */
@@ -1316,50 +1344,12 @@ main#main {
   padding-bottom: 56px;
 }
 
-.lk-catalog-header {
-  background: #ffffff;
-  border-bottom: 1px solid var(--line-light);
-  padding: 24px 0 28px;
-}
-
-.lk-breadcrumbs {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  color: var(--text-muted);
-  margin-bottom: 12px;
-}
-
-.lk-breadcrumbs a {
-  color: var(--brand-deep);
-}
-
-.lk-breadcrumbs a:hover {
-  text-decoration: underline;
-}
-
-.lk-catalog-title {
-  margin: 0 0 6px;
-  font-size: 26px;
-  font-weight: 800;
-  color: var(--brand-navy);
-  letter-spacing: -0.02em;
-}
-
-.lk-catalog-sub {
-  margin: 0 0 20px;
-  font-size: 14.5px;
-  color: var(--text-secondary);
-  max-width: 640px;
-  line-height: 1.5;
-}
-
 .lk-catalog-filter-bar {
   display: flex;
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
+  margin-bottom: 18px;
 }
 
 .lk-filter-group {
@@ -1392,7 +1382,7 @@ main#main {
   width: 100%;
   height: 44px;
   padding: 0 16px 0 42px;
-  background: var(--bg-page);
+  background: #ffffff;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);
   font-size: 14px;
@@ -1426,7 +1416,7 @@ main#main {
 }
 
 .lk-catalog-body {
-  padding-top: 28px;
+  padding-top: 20px;
 }
 
 .lk-catalog-meta-bar {
@@ -1968,33 +1958,54 @@ main#main {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 8px;
   min-height: 44px;
-  padding: 0 16px;
-  border: 1px solid var(--brand-border);
-  border-radius: var(--radius-md);
-  background: #ffffff;
+  padding: 0 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
   color: var(--brand-navy);
   font-size: 14px;
   font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease;
+  transition: background 0.15s ease, color 0.15s ease;
 }
 
 .lk-nav-cta:hover {
-  border-color: var(--brand-deep);
   background: var(--brand-light);
+  color: var(--brand-deep);
+}
+
+.lk-nav-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: var(--brand-navy);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.lk-nav-action:hover,
+.lk-nav-action.active {
+  background: var(--brand-light);
+  color: var(--brand-deep);
 }
 
 .lk-account-btn-user {
   padding: 0 14px 0 12px;
 }
 
-.lk-account-btn-name {
-  max-width: 120px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.lk-account-btn-icon {
+  width: 44px;
+  padding: 0;
+  justify-content: center;
 }
 
 .lk-account-dropdown-user {
@@ -2556,6 +2567,7 @@ main#main {
 }
 
 .lk-nav-cta:focus-visible,
+.lk-nav-action:focus-visible,
 .lk-account-row:focus-visible,
 .lk-account-card-link:focus-visible,
 .lk-account-signout:focus-visible,
@@ -2581,6 +2593,10 @@ main#main {
 }
 
 @media (max-width: 900px) {
+  .lk-nav-action {
+    display: none;
+  }
+
   .lk-partner-hero {
     padding: 44px 0;
   }
