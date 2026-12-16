@@ -167,6 +167,9 @@ export const eventsService = {
                     },
                     orderBy: { createdAt: 'asc' },
                 },
+                _count: {
+                    select: { categories: true, vouchers: true },
+                },
             },
             orderBy: [{ startAt: 'asc' }, { createdAt: 'desc' }],
         });

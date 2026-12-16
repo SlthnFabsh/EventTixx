@@ -167,6 +167,9 @@ test('event list includes assigned gate officers', async () => {
             email: true,
             status: true,
         });
+        assert.deepEqual(query.include._count, {
+            select: { categories: true, vouchers: true },
+        });
     }
     finally {
         restoreEvent();

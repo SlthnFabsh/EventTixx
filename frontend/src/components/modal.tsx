@@ -5,9 +5,11 @@ type ModalProps = {
   title: string
   onClose: () => void
   children: ReactNode
+  size?: 'default' | 'wide'
+  footer?: ReactNode
 }
 
-export function Modal({ titleId, title, onClose, children }: ModalProps) {
+export function Modal({ titleId, title, onClose, children, size = 'default', footer }: ModalProps) {
   const onCloseRef = useRef(onClose)
   const closeButtonRef = useRef<HTMLButtonElement>(null)
 
@@ -36,7 +38,12 @@ export function Modal({ titleId, title, onClose, children }: ModalProps) {
         if (event.target === event.currentTarget) onCloseRef.current()
       }}
     >
-      <div className="modal-dialog" role="dialog" aria-modal="true" aria-labelledby={titleId}>
+      <div
+        className={`modal-dialog${size === 'wide' ? ' modal-dialog-wide' : ''}`}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+      >
         <div className="modal-head">
           <h2 id={titleId}>{title}</h2>
           <button
@@ -52,6 +59,7 @@ export function Modal({ titleId, title, onClose, children }: ModalProps) {
           </button>
         </div>
         <div className="modal-body">{children}</div>
+        {footer && <div className="modal-foot">{footer}</div>}
       </div>
     </div>
   )

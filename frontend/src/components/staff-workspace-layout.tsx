@@ -28,9 +28,7 @@ const navigation: Record<string, NavItem[]> = {
     { group: 'Akun', label: 'Keamanan', href: '/workspace/keamanan' },
   ],
   EVENT_MANAGER: [
-    { group: 'Operasional', label: 'Ringkasan', href: '/workspace#overview', permissions: ['event.create'] },
-    { label: 'Event', href: '/workspace#events', permissions: ['event.create'] },
-    { label: 'Voucher', href: '/workspace#vouchers', permissions: ['voucher.manage'] },
+    { group: 'Operasional', label: 'Event', href: '/workspace', permissions: ['event.create'] },
     { group: 'Organizer', label: 'Profil organizer', href: '/workspace/organizer', permissions: ['organizer.manage'] },
     { label: 'Rekening', href: '/workspace/bank-accounts', permissions: ['bank_account.manage'] },
     { label: 'Anggota', href: '/workspace/members', permissions: ['organizer.manage'] },
