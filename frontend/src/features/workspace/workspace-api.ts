@@ -55,6 +55,11 @@ export const statusLabel = (status: string) => {
     ONGOING: 'Berlangsung',
     FINISHED: 'Selesai',
     CANCELLED: 'Dibatalkan',
+    SETTLEMENT: 'Berhasil',
+    DENIED: 'Ditolak gateway',
+    EXPIRED: 'Kedaluwarsa',
+    REFUNDED: 'Direfund',
+    USED: 'Terpakai',
   }
   return labels[status] ?? status
 }

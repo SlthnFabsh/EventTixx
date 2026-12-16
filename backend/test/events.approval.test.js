@@ -215,3 +215,49 @@ test('reject only accepts events under review', async () => {
         restoreTransaction();
     }
 });
+test('deactivate cancels a published event without paid orders and logs the action', async () => {
+    let updateData;
+    let auditAction;
+    const fakeTransaction = {
+        event: {
+            findFirst: async () => ({ id: eventId, title: 'Konser Uji', status: EventStatus.PUBLISHED }),
+            updateMany: async (...args) => {
+                updateData = args[0].data;
+                return { count: 1 };
+            },
+            findUnique: async () => ({ id: eventId, status: EventStatus.CANCELLED }),
+        },
+        order: { count: async () => 0 },
+        auditLog: {
+            create: async (...args) => {
+                auditAction = args[0].data.action;
+                return {};
+            },
+        },
+    };
+    const restoreTransaction = replaceMethod(prisma, '$transaction', async (...args) => args[0](fakeTransaction));
+    try {
+        const result = await eventsService.deactivate(admin, eventId);
+        assert.equal(result.status, EventStatus.CANCELLED);
+        assert.equal(updateData.status, EventStatus.CANCELLED);
+        assert.equal(auditAction, 'EVENT_DEACTIVATED');
+    }
+    finally {
+        restoreTransaction();
+    }
+});
+test('deactivate blocks events that still have paid orders', async () => {
+    const fakeTransaction = {
+        event: {
+            findFirst: async () => ({ id: eventId, title: 'Konser Uji', status: EventStatus.PUBLISHED }),
+        },
+        order: { count: async () => 2 },
+    };
+    const restoreTransaction = replaceMethod(prisma, '$transaction', async (...args) => args[0](fakeTransaction));
+    try {
+        await assert.rejects(eventsService.deactivate(admin, eventId), (error) => error instanceof AppError && error.code === 'EVENT_HAS_PAID_ORDERS');
+    }
+    finally {
+        restoreTransaction();
+    }
+});

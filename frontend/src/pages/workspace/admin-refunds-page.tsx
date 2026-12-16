@@ -85,9 +85,9 @@ export function AdminRefundsPage() {
   return (
     <WorkspacePage>
       <WorkspaceHeading
-        eyebrow="PENGEMBALIAN DANA"
-        title="Refund"
-        description="Refund selalu penuh per order. Komisi yang sudah dicatat ikut dibalik saat refund disetujui."
+        eyebrow="KEUANGAN"
+        title="Refund Management"
+        description="Pantau permintaan refund, tinjau pembatalan order, dan proses pengembalian dana."
       />
 
       <section className="workspace-panel">
@@ -172,8 +172,8 @@ export function AdminRefundsPage() {
                 <div><span>Komisi dibalik</span><strong>{formatCurrency(detail.commissionReversalAmount)}</strong></div>
                 <div><span>Diajukan</span><strong>{formatDate(detail.createdAt)}</strong></div>
                 <div><span>Diproses</span><strong>{detail.processedAt ? formatDate(detail.processedAt) : 'Belum'}</strong></div>
-                <div><span>Status pembayaran</span><strong>{detail.payment?.status ?? '—'}</strong></div>
-                <div><span>Metode</span><strong>{detail.payment?.paymentType ?? '—'}</strong></div>
+                <div><span>Status pembayaran</span><strong>{detail.payment?.status ?? '-'}</strong></div>
+                <div><span>Metode</span><strong>{detail.payment?.paymentType ?? '-'}</strong></div>
               </DetailGrid>
 
               <p className="workspace-hint">Alasan pengajuan: {detail.reason}</p>
@@ -187,7 +187,7 @@ export function AdminRefundsPage() {
                       {(detail.ledgerEntries ?? []).map((entry) => (
                         <tr key={entry.id}>
                           <td>{entry.entryType}</td>
-                          <td>{entry.description ?? '—'}</td>
+                          <td>{entry.description ?? '-'}</td>
                           <td>{formatCurrency(entry.amount)}</td>
                         </tr>
                       ))}

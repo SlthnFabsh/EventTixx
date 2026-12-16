@@ -174,6 +174,90 @@ export const eventsService = {
             orderBy: [{ startAt: 'asc' }, { createdAt: 'desc' }],
         });
     },
+    async listOrders(actor, input) {
+        const eventWhere = await managedEventWhere(actor);
+        const page = input.page;
+        const limit = input.limit;
+        const q = input.q?.trim();
+        const where = {
+            event: {
+                deletedAt: null,
+                ...eventWhere,
+            },
+            ...(input.eventId ? { eventId: input.eventId } : {}),
+            ...(input.status ? { status: input.status } : {}),
+            ...(q ? {
+                OR: [
+                    { orderCode: { contains: q, mode: 'insensitive' } },
+                    { buyerName: { contains: q, mode: 'insensitive' } },
+                    { buyerEmail: { contains: q, mode: 'insensitive' } },
+                ],
+            } : {}),
+        };
+        const [items, total] = await Promise.all([
+            prisma.order.findMany({
+                where,
+                include: {
+                    event: { select: { id: true, title: true, startAt: true } },
+                    payments: {
+                        select: { status: true, paymentType: true, grossAmount: true },
+                        orderBy: { createdAt: 'desc' },
+                        take: 1,
+                    },
+                    _count: { select: { tickets: true, attendees: true } },
+                },
+                orderBy: { createdAt: 'desc' },
+                skip: (page - 1) * limit,
+                take: limit,
+            }),
+            prisma.order.count({ where }),
+        ]);
+        return {
+            items,
+            pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+        };
+    },
+    async listAttendees(actor, input) {
+        const eventWhere = await managedEventWhere(actor);
+        const page = input.page;
+        const limit = input.limit;
+        const q = input.q?.trim();
+        const where = {
+            order: {
+                event: {
+                    deletedAt: null,
+                    ...eventWhere,
+                },
+                ...(input.eventId ? { eventId: input.eventId } : {}),
+            },
+            ...(q ? { fullName: { contains: q, mode: 'insensitive' } } : {}),
+        };
+        const [items, total] = await Promise.all([
+            prisma.orderAttendee.findMany({
+                where,
+                include: {
+                    order: {
+                        select: {
+                            orderCode: true,
+                            status: true,
+                            buyerEmail: true,
+                            event: { select: { id: true, title: true, startAt: true } },
+                        },
+                    },
+                    orderItem: { select: { ticketCategory: { select: { name: true } } } },
+                    ticket: { select: { ticketCode: true, status: true } },
+                },
+                orderBy: { createdAt: 'desc' },
+                skip: (page - 1) * limit,
+                take: limit,
+            }),
+            prisma.orderAttendee.count({ where }),
+        ]);
+        return {
+            items,
+            pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+        };
+    },
     async listGateOfficers() {
         return prisma.user.findMany({
             where: {
@@ -452,6 +536,49 @@ export const eventsService = {
             }
             await createAuditLog(tx, actor.id, 'EVENT_REJECTED', 'event', eventId, {
                 reviewNote,
+            });
+            return tx.event.findUnique({ where: { id: eventId } });
+        });
+    },
+    async deactivate(actor, eventId) {
+        return prisma.$transaction(async (tx) => {
+            const event = await tx.event.findFirst({
+                where: { id: eventId, deletedAt: null },
+                select: { id: true, title: true, status: true },
+            });
+            if (!event) {
+                throw new AppError('EVENT_NOT_FOUND', 'Event tidak ditemukan', 404);
+            }
+            if (event.status === EventStatus.CANCELLED) {
+                throw new AppError('EVENT_ALREADY_CANCELLED', 'Event sudah dinonaktifkan', 409);
+            }
+            if (![EventStatus.PUBLISHED, EventStatus.ONGOING].includes(event.status)) {
+                throw new AppError('INVALID_EVENT_TRANSITION', 'Hanya event yang terbit atau berlangsung yang dapat dinonaktifkan', 409);
+            }
+            const paidOrders = await tx.order.count({
+                where: { eventId, status: OrderStatus.PAID },
+            });
+            if (paidOrders > 0) {
+                throw new AppError('EVENT_HAS_PAID_ORDERS', 'Event masih memiliki order lunas. Selesaikan refund sebelum menonaktifkan event.', 409);
+            }
+            const result = await tx.event.updateMany({
+                where: {
+                    id: eventId,
+                    deletedAt: null,
+                    status: event.status,
+                },
+                data: {
+                    status: EventStatus.CANCELLED,
+                    reviewedAt: new Date(),
+                    reviewedById: actor.id,
+                },
+            });
+            if (result.count !== 1) {
+                throw new AppError('EVENT_CHANGED', 'Event berubah bersamaan. Muat ulang lalu coba lagi.', 409);
+            }
+            await createAuditLog(tx, actor.id, 'EVENT_DEACTIVATED', 'event', eventId, {
+                title: event.title,
+                previousStatus: event.status,
             });
             return tx.event.findUnique({ where: { id: eventId } });
         });

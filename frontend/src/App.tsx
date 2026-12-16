@@ -12,7 +12,7 @@ import { DaftarOrganizerPage } from './pages/daftar-organizer-page'
 import { VerifyEmailPage } from './pages/verify-email-page'
 import { ProfilePage } from './pages/profile-page'
 import { StaffWorkspaceLayout } from './components/staff-workspace-layout'
-import { StaffWorkspacePage } from './pages/staff-workspace-page'
+import { WorkspaceIndexPage } from './pages/workspace/workspace-index-page'
 import { OrganizerProfilePage } from './pages/workspace/organizer-profile-page'
 import { BankAccountsPage } from './pages/workspace/bank-accounts-page'
 import { OrganizerMembersPage } from './pages/workspace/organizer-members-page'
@@ -22,6 +22,17 @@ import { AdminOrganizersPage } from './pages/workspace/admin-organizers-page'
 import { AdminEventsPage } from './pages/workspace/admin-events-page'
 import { AdminPayoutsPage } from './pages/workspace/admin-payouts-page'
 import { AdminRefundsPage } from './pages/workspace/admin-refunds-page'
+import { SuperAdminUsersPage } from './pages/workspace/super-admin/users-page'
+import { SuperAdminTransactionsPage } from './pages/workspace/super-admin/transactions-page'
+import { SuperAdminPaymentsPage } from './pages/workspace/super-admin/payments-page'
+import { SuperAdminPlatformFeePage } from './pages/workspace/super-admin/platform-fee-page'
+import { SuperAdminReportsPage } from './pages/workspace/super-admin/reports-page'
+import { SuperAdminSettingsPage } from './pages/workspace/super-admin/settings-page'
+import { SuperAdminAuditLogsPage } from './pages/workspace/super-admin/audit-logs-page'
+import { EventWorkspacePage } from './pages/workspace/events/events-page'
+import { ManagerOrdersAttendeesPage } from './pages/workspace/event-manager/orders-attendees-page'
+import { ManagerGateManagementPage } from './pages/workspace/event-manager/gate-management-page'
+import { ManagerReportsPage } from './pages/workspace/event-manager/reports-page'
 import { AuthProvider } from './features/auth/auth-context'
 import './App.css'
 import './styles/brand.css'
@@ -46,12 +57,29 @@ function App() {
             <Route path="/profile/*" element={<ProfilePage />} />
           </Route>
           <Route path="/workspace" element={<StaffWorkspaceLayout />}>
-            <Route index element={<StaffWorkspacePage />} />
+            <Route index element={<WorkspaceIndexPage />} />
             <Route path="organizer" element={<OrganizerProfilePage />} />
             <Route path="bank-accounts" element={<BankAccountsPage />} />
             <Route path="members" element={<OrganizerMembersPage />} />
             <Route path="finance" element={<OrganizerFinancePage />} />
+            <Route path="my-events" element={<EventWorkspacePage />} />
+            <Route path="customer-orders" element={<ManagerOrdersAttendeesPage />} />
+            <Route path="attendees" element={<ManagerOrdersAttendeesPage />} />
+            <Route path="gate-management" element={<ManagerGateManagementPage />} />
+            <Route path="sales-reports" element={<ManagerReportsPage />} />
+            <Route path="financial-reports" element={<ManagerReportsPage />} />
+            <Route path="settlement" element={<OrganizerFinancePage />} />
             <Route path="keamanan" element={<WorkspaceSecurityPage />} />
+            <Route path="users" element={<SuperAdminUsersPage />} />
+            <Route path="events" element={<AdminEventsPage />} />
+            <Route path="transactions" element={<SuperAdminTransactionsPage />} />
+            <Route path="payments" element={<SuperAdminPaymentsPage />} />
+            <Route path="settlements" element={<AdminPayoutsPage />} />
+            <Route path="refunds" element={<AdminRefundsPage />} />
+            <Route path="platform-fee" element={<SuperAdminPlatformFeePage />} />
+            <Route path="reports" element={<SuperAdminReportsPage />} />
+            <Route path="settings" element={<SuperAdminSettingsPage />} />
+            <Route path="audit-logs" element={<SuperAdminAuditLogsPage />} />
             <Route path="admin/organizers" element={<AdminOrganizersPage />} />
             <Route path="admin/events" element={<AdminEventsPage />} />
             <Route path="admin/payouts" element={<AdminPayoutsPage />} />

@@ -13,37 +13,79 @@ type NavItem = { label: string; href: string; permissions?: string[]; group?: st
 
 const navigation: Record<string, NavItem[]> = {
   SUPER_ADMIN: [
-    { group: 'Operasional', label: 'Ringkasan', href: '/workspace#overview', permissions: ['report.view_all'] },
-    { label: 'Pengguna', href: '/workspace#users', permissions: ['user.manage'] },
-    { label: 'Event', href: '/workspace#events', permissions: ['event.create'] },
-    { label: 'Voucher', href: '/workspace#vouchers', permissions: ['voucher.manage'] },
-    { label: 'Transaksi', href: '/workspace#orders', permissions: ['order.view_all'] },
-    { label: 'Role & permission', href: '/workspace#roles', permissions: ['role.manage', 'permission.manage'] },
-    { label: 'Email log', href: '/workspace#email-logs', permissions: ['report.view_all'] },
-    { label: 'Audit log', href: '/workspace#audit-logs', permissions: ['audit_log.view'] },
-    { group: 'Marketplace', label: 'Organizer', href: '/workspace/admin/organizers', permissions: ['organizer.view_all'] },
-    { label: 'Review event', href: '/workspace/admin/events', permissions: ['event.approve'] },
-    { label: 'Pencairan', href: '/workspace/admin/payouts', permissions: ['payout.approve'] },
-    { label: 'Refund', href: '/workspace/admin/refunds', permissions: ['refund.approve'] },
-    { group: 'Akun', label: 'Keamanan', href: '/workspace/keamanan' },
+    { group: 'Operasional', label: 'Dashboard', href: '/workspace', permissions: ['report.view_all'] },
+    { label: 'User Management', href: '/workspace/users', permissions: ['user.manage'] },
+    { label: 'Event Management', href: '/workspace/events', permissions: ['event.approve'] },
+    { group: 'Keuangan', label: 'Transaction', href: '/workspace/transactions', permissions: ['order.view_all'] },
+    { label: 'Payment Management', href: '/workspace/payments', permissions: ['order.view_all'] },
+    { label: 'Settlement', href: '/workspace/settlements', permissions: ['payout.approve'] },
+    { label: 'Refund Management', href: '/workspace/refunds', permissions: ['refund.approve'] },
+    { label: 'Platform Fee', href: '/workspace/platform-fee', permissions: ['commission.manage'] },
+    { label: 'Reports', href: '/workspace/reports', permissions: ['report.view_all'] },
+    { group: 'Sistem', label: 'Settings', href: '/workspace/settings', permissions: ['report.view_all'] },
+    { label: 'Audit Logs', href: '/workspace/audit-logs', permissions: ['audit_log.view'] },
   ],
   EVENT_MANAGER: [
-    { group: 'Operasional', label: 'Event', href: '/workspace', permissions: ['event.create'] },
-    { group: 'Organizer', label: 'Profil organizer', href: '/workspace/organizer', permissions: ['organizer.manage'] },
-    { label: 'Rekening', href: '/workspace/bank-accounts', permissions: ['bank_account.manage'] },
+    { group: 'Operasional', label: 'Dashboard', href: '/workspace', permissions: ['event.create'] },
+    { label: 'My Events', href: '/workspace/my-events', permissions: ['event.create'] },
+    { label: 'Create Event', href: '/workspace/my-events?create=1', permissions: ['event.create'] },
+    { label: 'Customer Orders', href: '/workspace/customer-orders', permissions: ['order.view_event'] },
+    { label: 'Attendee List', href: '/workspace/attendees', permissions: ['order.view_event'] },
+    { label: 'Gate Management', href: '/workspace/gate-management', permissions: ['event.update'] },
+    { group: 'Keuangan', label: 'Sales Reports', href: '/workspace/sales-reports', permissions: ['report.view_event'] },
+    { label: 'Financial Reports', href: '/workspace/financial-reports', permissions: ['finance.view_own'] },
+    { label: 'Settlement', href: '/workspace/settlement', permissions: ['finance.view_own'] },
+    { group: 'Akun', label: 'Profile', href: '/workspace/organizer', permissions: ['organizer.manage'] },
+    { label: 'Rekening pencairan', href: '/workspace/bank-accounts', permissions: ['bank_account.manage'] },
     { label: 'Anggota', href: '/workspace/members', permissions: ['organizer.manage'] },
-    { label: 'Keuangan', href: '/workspace/finance', permissions: ['finance.view_own'] },
-    { group: 'Akun', label: 'Keamanan', href: '/workspace/keamanan' },
+    { label: 'Keamanan', href: '/workspace/keamanan' },
   ],
   GATE_OFFICER: [
     { group: 'Operasional', label: 'Pemeriksaan tiket', href: '/workspace#gate', permissions: ['ticket.scan'] },
   ],
 }
 
+const legacyAliasTargets: Record<string, string> = {
+  '/workspace/admin/events': '/workspace/events',
+  '/workspace/admin/payouts': '/workspace/settlements',
+  '/workspace/admin/refunds': '/workspace/refunds',
+  '/workspace/admin/organizers': '/workspace/events',
+}
+
+const legacyPageTitles: Record<string, string> = {
+  '/workspace/admin/events': 'Event Management',
+  '/workspace/admin/payouts': 'Settlement',
+  '/workspace/admin/refunds': 'Refund Management',
+  '/workspace/admin/organizers': 'Verifikasi Organizer',
+  '/workspace/keamanan': 'Keamanan',
+  '/workspace/organizer': 'Profil Organizer',
+  '/workspace/my-events': 'My Events',
+  '/workspace/customer-orders': 'Customer Orders',
+  '/workspace/attendees': 'Attendee List',
+  '/workspace/gate-management': 'Gate Management',
+  '/workspace/sales-reports': 'Sales Reports',
+  '/workspace/financial-reports': 'Financial Reports',
+  '/workspace/settlement': 'Settlement',
+  '/workspace/bank-accounts': 'Rekening Pencairan',
+  '/workspace/members': 'Anggota Organizer',
+}
+
+const normalizeActivePath = (pathname: string) => legacyAliasTargets[pathname] ?? pathname
+
 const isNavItemActive = (href: string, pathname: string, hash: string) => {
-  const [path, anchor] = href.split('#')
-  if (anchor) return pathname === path && hash === `#${anchor}`
-  return pathname === href
+  const [rawHref, anchor] = href.split('#')
+  const rawPath = rawHref.split('?')[0]
+  const path = normalizeActivePath(rawPath)
+  const currentPath = normalizeActivePath(pathname)
+  if (anchor) {
+    if (currentPath !== path) return false
+    if (anchor === 'gate') return hash === '' || hash === '#gate'
+    return hash === `#${anchor}`
+  }
+  if (path === '/workspace') {
+    return currentPath === '/workspace' && (hash === '' || hash === '#overview')
+  }
+  return currentPath === path || currentPath.startsWith(`${path}/`)
 }
 
 const getInitials = (name: string) =>
@@ -61,6 +103,8 @@ export function StaffWorkspaceLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
   const profileRef = useRef<HTMLDivElement>(null)
+  const sidebarRef = useRef<HTMLElement>(null)
+  const menuToggleRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     if (!location.hash) return
@@ -70,6 +114,11 @@ export function StaffWorkspaceLayout() {
     }, 80)
     return () => window.clearTimeout(timer)
   }, [location.pathname, location.hash, location.key])
+
+  useEffect(() => {
+    setSidebarOpen(false)
+    setProfileOpen(false)
+  }, [location.pathname, location.hash])
 
   useEffect(() => {
     if (!profileOpen) return
@@ -89,6 +138,51 @@ export function StaffWorkspaceLayout() {
     }
   }, [profileOpen])
 
+  useEffect(() => {
+    if (!sidebarOpen) return
+    const sidebar = sidebarRef.current
+    const toggle = menuToggleRef.current
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+
+    const getFocusable = () =>
+      Array.from(
+        sidebar?.querySelectorAll<HTMLElement>('a[href], button:not([disabled])') ?? [],
+      ).filter((element) => element.offsetParent !== null)
+
+    const focusTimer = window.setTimeout(() => {
+      getFocusable()[0]?.focus()
+    }, 30)
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        setSidebarOpen(false)
+        toggle?.focus()
+        return
+      }
+      if (event.key !== 'Tab') return
+      const focusable = getFocusable()
+      if (focusable.length === 0) return
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      window.clearTimeout(focusTimer)
+      document.removeEventListener('keydown', onKeyDown)
+      document.body.style.overflow = previousOverflow
+    }
+  }, [sidebarOpen])
+
   if (!user) {
     return <Navigate to="/login" state={{ from: '/workspace' }} replace />
   }
@@ -101,6 +195,13 @@ export function StaffWorkspaceLayout() {
   )
   const roleTitle = roleTitles[user.role] ?? 'Staff'
   const canOpenOrganizerProfile = Boolean(user.organizer) || hasPermission(user, 'organizer.manage')
+  const activeNavItem = links.find((item) =>
+    isNavItemActive(item.href, location.pathname, location.hash),
+  )
+  const topbarContext =
+    user.role === 'SUPER_ADMIN'
+      ? legacyPageTitles[location.pathname] ?? activeNavItem?.label ?? 'Workspace'
+      : user.organizer?.name ?? roleTitle
 
   const handleSignOut = async () => {
     setProfileOpen(false)
@@ -127,9 +228,19 @@ export function StaffWorkspaceLayout() {
 
       <div className="workspace-shell">
         {/* Left Sidebar */}
-        <aside className={`workspace-sidebar ${sidebarOpen ? 'is-open' : ''}`}>
+        <aside
+          id="workspace-sidebar"
+          ref={sidebarRef}
+          className={`workspace-sidebar ${sidebarOpen ? 'is-open' : ''}`}
+          aria-label={`Navigasi ${roleTitle}`}
+        >
           <div className="workspace-sidebar-head">
-            <Link to="/workspace" className="workspace-brand" aria-label="EventTixx workspace" onClick={closeSidebar}>
+            <Link
+              to="/workspace"
+              className="workspace-brand"
+              aria-label="EventTixx workspace"
+              onClick={closeSidebar}
+            >
               <img src="/Logo.webp" alt="EventTixx" className="workspace-brand-logo" />
             </Link>
           </div>
@@ -145,12 +256,14 @@ export function StaffWorkspaceLayout() {
           <nav className="workspace-nav" aria-label={`Menu ${roleTitle}`}>
             {links.map((item, index) => {
               const groupLabel = item.group && item.group !== links[index - 1]?.group ? item.group : ''
+              const active = isNavItemActive(item.href, location.pathname, location.hash)
               return (
                 <Fragment key={item.href}>
                   {groupLabel && <div className="workspace-nav-label">{groupLabel}</div>}
                   <Link
                     to={item.href}
-                    className={`workspace-nav-link ${isNavItemActive(item.href, location.pathname, location.hash) ? 'is-active' : ''}`}
+                    className={`workspace-nav-link ${active ? 'is-active' : ''}`}
+                    aria-current={active ? 'page' : undefined}
                     onClick={closeSidebar}
                   >
                     {item.label}
@@ -172,10 +285,12 @@ export function StaffWorkspaceLayout() {
           <header className="workspace-topbar">
             <div className="workspace-topbar-left">
               <button
+                ref={menuToggleRef}
                 type="button"
                 className="workspace-menu-toggle"
                 aria-label={sidebarOpen ? 'Tutup navigasi' : 'Buka navigasi'}
                 aria-expanded={sidebarOpen}
+                aria-controls="workspace-sidebar"
                 onClick={() => setSidebarOpen((prev) => !prev)}
               >
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -196,9 +311,7 @@ export function StaffWorkspaceLayout() {
               <Link to="/workspace" className="workspace-brand workspace-topbar-brand" aria-label="EventTixx workspace">
                 <img src="/Logo.webp" alt="EventTixx" className="workspace-brand-logo" />
               </Link>
-              <span className="workspace-topbar-context">
-                {user.organizer?.name ?? 'EventTixx Workspace'}
-              </span>
+              <span className="workspace-topbar-context">{topbarContext}</span>
             </div>
 
             <div className="workspace-profile" ref={profileRef}>

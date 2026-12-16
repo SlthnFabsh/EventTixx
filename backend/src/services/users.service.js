@@ -52,7 +52,19 @@ export const usersService = {
         };
     },
     async list(query) {
-        const where = query.role ? { role: { name: query.role } } : undefined;
+        const where = {
+            ...(query.role ? { role: { name: query.role } } : {}),
+            ...(query.status ? { status: query.status } : {}),
+            ...(query.q
+                ? {
+                    OR: [
+                        { name: { contains: query.q, mode: 'insensitive' } },
+                        { email: { contains: query.q, mode: 'insensitive' } },
+                        { phone: { contains: query.q, mode: 'insensitive' } },
+                    ],
+                }
+                : {}),
+        };
         const [users, total] = await Promise.all([
             prisma.user.findMany({
                 where,
