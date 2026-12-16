@@ -10,3 +10,4 @@ adminEventsRouter.use(authenticate, requireSuperAdmin);
 adminEventsRouter.get('/', authorize('event.approve'), validate({ query: adminEventsQuerySchema }), asyncHandler(eventsController.adminList));
 adminEventsRouter.post('/:eventId/approve', authorize('event.approve'), validate({ params: eventIdParamsSchema }), asyncHandler(eventsController.approve));
 adminEventsRouter.post('/:eventId/reject', authorize('event.approve'), validate({ params: eventIdParamsSchema, body: rejectEventSchema }), asyncHandler(eventsController.reject));
+adminEventsRouter.post('/:eventId/deactivate', authorize('event.approve'), validate({ params: eventIdParamsSchema }), asyncHandler(eventsController.deactivate));

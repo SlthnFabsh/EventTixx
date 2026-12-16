@@ -8,6 +8,8 @@ import { assignStaffSchema, createCategorySchema, createEventSchema, eventCatego
 export const eventsManagementRouter = Router();
 eventsManagementRouter.use(authenticate);
 eventsManagementRouter.get('/', authorize('event.create'), asyncHandler(eventsController.list));
+eventsManagementRouter.get('/orders', authorize('order.view_event'), asyncHandler(eventsController.listOrders));
+eventsManagementRouter.get('/attendees', authorize('order.view_event'), asyncHandler(eventsController.listAttendees));
 eventsManagementRouter.post('/', authorize('event.create'), validate({ body: createEventSchema }), asyncHandler(eventsController.create));
 eventsManagementRouter.post('/poster', authorize('event.update'), posterUpload.single('poster'), asyncHandler(eventsController.uploadPoster));
 eventsManagementRouter.get('/:eventId/categories', authorize('ticket_category.manage'), validate({ params: eventIdParamsSchema }), asyncHandler(eventsController.listCategories));

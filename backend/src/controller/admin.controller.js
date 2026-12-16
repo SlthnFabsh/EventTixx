@@ -1,6 +1,7 @@
 import { ok } from '../utils/response.js';
 import { adminService } from '../services/admin.service.js';
-import { adminOrderParamsSchema, adminOrdersQuerySchema, auditLogsQuerySchema, createPermissionSchema, emailLogParamsSchema, emailLogsQuerySchema, permissionIdParamsSchema, roleIdParamsSchema, updatePermissionSchema, updateRoleSchema, } from '../modules/admin/admin.schemas.js';
+import { commissionRulesService } from '../services/commission-rules.service.js';
+import { adminOrderParamsSchema, adminOrdersQuerySchema, adminPaymentsQuerySchema, adminReportsQuerySchema, auditLogsQuerySchema, commissionRuleParamsSchema, createCommissionRuleSchema, createPermissionSchema, emailLogParamsSchema, emailLogsQuerySchema, permissionIdParamsSchema, roleIdParamsSchema, updateCommissionRuleSchema, updatePermissionSchema, updateRoleSchema, } from '../modules/admin/admin.schemas.js';
 export const adminController = {
     async listOrders(req, res) {
         const result = await adminService.listOrders(adminOrdersQuerySchema.parse(req.query));
@@ -9,6 +10,29 @@ export const adminController = {
     async getOrder(req, res) {
         const { id } = adminOrderParamsSchema.parse(req.params);
         ok(res, await adminService.getOrder(id));
+    },
+    async listPayments(req, res) {
+        const result = await adminService.listPayments(adminPaymentsQuerySchema.parse(req.query));
+        ok(res, result);
+    },
+    async reports(req, res) {
+        const result = await adminService.reports(adminReportsQuerySchema.parse(req.query));
+        ok(res, result);
+    },
+    async systemInfo(_req, res) {
+        ok(res, await adminService.systemInfo());
+    },
+    async listCommissionRules(_req, res) {
+        ok(res, await commissionRulesService.list());
+    },
+    async createCommissionRule(req, res) {
+        const input = createCommissionRuleSchema.parse(req.body);
+        ok(res, await commissionRulesService.create(req.user.id, input), 'Aturan komisi berhasil dibuat', 201);
+    },
+    async updateCommissionRule(req, res) {
+        const { ruleId } = commissionRuleParamsSchema.parse(req.params);
+        const input = updateCommissionRuleSchema.parse(req.body);
+        ok(res, await commissionRulesService.update(req.user.id, ruleId, input), 'Aturan komisi berhasil diperbarui');
     },
     async dashboard(_req, res) {
         ok(res, await adminService.dashboard());

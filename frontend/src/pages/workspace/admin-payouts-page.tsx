@@ -104,9 +104,9 @@ export function AdminPayoutsPage() {
   return (
     <WorkspacePage>
       <WorkspaceHeading
-        eyebrow="TRANSFER MANUAL"
-        title="Pencairan dana"
-        description="Setujui pengajuan, transfer manual ke rekening organizer, lalu tandai lunas dengan referensi bank."
+        eyebrow="KEUANGAN"
+        title="Settlement"
+        description="Kelola pengajuan pencairan Event Manager, transfer dana, dan referensi bank."
       />
 
       <section className="workspace-panel">
@@ -138,7 +138,7 @@ export function AdminPayoutsPage() {
                 {payouts.map((payout) => (
                   <tr key={payout.id}>
                     <td>{payout.payoutCode}</td>
-                    <td>{payout.organizer?.name ?? '—'}</td>
+                    <td>{payout.organizer?.name ?? '-'}</td>
                     <td>{payout.event.title}</td>
                     <td>{formatCurrency(payout.netAmount)}</td>
                     <td>{payout._count?.allocations ?? 0}</td>
@@ -191,8 +191,8 @@ export function AdminPayoutsPage() {
                 <div><span>Jumlah transfer</span><strong>{formatCurrency(detail.netAmount)}</strong></div>
                 <div><span>Diajukan</span><strong>{formatDate(detail.createdAt)}</strong></div>
                 <div><span>Rekening</span><strong>{detail.bankAccount.bankName} {detail.bankAccount.accountNumber}</strong></div>
-                <div><span>Pemilik rekening</span><strong>{detail.bankAccount.accountHolderName ?? '—'}</strong></div>
-                <div><span>Referensi transfer</span><strong>{detail.providerRef ?? '—'}</strong></div>
+                <div><span>Pemilik rekening</span><strong>{detail.bankAccount.accountHolderName ?? '-'}</strong></div>
+                <div><span>Referensi transfer</span><strong>{detail.providerRef ?? '-'}</strong></div>
               </DetailGrid>
 
               {detail.status === 'REQUESTED' || detail.status === 'UNDER_REVIEW' ? (

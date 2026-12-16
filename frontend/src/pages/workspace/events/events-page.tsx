@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { apiClient, getErrorMessage, resolveAssetUrl } from '../../../api/client'
 import { Modal } from '../../../components/modal'
 import { useAuth } from '../../../features/auth/auth-hook'
@@ -47,6 +48,7 @@ type WizardState = {
 
 export function EventWorkspacePage() {
   const { user } = useAuth()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [events, setEvents] = useState<ManagedEvent[]>([])
   const [gateOfficers, setGateOfficers] = useState<GateOfficer[]>([])
   const [loading, setLoading] = useState(true)
@@ -102,6 +104,15 @@ export function EventWorkspacePage() {
       active = false
     }
   }, [user, reloadKey])
+
+  useEffect(() => {
+    if (searchParams.get('create') !== '1') return
+    if (!canCreate) return
+    setWizard({ mode: 'create', event: null })
+    const nextParams = new URLSearchParams(searchParams)
+    nextParams.delete('create')
+    setSearchParams(nextParams, { replace: true })
+  }, [canCreate, searchParams, setSearchParams])
 
   useEffect(() => {
     if (!menuState) return

@@ -6,6 +6,27 @@ export const eventsController = {
     async list(req, res) {
         ok(res, await eventsService.list(req.user));
     },
+    async listOrders(req, res) {
+        const page = Math.max(1, Number(req.query.page) || 1);
+        const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 10));
+        ok(res, await eventsService.listOrders(req.user, {
+            page,
+            limit,
+            eventId: typeof req.query.eventId === 'string' ? req.query.eventId : undefined,
+            status: typeof req.query.status === 'string' ? req.query.status : undefined,
+            q: typeof req.query.q === 'string' ? req.query.q : undefined,
+        }));
+    },
+    async listAttendees(req, res) {
+        const page = Math.max(1, Number(req.query.page) || 1);
+        const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 10));
+        ok(res, await eventsService.listAttendees(req.user, {
+            page,
+            limit,
+            eventId: typeof req.query.eventId === 'string' ? req.query.eventId : undefined,
+            q: typeof req.query.q === 'string' ? req.query.q : undefined,
+        }));
+    },
     async listGateOfficers(req, res) {
         ok(res, await eventsService.listGateOfficers());
     },
@@ -81,5 +102,10 @@ export const eventsController = {
         const { reviewNote } = rejectEventSchema.parse(req.body);
         const event = await eventsService.reject(req.user, eventId, reviewNote);
         ok(res, event, 'Event ditolak dengan catatan');
+    },
+    async deactivate(req, res) {
+        const { eventId } = eventIdParamsSchema.parse(req.params);
+        const event = await eventsService.deactivate(req.user, eventId);
+        ok(res, event, 'Event berhasil dinonaktifkan');
     },
 };

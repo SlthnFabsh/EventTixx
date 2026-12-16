@@ -1,4 +1,5 @@
-import { OrderStatus, TicketStatus, } from '@prisma/client';
+import { EventStatus, OrderStatus, PaymentStatus, PayoutStatus, RefundStatus, RoleName, TicketStatus, } from '@prisma/client';
+import { env } from '../config/env.js';
 import { createEmailVerificationToken } from '../lib/email-verification.js';
 import { sendTicketEmail, sendVerificationEmail } from '../lib/mailer.js';
 import { invalidateRbacCache } from '../lib/rbac.js';
@@ -94,7 +95,14 @@ export const adminService = {
                 discountAmount: true,
                 pointsUsed: true,
                 pointsEarned: true,
+                serviceFeeAmount: true,
+                localTaxAmount: true,
+                protectionAmount: true,
                 totalAmount: true,
+                commissionAmount: true,
+                gatewayFeeAmount: true,
+                organizerNetAmount: true,
+                refundedAmount: true,
                 status: true,
                 createdAt: true,
                 expiresAt: true,
@@ -165,6 +173,44 @@ export const adminService = {
         for (const group of statusGroups) {
             orderCounts[group.status] = group._count._all;
         }
+        const totalEvents = await prisma.event.count({ where: { deletedAt: null } });
+        const totalCustomers = await prisma.user.count({
+            where: { role: { name: RoleName.CUSTOMER } },
+        });
+        const pendingEvents = await prisma.event.count({
+            where: { deletedAt: null, status: EventStatus.PENDING_REVIEW },
+        });
+        const pendingPayouts = await prisma.payout.count({
+            where: { status: { in: [PayoutStatus.REQUESTED, PayoutStatus.UNDER_REVIEW] } },
+        });
+        const pendingRefunds = await prisma.refund.count({
+            where: { status: RefundStatus.REQUESTED },
+        });
+        const recentOrders = await prisma.order.findMany({
+            take: 6,
+            orderBy: { createdAt: 'desc' },
+            select: {
+                id: true,
+                orderCode: true,
+                buyerName: true,
+                buyerEmail: true,
+                totalAmount: true,
+                status: true,
+                createdAt: true,
+                paidAt: true,
+                event: { select: { id: true, title: true } },
+                payments: {
+                    select: {
+                        status: true,
+                        paymentType: true,
+                        provider: true,
+                        grossAmount: true,
+                    },
+                    orderBy: { createdAt: 'desc' },
+                    take: 2,
+                },
+            },
+        });
         const eventIds = topEventGroups.map((group) => group.eventId);
         const events = await prisma.event.findMany({
             where: { id: { in: eventIds } },
@@ -194,9 +240,377 @@ export const adminService = {
         return {
             totalRevenue: revenue._sum.totalAmount ?? 0,
             orderCounts,
+            totalOrders: Object.values(orderCounts).reduce((sum, count) => sum + count, 0),
             ticketsSold,
+            totalEvents,
+            totalCustomers,
+            pendingEvents,
+            pendingPayouts,
+            pendingRefunds,
+            recentOrders,
             topEvents,
             revenueTrend,
+        };
+    },
+    async listPayments(input) {
+        const where = {
+            ...(input.status ? { status: input.status } : {}),
+            ...(input.from || input.to
+                ? { createdAt: dateFilter(input.from, input.to) }
+                : {}),
+            ...(input.q
+                ? {
+                    OR: [
+                        { midtransOrderId: { contains: input.q, mode: 'insensitive' } },
+                        { transactionId: { contains: input.q, mode: 'insensitive' } },
+                        { paymentType: { contains: input.q, mode: 'insensitive' } },
+                        {
+                            order: {
+                                is: { orderCode: { contains: input.q, mode: 'insensitive' } },
+                            },
+                        },
+                        {
+                            order: {
+                                is: { buyerName: { contains: input.q, mode: 'insensitive' } },
+                            },
+                        },
+                        {
+                            order: {
+                                is: { buyerEmail: { contains: input.q, mode: 'insensitive' } },
+                            },
+                        },
+                    ],
+                }
+                : {}),
+        };
+        const [items, total, groups] = await Promise.all([
+            prisma.payment.findMany({
+                where,
+                skip: (input.page - 1) * input.limit,
+                take: input.limit,
+                orderBy: { createdAt: 'desc' },
+                select: {
+                    id: true,
+                    orderId: true,
+                    midtransOrderId: true,
+                    transactionId: true,
+                    paymentType: true,
+                    fraudStatus: true,
+                    status: true,
+                    grossAmount: true,
+                    provider: true,
+                    refundedAmount: true,
+                    paidAt: true,
+                    createdAt: true,
+                    updatedAt: true,
+                    order: {
+                        select: {
+                            id: true,
+                            orderCode: true,
+                            buyerName: true,
+                            buyerEmail: true,
+                            totalAmount: true,
+                            status: true,
+                            event: { select: { id: true, title: true } },
+                        },
+                    },
+                    _count: { select: { refunds: true } },
+                },
+            }),
+            prisma.payment.count({ where }),
+            prisma.payment.groupBy({
+                by: ['status'],
+                _count: { _all: true },
+                _sum: { grossAmount: true, refundedAmount: true },
+            }),
+        ]);
+        const statusCounts = Object.fromEntries(Object.values(PaymentStatus).map((status) => [status, 0]));
+        const statusAmounts = Object.fromEntries(Object.values(PaymentStatus).map((status) => [status, 0]));
+        let totalGrossAmount = 0;
+        let totalRefundedAmount = 0;
+        for (const group of groups) {
+            statusCounts[group.status] = group._count._all;
+            statusAmounts[group.status] = group._sum.grossAmount ?? 0;
+            totalGrossAmount += group._sum.grossAmount ?? 0;
+            totalRefundedAmount += group._sum.refundedAmount ?? 0;
+        }
+        return {
+            ...pageResult(items, total, input.page, input.limit),
+            summary: {
+                totalPayments: total,
+                totalGrossAmount,
+                settledAmount: statusAmounts[PaymentStatus.SETTLEMENT],
+                refundedAmount: totalRefundedAmount,
+                statusCounts,
+                statusAmounts,
+            },
+        };
+    },
+    async reports(input) {
+        const paidOrderWhere = {
+            status: OrderStatus.PAID,
+            ...(input.eventId ? { eventId: input.eventId } : {}),
+            ...(input.from || input.to
+                ? { paidAt: dateFilter(input.from, input.to) }
+                : {}),
+        };
+        const refundWhere = {
+            ...(input.eventId ? { eventId: input.eventId } : {}),
+            ...(input.from || input.to
+                ? { createdAt: dateFilter(input.from, input.to) }
+                : {}),
+        };
+        const payoutWhere = {
+            ...(input.eventId ? { eventId: input.eventId } : {}),
+            ...(input.from || input.to
+                ? { createdAt: dateFilter(input.from, input.to) }
+                : {}),
+        };
+        const events = await prisma.event.findMany({
+            where: {
+                deletedAt: null,
+                ...(input.eventId ? { id: input.eventId } : {}),
+            },
+            select: {
+                id: true,
+                title: true,
+                status: true,
+                startAt: true,
+                organizer: { select: { name: true } },
+            },
+            orderBy: { startAt: 'desc' },
+        });
+        const orderAggregate = await prisma.order.aggregate({
+            where: paidOrderWhere,
+            _count: { _all: true },
+            _sum: {
+                subtotal: true,
+                discountAmount: true,
+                serviceFeeAmount: true,
+                localTaxAmount: true,
+                protectionAmount: true,
+                totalAmount: true,
+                commissionAmount: true,
+                gatewayFeeAmount: true,
+                organizerNetAmount: true,
+                refundedAmount: true,
+            },
+        });
+        const orderItems = await prisma.orderItem.findMany({
+            where: { order: paidOrderWhere },
+            select: {
+                quantity: true,
+                order: { select: { eventId: true } },
+            },
+        });
+        const eventGroups = await prisma.order.groupBy({
+            by: ['eventId'],
+            where: paidOrderWhere,
+            _count: { _all: true },
+            _sum: {
+                totalAmount: true,
+                serviceFeeAmount: true,
+                localTaxAmount: true,
+                commissionAmount: true,
+                gatewayFeeAmount: true,
+                organizerNetAmount: true,
+                refundedAmount: true,
+            },
+        });
+        const dailyOrders = await prisma.order.findMany({
+            where: paidOrderWhere,
+            select: {
+                paidAt: true,
+                totalAmount: true,
+                commissionAmount: true,
+                serviceFeeAmount: true,
+            },
+            orderBy: { paidAt: 'asc' },
+        });
+        const refundGroups = await prisma.refund.groupBy({
+            by: ['status'],
+            where: refundWhere,
+            _count: { _all: true },
+            _sum: { amount: true },
+        });
+        const payoutGroups = await prisma.payout.groupBy({
+            by: ['status'],
+            where: payoutWhere,
+            _count: { _all: true },
+            _sum: { netAmount: true },
+        });
+        const ticketsSold = orderItems.reduce((sum, item) => sum + item.quantity, 0);
+        const ticketsByEvent = new Map();
+        for (const item of orderItems) {
+            const eventId = item.order.eventId;
+            ticketsByEvent.set(eventId, (ticketsByEvent.get(eventId) ?? 0) + item.quantity);
+        }
+        const eventGroupMap = new Map(eventGroups.map((group) => [group.eventId, group]));
+        const eventRows = events.map((event) => {
+            const group = eventGroupMap.get(event.id);
+            return {
+                eventId: event.id,
+                title: event.title,
+                status: event.status,
+                startAt: event.startAt,
+                organizerName: event.organizer.name,
+                orders: group?._count._all ?? 0,
+                ticketsSold: ticketsByEvent.get(event.id) ?? 0,
+                grossRevenue: group?._sum.totalAmount ?? 0,
+                serviceFeeAmount: group?._sum.serviceFeeAmount ?? 0,
+                localTaxAmount: group?._sum.localTaxAmount ?? 0,
+                commissionAmount: group?._sum.commissionAmount ?? 0,
+                gatewayFeeAmount: group?._sum.gatewayFeeAmount ?? 0,
+                organizerNetAmount: group?._sum.organizerNetAmount ?? 0,
+                refundedOrderAmount: group?._sum.refundedAmount ?? 0,
+            };
+        }).sort((a, b) => b.grossRevenue - a.grossRevenue || a.title.localeCompare(b.title));
+        const trendByDate = new Map();
+        for (const order of dailyOrders) {
+            if (!order.paidAt) continue;
+            const key = order.paidAt.toISOString().slice(0, 10);
+            const current = trendByDate.get(key) ?? { date: key, revenue: 0, orders: 0, commissionAmount: 0, serviceFeeAmount: 0 };
+            current.revenue += order.totalAmount;
+            current.orders += 1;
+            current.commissionAmount += order.commissionAmount;
+            current.serviceFeeAmount += order.serviceFeeAmount;
+            trendByDate.set(key, current);
+        }
+        let dailyTrend = [...trendByDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+        if (input.from && input.to) {
+            const rangeStart = new Date(input.from);
+            rangeStart.setUTCHours(0, 0, 0, 0);
+            const rangeEnd = new Date(input.to);
+            rangeEnd.setUTCHours(0, 0, 0, 0);
+            const dayCount = Math.floor((rangeEnd.getTime() - rangeStart.getTime()) / 86_400_000) + 1;
+            if (dayCount > 0 && dayCount <= 92) {
+                dailyTrend = Array.from({ length: dayCount }, (_, index) => {
+                    const date = new Date(rangeStart);
+                    date.setUTCDate(rangeStart.getUTCDate() + index);
+                    const key = date.toISOString().slice(0, 10);
+                    return trendByDate.get(key) ?? {
+                        date: key,
+                        revenue: 0,
+                        orders: 0,
+                        commissionAmount: 0,
+                        serviceFeeAmount: 0,
+                    };
+                });
+            }
+        }
+        const refundByStatus = Object.fromEntries(Object.values(RefundStatus).map((status) => [status, { count: 0, amount: 0 }]));
+        for (const group of refundGroups) {
+            refundByStatus[group.status] = {
+                count: group._count._all,
+                amount: group._sum.amount ?? 0,
+            };
+        }
+        const payoutByStatus = Object.fromEntries(Object.values(PayoutStatus).map((status) => [status, { count: 0, amount: 0 }]));
+        for (const group of payoutGroups) {
+            payoutByStatus[group.status] = {
+                count: group._count._all,
+                amount: group._sum.netAmount ?? 0,
+            };
+        }
+        const refundTotalAmount = Object.values(refundByStatus).reduce((sum, item) => sum + item.amount, 0);
+        const refundPending = [RefundStatus.REQUESTED, RefundStatus.APPROVED, RefundStatus.PROCESSING]
+            .reduce((sum, status) => sum + refundByStatus[status].count, 0);
+        const payoutTotalNetAmount = Object.values(payoutByStatus).reduce((sum, item) => sum + item.amount, 0);
+        const payoutPending = [PayoutStatus.REQUESTED, PayoutStatus.UNDER_REVIEW, PayoutStatus.APPROVED, PayoutStatus.PROCESSING]
+            .reduce((sum, status) => ({
+                count: sum.count + payoutByStatus[status].count,
+                amount: sum.amount + payoutByStatus[status].amount,
+            }), { count: 0, amount: 0 });
+        const orderSums = orderAggregate._sum;
+        const serviceFeeAmount = orderSums.serviceFeeAmount ?? 0;
+        const commissionAmount = orderSums.commissionAmount ?? 0;
+        return {
+            range: {
+                from: input.from ? input.from.toISOString() : null,
+                to: input.to ? input.to.toISOString() : null,
+                eventId: input.eventId ?? null,
+            },
+            summary: {
+                paidOrders: orderAggregate._count._all,
+                ticketsSold,
+                grossRevenue: orderSums.totalAmount ?? 0,
+                subtotal: orderSums.subtotal ?? 0,
+                discountAmount: orderSums.discountAmount ?? 0,
+                serviceFeeAmount,
+                localTaxAmount: orderSums.localTaxAmount ?? 0,
+                protectionAmount: orderSums.protectionAmount ?? 0,
+                commissionAmount,
+                gatewayFeeAmount: orderSums.gatewayFeeAmount ?? 0,
+                organizerNetAmount: orderSums.organizerNetAmount ?? 0,
+                refundedOrderAmount: orderSums.refundedAmount ?? 0,
+                platformRevenue: commissionAmount + serviceFeeAmount,
+            },
+            refunds: {
+                totalAmount: refundTotalAmount,
+                completedAmount: refundByStatus[RefundStatus.COMPLETED].amount,
+                pendingCount: refundPending,
+                totalCount: Object.values(refundByStatus).reduce((sum, item) => sum + item.count, 0),
+                byStatus: refundByStatus,
+            },
+            payouts: {
+                totalNetAmount: payoutTotalNetAmount,
+                paidAmount: payoutByStatus[PayoutStatus.PAID].amount,
+                pendingAmount: payoutPending.amount,
+                pendingCount: payoutPending.count,
+                totalCount: Object.values(payoutByStatus).reduce((sum, item) => sum + item.count, 0),
+                byStatus: payoutByStatus,
+            },
+            events: eventRows,
+            dailyTrend,
+        };
+    },
+    async systemInfo() {
+        let databaseStatus = 'up';
+        try {
+            await prisma.$queryRaw `SELECT 1`;
+        }
+        catch {
+            databaseStatus = 'down';
+        }
+        const totalUsers = await prisma.user.count();
+        const totalEvents = await prisma.event.count({ where: { deletedAt: null } });
+        const totalOrders = await prisma.order.count();
+        const totalPayments = await prisma.payment.count();
+        const paymentGatewayConfigured = Boolean(env.MIDTRANS_SERVER_KEY && env.MIDTRANS_CLIENT_KEY);
+        const emailConfigured = Boolean(env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASS);
+        return {
+            application: {
+                name: 'EventTixx',
+                version: process.env.npm_package_version ?? '1.0.0',
+                environment: env.NODE_ENV,
+                timezone: 'Asia/Jakarta',
+                apiPrefix: '/api/v1',
+                appUrl: env.APP_URL,
+            },
+            database: {
+                provider: 'PostgreSQL',
+                status: databaseStatus,
+            },
+            paymentGateway: {
+                provider: 'MIDTRANS',
+                environment: env.MIDTRANS_IS_PRODUCTION ? 'production' : 'sandbox',
+                configured: paymentGatewayConfigured,
+                serverKeyConfigured: Boolean(env.MIDTRANS_SERVER_KEY),
+                clientKeyConfigured: Boolean(env.MIDTRANS_CLIENT_KEY),
+                webhookPath: '/api/v1/payments/midtrans/notification',
+            },
+            email: {
+                configured: emailConfigured,
+                from: env.MAIL_FROM,
+                host: env.SMTP_HOST ?? null,
+                port: env.SMTP_PORT,
+            },
+            counts: {
+                users: totalUsers,
+                events: totalEvents,
+                orders: totalOrders,
+                payments: totalPayments,
+            },
         };
     },
     async listEmailLogs(input) {
