@@ -166,7 +166,7 @@ const createOrderTransaction = async (actor, input, orderCode, accessToken) => p
             now >= voucher.endAt ||
             (voucher.quota !== null && voucher.used >= voucher.quota) ||
             (voucher.eventId !== null && voucher.eventId !== input.eventId)) {
-            throw new AppError('VOUCHER_UNAVAILABLE', 'Voucher tidak tersedia atau tidak berlaku untuk event ini', 400);
+            throw new AppError('VOUCHER_UNAVAILABLE', 'Voucher tidak tersedia', 400);
         }
         if (voucher.memberOnly && !member) {
             throw new AppError('MEMBER_VOUCHER_REQUIRED', 'Voucher ini hanya dapat digunakan oleh member', 400);

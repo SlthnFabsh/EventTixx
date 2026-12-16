@@ -19,14 +19,11 @@ import {
   type AuthUser,
 } from './auth-session'
 
-const buildSyncedUser = (profile: AuthProfile): AuthUser => {
-  const currentUser = getStoredUser()
-  return {
-    ...(currentUser ?? profile.user),
-    permissions: profile.permissions,
-    organizer: profile.organizer,
-  }
-}
+const buildSyncedUser = (profile: AuthProfile): AuthUser => ({
+  ...profile.user,
+  permissions: profile.permissions,
+  organizer: profile.organizer,
+})
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(() => getStoredUser())

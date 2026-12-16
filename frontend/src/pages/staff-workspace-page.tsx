@@ -679,7 +679,7 @@ function EventManagerWorkspace({ data, loading, error, onReload }: EventManagerW
   const [voucherCode, setVoucherCode] = useState('')
   const [voucherEventId, setVoucherEventId] = useState('')
   const [discountType, setDiscountType] = useState<'PERCENT' | 'FIXED'>('PERCENT')
-  const [discountValue, setDiscountValue] = useState('10')
+  const [discountValue, setDiscountValue] = useState('')
   const [voucherStartAt, setVoucherStartAt] = useState('')
   const [voucherEndAt, setVoucherEndAt] = useState('')
   const [categoryEventId, setCategoryEventId] = useState('')
@@ -720,22 +720,55 @@ function EventManagerWorkspace({ data, loading, error, onReload }: EventManagerW
 
   const createVoucher = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    const failValidation = (message: string) => {
+      setActionError(message)
+      setNotice('')
+    }
+
+    const trimmedCode = voucherCode.trim()
+    if (!trimmedCode) return failValidation('Kode voucher wajib diisi.')
+    if (trimmedCode.length < 3) return failValidation('Kode voucher minimal 3 karakter.')
+    if (trimmedCode.length > 32) return failValidation('Kode voucher maksimal 32 karakter.')
+    if (!/^[A-Za-z0-9_-]+$/.test(trimmedCode)) {
+      return failValidation('Kode voucher hanya boleh berisi huruf, angka, tanda hubung, atau garis bawah.')
+    }
+    if (!activeVoucherEventId) return failValidation('Event wajib dipilih.')
+    if (!discountType) return failValidation('Jenis diskon wajib dipilih.')
+    if (!discountValue.trim()) return failValidation('Nilai diskon wajib diisi.')
+    const parsedDiscount = Number(discountValue)
+    if (!Number.isFinite(parsedDiscount) || parsedDiscount < 1) {
+      return failValidation('Nilai diskon minimal 1.')
+    }
+    if (discountType === 'PERCENT' && parsedDiscount > 100) {
+      return failValidation('Nilai diskon persentase maksimal 100%.')
+    }
+    if (!voucherStartAt) return failValidation('Tanggal mulai wajib diisi.')
+    if (!voucherEndAt) return failValidation('Tanggal berakhir wajib diisi.')
+    const startDate = new Date(voucherStartAt)
+    const endDate = new Date(voucherEndAt)
+    if (Number.isNaN(startDate.getTime())) return failValidation('Tanggal mulai tidak valid.')
+    if (Number.isNaN(endDate.getTime())) return failValidation('Tanggal berakhir tidak valid.')
+    if (endDate <= startDate) return failValidation('Waktu berakhir harus setelah waktu mulai.')
+
     setSaving(true)
     setActionError('')
     setNotice('')
     try {
       await apiClient.post('/manage/vouchers', {
-        code: voucherCode,
+        code: trimmedCode,
         eventId: activeVoucherEventId,
         discountType,
-        discountValue: Number(discountValue),
-        startAt: new Date(voucherStartAt).toISOString(),
-        endAt: new Date(voucherEndAt).toISOString(),
+        discountValue: parsedDiscount,
+        startAt: startDate.toISOString(),
+        endAt: endDate.toISOString(),
         isActive: true,
         memberOnly: false,
         minPurchase: 0,
       })
       setVoucherCode('')
+      setDiscountValue('')
+      setVoucherStartAt('')
+      setVoucherEndAt('')
       setNotice('Voucher berhasil dibuat.')
       onReload()
     } catch (cause) {
@@ -962,20 +995,120 @@ function EventManagerWorkspace({ data, loading, error, onReload }: EventManagerW
             </div>
             {events.length > 0 ? (
               <form className="workspace-form-grid" onSubmit={createVoucher}>
-                <label>Kode voucher<input value={voucherCode} onChange={(event) => setVoucherCode(event.target.value)} minLength={3} maxLength={32} required /></label>
+                <label>Kode voucher
+                  <input
+                    value={voucherCode}
+                    onChange={(event) => {
+                      setVoucherCode(event.target.value)
+                      event.currentTarget.setCustomValidity('')
+                    }}
+                    onInvalid={(event) => {
+                      const input = event.currentTarget
+                      if (input.validity.valueMissing) {
+                        input.setCustomValidity('Kode voucher wajib diisi.')
+                      } else if (input.validity.tooShort) {
+                        input.setCustomValidity('Kode voucher minimal 3 karakter.')
+                      } else if (input.validity.patternMismatch) {
+                        input.setCustomValidity('Kode voucher hanya boleh berisi huruf, angka, tanda hubung, atau garis bawah.')
+                      } else {
+                        input.setCustomValidity('')
+                      }
+                    }}
+                    minLength={3}
+                    maxLength={32}
+                    pattern="[A-Za-z0-9_-]+"
+                    title="Kode voucher 3 sampai 32 karakter, hanya huruf, angka, tanda hubung, atau garis bawah."
+                    required
+                  />
+                </label>
                 <label>Event
-                  <select value={activeVoucherEventId} onChange={(event) => setVoucherEventId(event.target.value)} required>
+                  <select
+                    value={activeVoucherEventId}
+                    onChange={(event) => {
+                      setVoucherEventId(event.target.value)
+                      event.currentTarget.setCustomValidity('')
+                    }}
+                    onInvalid={(event) => {
+                      event.currentTarget.setCustomValidity('Event wajib dipilih.')
+                    }}
+                    required
+                  >
                     {events.map((event) => <option key={event.id} value={event.id}>{event.title}</option>)}
                   </select>
                 </label>
                 <label>Jenis diskon
-                  <select value={discountType} onChange={(event) => setDiscountType(event.target.value as typeof discountType)}>
+                  <select
+                    value={discountType}
+                    onChange={(event) => {
+                      setDiscountType(event.target.value as typeof discountType)
+                      setDiscountValue('')
+                    }}
+                    required
+                  >
                     <option value="PERCENT">Persentase</option><option value="FIXED">Nominal rupiah</option>
                   </select>
                 </label>
-                <label>Nilai diskon<input type="number" min={1} max={discountType === 'PERCENT' ? 100 : undefined} value={discountValue} onChange={(event) => setDiscountValue(event.target.value)} required /></label>
-                <label>Mulai<input type="datetime-local" value={voucherStartAt} onChange={(event) => setVoucherStartAt(event.target.value)} required /></label>
-                <label>Berakhir<input type="datetime-local" value={voucherEndAt} onChange={(event) => setVoucherEndAt(event.target.value)} required /></label>
+                <label>
+                  {discountType === 'PERCENT' ? 'Nilai diskon (%)' : 'Nilai diskon (Rp)'}
+                  <input
+                    type="number"
+                    min={1}
+                    max={discountType === 'PERCENT' ? 100 : undefined}
+                    placeholder={discountType === 'PERCENT' ? 'Contoh: 10' : 'Contoh: 10000'}
+                    value={discountValue}
+                    onChange={(event) => {
+                      setDiscountValue(event.target.value)
+                      event.currentTarget.setCustomValidity('')
+                    }}
+                    onInvalid={(event) => {
+                      const input = event.currentTarget
+                      if (input.validity.valueMissing) {
+                        input.setCustomValidity('Nilai diskon wajib diisi.')
+                      } else if (input.validity.rangeUnderflow) {
+                        input.setCustomValidity('Nilai diskon minimal 1.')
+                      } else if (input.validity.rangeOverflow) {
+                        input.setCustomValidity('Nilai diskon persentase maksimal 100%.')
+                      } else {
+                        input.setCustomValidity('')
+                      }
+                    }}
+                    required
+                  />
+                </label>
+                <label>Mulai
+                  <input
+                    type="datetime-local"
+                    value={voucherStartAt}
+                    onChange={(event) => {
+                      setVoucherStartAt(event.target.value)
+                      event.currentTarget.setCustomValidity('')
+                    }}
+                    onInvalid={(event) => {
+                      const input = event.currentTarget
+                      input.setCustomValidity(
+                        input.validity.valueMissing ? 'Tanggal mulai wajib diisi.' : 'Tanggal mulai tidak valid.',
+                      )
+                    }}
+                    required
+                  />
+                </label>
+                <label>Berakhir
+                  <input
+                    type="datetime-local"
+                    value={voucherEndAt}
+                    onChange={(event) => {
+                      setVoucherEndAt(event.target.value)
+                      event.currentTarget.setCustomValidity('')
+                    }}
+                    onInvalid={(event) => {
+                      const input = event.currentTarget
+                      input.setCustomValidity(
+                        input.validity.valueMissing ? 'Tanggal berakhir wajib diisi.' : 'Tanggal berakhir tidak valid.',
+                      )
+                    }}
+                    required
+                  />
+                </label>
                 <button className="workspace-button workspace-button-primary" type="submit" disabled={saving}>{saving ? 'Membuat voucher...' : 'Buat voucher'}</button>
               </form>
             ) : (

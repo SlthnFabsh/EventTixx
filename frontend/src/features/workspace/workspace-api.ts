@@ -35,11 +35,6 @@ export const formatDateOnly = (value: string) =>
 export const formatBps = (bps: number) =>
   `${new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(bps / 100)}%`
 
-export const maskAccountNumber = (accountNumber: string) => {
-  if (accountNumber.length <= 4) return accountNumber
-  return `••••${accountNumber.slice(-4)}`
-}
-
 export const statusLabel = (status: string) => {
   const labels: Record<string, string> = {
     PENDING: 'Menunggu',

@@ -6,7 +6,7 @@ import { useAuth } from '../../features/auth/auth-hook'
 import { hasPermission } from '../../features/auth/auth-session'
 import type { AdminOrganizer, BankAccount, OrganizerStatus, PageResult } from '../../features/workspace/types'
 import { useApiQuery } from '../../features/workspace/use-api-query'
-import { formatDate, maskAccountNumber, patchData } from '../../features/workspace/workspace-api'
+import { formatDate, patchData } from '../../features/workspace/workspace-api'
 
 const statusFilters: { value: string; label: string }[] = [
   { value: '', label: 'Semua status' },
@@ -210,7 +210,7 @@ export function AdminOrganizersPage() {
                     {(detail.bankAccounts ?? []).map((account) => (
                       <tr key={account.id}>
                         <td>{account.bankName}<small>{account.bankCode}</small></td>
-                        <td>{maskAccountNumber(account.accountNumber)}</td>
+                        <td>{account.accountNumber}</td>
                         <td>{account.accountHolderName}</td>
                         <td><StatusPill status={account.status} /></td>
                         <td>{account.isPrimary ? 'Ya' : '—'}</td>

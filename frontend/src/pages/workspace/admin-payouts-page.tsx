@@ -6,7 +6,7 @@ import { useAuth } from '../../features/auth/auth-hook'
 import { hasPermission } from '../../features/auth/auth-session'
 import type { PageResult, PayoutSummary } from '../../features/workspace/types'
 import { useApiQuery } from '../../features/workspace/use-api-query'
-import { formatCurrency, formatDate, maskAccountNumber, postData } from '../../features/workspace/workspace-api'
+import { formatCurrency, formatDate, postData } from '../../features/workspace/workspace-api'
 
 const statusFilters = [
   { value: 'REQUESTED', label: 'Diajukan' },
@@ -190,7 +190,7 @@ export function AdminPayoutsPage() {
                 <div><span>Refund</span><strong>{formatCurrency(detail.refundTotal)}</strong></div>
                 <div><span>Jumlah transfer</span><strong>{formatCurrency(detail.netAmount)}</strong></div>
                 <div><span>Diajukan</span><strong>{formatDate(detail.createdAt)}</strong></div>
-                <div><span>Rekening</span><strong>{detail.bankAccount.bankName} {maskAccountNumber(detail.bankAccount.accountNumber)}</strong></div>
+                <div><span>Rekening</span><strong>{detail.bankAccount.bankName} {detail.bankAccount.accountNumber}</strong></div>
                 <div><span>Pemilik rekening</span><strong>{detail.bankAccount.accountHolderName ?? '—'}</strong></div>
                 <div><span>Referensi transfer</span><strong>{detail.providerRef ?? '—'}</strong></div>
               </DetailGrid>
