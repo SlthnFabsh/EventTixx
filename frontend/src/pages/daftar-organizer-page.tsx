@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { getErrorMessage } from '../api/client'
 import { Modal } from '../components/modal'
 import { applyOrganizer } from '../features/auth/auth-api'
@@ -71,8 +71,12 @@ function TermsContent() {
 
 export function DaftarOrganizerPage() {
   const { user, syncProfile } = useAuth()
+  const location = useLocation()
   const navigate = useNavigate()
-  const [organizerName, setOrganizerName] = useState('')
+  const locationState = location.state as { organizationName?: string } | null
+  const [organizerName, setOrganizerName] = useState(
+    typeof locationState?.organizationName === 'string' ? locationState.organizationName : '',
+  )
   const [organizerPhone, setOrganizerPhone] = useState('')
   const [acceptedTerms, setAcceptedTerms] = useState(false)
   const [termsOpen, setTermsOpen] = useState(false)
