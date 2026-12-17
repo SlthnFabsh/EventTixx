@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { apiClient, getErrorMessage } from '../../api/client'
+import { PayoutProofImage } from '../../components/payout-proof-image'
 import {
   DataState,
   DetailGrid,
@@ -331,6 +332,7 @@ export function OrganizerFinancePage() {
                       <th className={thClass}>Jumlah</th>
                       <th className={thClass}>Status</th>
                       <th className={thClass}>Diajukan</th>
+                      <th className={thClass}>Bukti transfer</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -345,10 +347,15 @@ export function OrganizerFinancePage() {
                         <td className={tdClass}>{formatCurrency(payout.netAmount)}</td>
                         <td className={tdClass}><StatusPill status={payout.status} /></td>
                         <td className={tdClass}>{formatDate(payout.createdAt)}</td>
+                        <td className={tdClass}>
+                          {payout.status === 'PAID' && payout.hasTransferProof
+                            ? <PayoutProofImage endpoint={`/manage/finance/payouts/${payout.id}/transfer-proof`} />
+                            : '—'}
+                        </td>
                       </tr>
                     ))}
                     {payouts.length === 0 && (
-                      <tr><td className={tdClass} colSpan={6}>Belum ada pencairan.</td></tr>
+                      <tr><td className={tdClass} colSpan={7}>Belum ada pencairan.</td></tr>
                     )}
                   </tbody>
                 </table>

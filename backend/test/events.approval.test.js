@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BankAccountStatus, CommissionScope, EventStatus, OrganizerStatus, RoleName, UserStatus, } from '@prisma/client';
 import { prisma } from '../src/lib/prisma.js';
+import { updateEventSchema } from '../src/modules/events/events.schemas.js';
 import { eventsService } from '../src/services/events.service.js';
 import { AppError } from '../src/utils/app-error.js';
 const manager = {
@@ -32,6 +33,11 @@ const replaceMethod = (target, name, value) => {
             Reflect.deleteProperty(target, name);
     };
 };
+test('status-only event updates do not reset Gate account count to its create default', () => {
+    assert.deepEqual(updateEventSchema.parse({ status: EventStatus.ONGOING }), {
+        status: EventStatus.ONGOING,
+    });
+});
 const draftEvent = {
     id: eventId,
     organizerId,

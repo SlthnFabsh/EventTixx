@@ -41,6 +41,7 @@ export const createEventSchema = z
 export const updateEventSchema = z
     .object({
     ...eventFields,
+    gateAccountCount: z.number().int().min(0).max(1000).optional(),
     status: eventStatusSchema,
 })
     .partial()

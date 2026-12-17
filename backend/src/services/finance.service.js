@@ -183,6 +183,16 @@ const payoutInclude = {
         },
     },
 };
+const withTransferProofAvailability = (payout) => {
+    if (!payout) {
+        return payout;
+    }
+    const { transferProofFilename, ...publicPayout } = payout;
+    return {
+        ...publicPayout,
+        hasTransferProof: Boolean(transferProofFilename),
+    };
+};
 export const financeService = {
     async recordOrderSettlement(tx, order, options = {}) {
         const existing = await tx.commissionTransaction.findUnique({
@@ -349,6 +359,7 @@ export const financeService = {
                 approvedAt: true,
                 processedAt: true,
                 providerRef: true,
+                transferProofFilename: true,
                 notes: true,
                 event: { select: { id: true, title: true, status: true } },
                 bankAccount: {
@@ -356,7 +367,18 @@ export const financeService = {
                 },
             },
         });
-        return { items };
+        return { items: items.map(withTransferProofAvailability) };
+    },
+    async getOrganizerPayoutProof(actor, payoutId) {
+        const membership = await requireOrganizerMembership(actor, FINANCE_ROLES);
+        const payout = await prisma.payout.findFirst({
+            where: { id: payoutId, organizerId: membership.organizerId },
+            select: { transferProofFilename: true },
+        });
+        if (!payout?.transferProofFilename) {
+            throw new AppError('PAYOUT_PROOF_NOT_FOUND', 'Bukti transfer tidak ditemukan', 404);
+        }
+        return payout.transferProofFilename;
     },
     async requestPayout(actor, input) {
         const membership = await requireOrganizerMembership(actor, FINANCE_ROLES);
@@ -400,10 +422,10 @@ export const financeService = {
                         },
                     },
                 });
-                return tx.payout.findUnique({
+                return withTransferProofAvailability(await tx.payout.findUnique({
                     where: { id: payout.id },
                     include: payoutInclude,
-                });
+                }));
             });
         }
         catch (error) {
@@ -441,6 +463,7 @@ export const financeService = {
                     approvedAt: true,
                     processedAt: true,
                     providerRef: true,
+                    transferProofFilename: true,
                     event: { select: { id: true, title: true, status: true } },
                     organizer: { select: { id: true, name: true, slug: true } },
                     _count: { select: { allocations: true } },
@@ -449,7 +472,7 @@ export const financeService = {
             prisma.payout.count({ where }),
         ]);
         return {
-            items,
+            items: items.map(withTransferProofAvailability),
             pagination: {
                 page: input.page,
                 limit: input.limit,
@@ -486,7 +509,17 @@ export const financeService = {
         if (!payout) {
             throw new AppError('PAYOUT_NOT_FOUND', 'Pencairan tidak ditemukan', 404);
         }
-        return payout;
+        return withTransferProofAvailability(payout);
+    },
+    async getAdminPayoutProof(payoutId) {
+        const payout = await prisma.payout.findUnique({
+            where: { id: payoutId },
+            select: { transferProofFilename: true },
+        });
+        if (!payout?.transferProofFilename) {
+            throw new AppError('PAYOUT_PROOF_NOT_FOUND', 'Bukti transfer tidak ditemukan', 404);
+        }
+        return payout.transferProofFilename;
     },
     async approvePayout(actor, payoutId) {
         return prisma.$transaction(async (tx) => {
@@ -530,7 +563,7 @@ export const financeService = {
                     metadata: { payoutCode: payout.payoutCode, netAmount: payout.netAmount },
                 },
             });
-            return tx.payout.findUnique({ where: { id: payoutId }, include: payoutInclude });
+            return withTransferProofAvailability(await tx.payout.findUnique({ where: { id: payoutId }, include: payoutInclude }));
         });
     },
     async rejectPayout(actor, payoutId, reason) {
@@ -571,10 +604,13 @@ export const financeService = {
                     },
                 },
             });
-            return tx.payout.findUnique({ where: { id: payoutId }, include: payoutInclude });
+            return withTransferProofAvailability(await tx.payout.findUnique({ where: { id: payoutId }, include: payoutInclude }));
         });
     },
     async markPayoutPaid(actor, payoutId, input) {
+        if (!input.transferProofFilename) {
+            throw new AppError('PAYOUT_PROOF_REQUIRED', 'Foto bukti transfer wajib diunggah sebelum pencairan ditandai lunas', 400);
+        }
         return prisma.$transaction(async (tx) => {
             const payout = await tx.payout.findUnique({
                 where: { id: payoutId },
@@ -605,6 +641,7 @@ export const financeService = {
                     processedAt: new Date(),
                     provider: 'MANUAL_TRANSFER',
                     providerRef: input.providerRef,
+                    transferProofFilename: input.transferProofFilename,
                     ...(input.notes !== undefined ? { notes: input.notes } : {}),
                 },
             });
@@ -635,7 +672,7 @@ export const financeService = {
                     },
                 },
             });
-            return tx.payout.findUnique({ where: { id: payoutId }, include: payoutInclude });
+            return withTransferProofAvailability(await tx.payout.findUnique({ where: { id: payoutId }, include: payoutInclude }));
         });
     },
 };
