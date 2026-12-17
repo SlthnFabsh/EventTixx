@@ -23,7 +23,15 @@ const handleError = (error, req, res) => {
     }
     if (error instanceof multer.MulterError) {
         if (error.code === 'LIMIT_FILE_SIZE') {
+            if (error.field === 'proof') {
+                fail(res, 'PAYOUT_PROOF_TOO_LARGE', 'Ukuran bukti transfer maksimal 5 MB', 400);
+                return;
+            }
             fail(res, 'POSTER_TOO_LARGE', 'Ukuran poster maksimal 2 MB', 400);
+            return;
+        }
+        if (error.field === 'proof') {
+            fail(res, 'PAYOUT_PROOF_UPLOAD_ERROR', 'Unggahan bukti transfer gagal diproses', 400);
             return;
         }
         fail(res, 'UPLOAD_ERROR', 'Unggahan poster gagal diproses', 400);
