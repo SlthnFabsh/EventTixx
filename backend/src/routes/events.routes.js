@@ -5,7 +5,7 @@ import { posterUpload } from '../middlewares/upload.js';
 import { asyncHandler } from '../utils/async-handler.js';
 import { eventsController } from '../controller/events.controller.js';
 import { eventActivationController } from '../controller/event-activation.controller.js';
-import { assignStaffSchema, createCategorySchema, createEventSchema, eventCategoryParamsSchema, eventIdParamsSchema, eventStaffParamsSchema, updateCategorySchema, updateEventSchema, } from '../modules/events/events.schemas.js';
+import { assignStaffSchema, createCategorySchema, createEventSchema, eventCategoryParamsSchema, eventIdParamsSchema, eventQuotaChangeSchema, eventStaffParamsSchema, updateCategorySchema, updateEventSchema, } from '../modules/events/events.schemas.js';
 export const eventsManagementRouter = Router();
 eventsManagementRouter.use(authenticate);
 eventsManagementRouter.get('/', authorize('event.create'), asyncHandler(eventsController.list));
