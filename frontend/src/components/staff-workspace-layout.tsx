@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../features/auth/auth-hook'
 import { hasPermission } from '../features/auth/auth-session'
@@ -10,41 +10,233 @@ const roleTitles: Record<string, string> = {
   GATE_OFFICER: 'Gate Officer',
 }
 
-type NavItem = { label: string; href: string; permissions?: string[]; group?: string }
+type IconName =
+  | 'dashboard'
+  | 'users'
+  | 'calendar'
+  | 'shieldCheck'
+  | 'receipt'
+  | 'card'
+  | 'banknote'
+  | 'refund'
+  | 'percent'
+  | 'clipboardCheck'
+  | 'barChart'
+  | 'settings'
+  | 'audit'
+  | 'calendarPlus'
+  | 'bag'
+  | 'gate'
+  | 'lineChart'
+  | 'document'
+  | 'user'
+  | 'lock'
+  | 'ticket'
+  | 'wallet'
+  | 'folder'
+
+const navIcons: Record<IconName, ReactNode> = {
+  dashboard: (
+    <>
+      <rect x="3" y="3" width="7" height="7" rx="1.5" />
+      <rect x="14" y="3" width="7" height="7" rx="1.5" />
+      <rect x="3" y="14" width="7" height="7" rx="1.5" />
+      <rect x="14" y="14" width="7" height="7" rx="1.5" />
+    </>
+  ),
+  users: (
+    <>
+      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+      <circle cx="9" cy="7" r="4" />
+      <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+    </>
+  ),
+  calendar: (
+    <>
+      <rect x="3" y="5" width="18" height="16" rx="2" />
+      <path d="M16 3v4M8 3v4M3 11h18" />
+    </>
+  ),
+  shieldCheck: (
+    <>
+      <path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6l-7-3z" />
+      <path d="m9 12 2 2 4-4" />
+    </>
+  ),
+  receipt: (
+    <>
+      <path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z" />
+      <path d="M9 8h6M9 12h6" />
+    </>
+  ),
+  card: (
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="M3 10h18" />
+    </>
+  ),
+  banknote: (
+    <>
+      <rect x="3" y="6" width="18" height="12" rx="2" />
+      <circle cx="12" cy="12" r="2.5" />
+      <path d="M7 12h.01M17 12h.01" />
+    </>
+  ),
+  refund: (
+    <>
+      <path d="M3 12a9 9 0 1 0 3-6.7" />
+      <path d="M3 4v5h5" />
+    </>
+  ),
+  percent: (
+    <>
+      <path d="M19 5 5 19" />
+      <circle cx="7" cy="7" r="2.5" />
+      <circle cx="17" cy="17" r="2.5" />
+    </>
+  ),
+  clipboardCheck: (
+    <>
+      <rect x="5" y="4" width="14" height="17" rx="2" />
+      <path d="M9 4V3h6v1" />
+      <path d="m9 13 2 2 4-4" />
+    </>
+  ),
+  barChart: (
+    <>
+      <path d="M4 20h16" />
+      <path d="M7 20v-6M12 20V8M17 20v-9" />
+    </>
+  ),
+  settings: (
+    <>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" />
+    </>
+  ),
+  audit: (
+    <>
+      <path d="M8 6h13M8 12h13M8 18h13" />
+      <path d="M3 6h.01M3 12h.01M3 18h.01" />
+    </>
+  ),
+  calendarPlus: (
+    <>
+      <rect x="3" y="5" width="18" height="16" rx="2" />
+      <path d="M16 3v4M8 3v4M3 11h18M12 14v5M9.5 16.5h5" />
+    </>
+  ),
+  bag: (
+    <>
+      <path d="M6 8h12l1 13H5L6 8z" />
+      <path d="M9 8a3 3 0 0 1 6 0" />
+    </>
+  ),
+  gate: (
+    <>
+      <path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3" />
+      <path d="M7 12h10" />
+    </>
+  ),
+  lineChart: (
+    <>
+      <path d="M4 19h16" />
+      <path d="m5 15 4-4 3 3 6-7" />
+    </>
+  ),
+  document: (
+    <>
+      <path d="M7 3h7l5 5v13H7z" />
+      <path d="M14 3v5h5M10 13h6M10 17h6" />
+    </>
+  ),
+  user: (
+    <>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21a8 8 0 0 1 16 0" />
+    </>
+  ),
+  lock: (
+    <>
+      <rect x="5" y="11" width="14" height="10" rx="2" />
+      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+    </>
+  ),
+  ticket: (
+    <>
+      <path d="M4 8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4V8z" />
+      <path d="M10 9v6" />
+    </>
+  ),
+  wallet: (
+    <>
+      <path d="M4 7a2 2 0 0 1 2-2h12v4" />
+      <rect x="4" y="7" width="17" height="12" rx="2" />
+      <path d="M16 13h2" />
+    </>
+  ),
+  folder: <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" />,
+}
+
+function NavIcon({ name, className }: { name: IconName; className?: string }) {
+  return (
+    <svg
+      className={cn('h-5 w-5 shrink-0', className)}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {navIcons[name]}
+    </svg>
+  )
+}
+
+const navGroupIcons: Record<string, IconName> = {
+  Keuangan: 'wallet',
+  Sistem: 'settings',
+  Akun: 'user',
+}
+
+type NavItem = { label: string; href: string; icon: IconName; permissions?: string[]; group?: string }
 
 const navigation: Record<string, NavItem[]> = {
   SUPER_ADMIN: [
-    { group: 'Operasional', label: 'Dashboard', href: '/workspace', permissions: ['report.view_all'] },
-    { label: 'User Management', href: '/workspace/users', permissions: ['user.manage'] },
-    { label: 'Event Management', href: '/workspace/events', permissions: ['event.approve'] },
-    { label: 'Verifikasi Organizer', href: '/workspace/admin/organizers', permissions: ['organizer.view_all'] },
-    { group: 'Keuangan', label: 'Transaction', href: '/workspace/transactions', permissions: ['order.view_all'] },
-    { label: 'Payment Management', href: '/workspace/payments', permissions: ['order.view_all'] },
-    { label: 'Settlement', href: '/workspace/settlements', permissions: ['payout.approve'] },
-    { label: 'Refund Management', href: '/workspace/refunds', permissions: ['refund.approve'] },
-    { label: 'Platform Fee', href: '/workspace/platform-fee', permissions: ['commission.manage'] },
-    { label: 'Aktivasi Event', href: '/workspace/event-activation', permissions: ['report.view_all'] },
-    { label: 'Reports', href: '/workspace/reports', permissions: ['report.view_all'] },
-    { group: 'Sistem', label: 'Settings', href: '/workspace/settings', permissions: ['report.view_all'] },
-    { label: 'Audit Logs', href: '/workspace/audit-logs', permissions: ['audit_log.view'] },
+    { group: 'Operasional', label: 'Dashboard', href: '/workspace', icon: 'dashboard', permissions: ['report.view_all'] },
+    { group: 'Operasional', label: 'Pengguna', href: '/workspace/users', icon: 'users', permissions: ['user.manage'] },
+    { group: 'Operasional', label: 'Event', href: '/workspace/events', icon: 'calendar', permissions: ['event.approve'] },
+    { group: 'Operasional', label: 'Organizer', href: '/workspace/admin/organizers', icon: 'shieldCheck', permissions: ['organizer.view_all'] },
+    { group: 'Keuangan', label: 'Transaksi', href: '/workspace/transactions', icon: 'receipt', permissions: ['order.view_all'] },
+    { group: 'Keuangan', label: 'Pembayaran', href: '/workspace/payments', icon: 'card', permissions: ['order.view_all'] },
+    { group: 'Keuangan', label: 'Pencairan', href: '/workspace/settlements', icon: 'banknote', permissions: ['payout.approve'] },
+    { group: 'Keuangan', label: 'Refund', href: '/workspace/refunds', icon: 'refund', permissions: ['refund.approve'] },
+    { group: 'Keuangan', label: 'Komisi', href: '/workspace/platform-fee', icon: 'percent', permissions: ['commission.manage'] },
+    { group: 'Keuangan', label: 'Aktivasi', href: '/workspace/event-activation', icon: 'clipboardCheck', permissions: ['report.view_all'] },
+    { group: 'Keuangan', label: 'Laporan', href: '/workspace/reports', icon: 'barChart', permissions: ['report.view_all'] },
+    { group: 'Sistem', label: 'Pengaturan', href: '/workspace/settings', icon: 'settings', permissions: ['report.view_all'] },
+    { group: 'Sistem', label: 'Audit', href: '/workspace/audit-logs', icon: 'audit', permissions: ['audit_log.view'] },
   ],
   EVENT_ORGANIZER: [
-    { group: 'Operasional', label: 'Dashboard', href: '/workspace', permissions: ['event.create'] },
-    { label: 'My Events', href: '/workspace/my-events', permissions: ['event.create'] },
-    { label: 'Create Event', href: '/workspace/my-events?create=1', permissions: ['event.create'] },
-    { label: 'Customer Orders', href: '/workspace/customer-orders', permissions: ['order.view_event'] },
-    { label: 'Attendee List', href: '/workspace/attendees', permissions: ['order.view_event'] },
-    { label: 'Gate Management', href: '/workspace/gate-management', permissions: ['event.update'] },
-    { group: 'Keuangan', label: 'Sales Reports', href: '/workspace/sales-reports', permissions: ['report.view_event'] },
-    { label: 'Financial Reports', href: '/workspace/financial-reports', permissions: ['finance.view_own'] },
-    { label: 'Settlement', href: '/workspace/settlement', permissions: ['finance.view_own'] },
-    { group: 'Akun', label: 'Profile', href: '/workspace/organizer', permissions: ['organizer.manage'] },
-    { label: 'Rekening pencairan', href: '/workspace/bank-accounts', permissions: ['bank_account.manage'] },
-    { label: 'Anggota', href: '/workspace/members', permissions: ['organizer.manage'] },
-    { label: 'Keamanan', href: '/workspace/keamanan' },
+    { group: 'Operasional', label: 'Dashboard', href: '/workspace', icon: 'dashboard', permissions: ['event.create'] },
+    { group: 'Operasional', label: 'Event Saya', href: '/workspace/my-events', icon: 'calendar', permissions: ['event.create'] },
+    { group: 'Operasional', label: 'Buat Event', href: '/workspace/my-events?create=1', icon: 'calendarPlus', permissions: ['event.create'] },
+    { group: 'Operasional', label: 'Pesanan', href: '/workspace/customer-orders', icon: 'bag', permissions: ['order.view_event'] },
+    { group: 'Operasional', label: 'Peserta', href: '/workspace/attendees', icon: 'users', permissions: ['order.view_event'] },
+    { group: 'Operasional', label: 'Gate', href: '/workspace/gate-management', icon: 'gate', permissions: ['event.update'] },
+    { group: 'Keuangan', label: 'Penjualan', href: '/workspace/sales-reports', icon: 'lineChart', permissions: ['report.view_event'] },
+    { group: 'Keuangan', label: 'Laporan Keuangan', href: '/workspace/financial-reports', icon: 'document', permissions: ['finance.view_own'] },
+    { group: 'Keuangan', label: 'Pencairan', href: '/workspace/settlement', icon: 'banknote', permissions: ['finance.view_own'] },
+    { group: 'Akun', label: 'Profil', href: '/workspace/organizer', icon: 'user', permissions: ['organizer.manage'] },
+    { group: 'Akun', label: 'Rekening', href: '/workspace/bank-accounts', icon: 'card', permissions: ['bank_account.manage'] },
+    { group: 'Akun', label: 'Anggota', href: '/workspace/members', icon: 'users', permissions: ['organizer.manage'] },
+    { group: 'Akun', label: 'Keamanan', href: '/workspace/keamanan', icon: 'lock' },
   ],
   GATE_OFFICER: [
-    { group: 'Operasional', label: 'Pemeriksaan tiket', href: '/workspace#gate', permissions: ['ticket.scan'] },
+    { group: 'Operasional', label: 'Cek Tiket', href: '/workspace#gate', icon: 'ticket', permissions: ['ticket.scan'] },
   ],
 }
 
@@ -52,24 +244,6 @@ const legacyAliasTargets: Record<string, string> = {
   '/workspace/admin/events': '/workspace/events',
   '/workspace/admin/payouts': '/workspace/settlements',
   '/workspace/admin/refunds': '/workspace/refunds',
-}
-
-const legacyPageTitles: Record<string, string> = {
-  '/workspace/admin/events': 'Event Management',
-  '/workspace/admin/payouts': 'Settlement',
-  '/workspace/admin/refunds': 'Refund Management',
-  '/workspace/admin/organizers': 'Verifikasi Organizer',
-  '/workspace/keamanan': 'Keamanan',
-  '/workspace/organizer': 'Profil Organizer',
-  '/workspace/my-events': 'My Events',
-  '/workspace/customer-orders': 'Customer Orders',
-  '/workspace/attendees': 'Attendee List',
-  '/workspace/gate-management': 'Gate Management',
-  '/workspace/sales-reports': 'Sales Reports',
-  '/workspace/financial-reports': 'Financial Reports',
-  '/workspace/settlement': 'Settlement',
-  '/workspace/bank-accounts': 'Rekening Pencairan',
-  '/workspace/members': 'Anggota Organizer',
 }
 
 const normalizeActivePath = (pathname: string) => legacyAliasTargets[pathname] ?? pathname
@@ -90,14 +264,6 @@ const isNavItemActive = (href: string, pathname: string, hash: string) => {
   return currentPath === path || currentPath.startsWith(`${path}/`)
 }
 
-const getInitials = (name: string) =>
-  name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toUpperCase())
-    .join('')
-
 const focusRing =
   'focus-visible:[outline:3px_solid_rgba(11,98,168,0.24)] focus-visible:outline-offset-2'
 
@@ -106,6 +272,7 @@ export function StaffWorkspaceLayout() {
   const navigate = useNavigate()
   const location = useLocation()
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({})
   const [profileOpen, setProfileOpen] = useState(false)
   const profileRef = useRef<HTMLDivElement>(null)
   const sidebarRef = useRef<HTMLElement>(null)
@@ -188,6 +355,17 @@ export function StaffWorkspaceLayout() {
     }
   }, [sidebarOpen])
 
+  useEffect(() => {
+    if (!user) return
+    const roleLinks = (navigation[user.role] ?? []).filter(
+      (item) => !item.permissions || item.permissions.every((permission) => hasPermission(user, permission)),
+    )
+    const current = roleLinks.find((item) => isNavItemActive(item.href, location.pathname, location.hash))
+    const group = current?.group
+    if (!group || group === 'Operasional') return
+    setOpenGroups((prev) => (prev[group] ? prev : { ...prev, [group]: true }))
+  }, [user, location.pathname, location.hash])
+
   if (!user) {
     return <Navigate to="/login" state={{ from: '/workspace' }} replace />
   }
@@ -206,13 +384,6 @@ export function StaffWorkspaceLayout() {
   )
   const roleTitle = roleTitles[user.role] ?? 'Staff'
   const canOpenOrganizerProfile = Boolean(user.organizer) || hasPermission(user, 'organizer.manage')
-  const activeNavItem = links.find((item) =>
-    isNavItemActive(item.href, location.pathname, location.hash),
-  )
-  const topbarContext =
-    user.role === 'SUPER_ADMIN'
-      ? legacyPageTitles[location.pathname] ?? activeNavItem?.label ?? 'Workspace'
-      : user.organizer?.name ?? roleTitle
 
   const handleSignOut = async () => {
     setProfileOpen(false)
@@ -225,6 +396,18 @@ export function StaffWorkspaceLayout() {
         state: { message: 'Sesi lokal sudah ditutup, tetapi server gagal mencatat logout.' },
       })
     }
+  }
+
+  const primaryLinks = links.filter((item) => item.group === 'Operasional')
+  const accordionGroups: { label: string; items: NavItem[] }[] = []
+  for (const item of links) {
+    if (!item.group || item.group === 'Operasional') continue
+    const existing = accordionGroups.find((group) => group.label === item.group)
+    if (existing) existing.items.push(item)
+    else accordionGroups.push({ label: item.group, items: [item] })
+  }
+  const toggleGroup = (group: string) => {
+    setOpenGroups((prev) => ({ ...prev, [group]: !(prev[group] ?? false) }))
   }
 
   const closeSidebar = () => setSidebarOpen(false)
@@ -247,12 +430,12 @@ export function StaffWorkspaceLayout() {
           id="workspace-sidebar"
           ref={sidebarRef}
           className={cn(
-            'sticky top-0 flex h-screen w-[250px] shrink-0 flex-col overflow-y-auto border-r border-line bg-white [@media(max-width:900px)]:fixed [@media(max-width:900px)]:inset-y-0 [@media(max-width:900px)]:left-0 [@media(max-width:900px)]:z-40 [@media(max-width:900px)]:w-[270px] [@media(max-width:900px)]:-translate-x-full [@media(max-width:900px)]:shadow-[4px_0_16px_rgba(0,0,0,0.08)] [@media(max-width:900px)]:transition-transform [@media(max-width:900px)]:duration-200',
+            'sticky top-0 flex h-screen w-[264px] shrink-0 flex-col overflow-hidden border-r border-line bg-white [@media(max-width:900px)]:fixed [@media(max-width:900px)]:inset-y-0 [@media(max-width:900px)]:left-0 [@media(max-width:900px)]:z-40 [@media(max-width:900px)]:w-[280px] [@media(max-width:900px)]:max-w-[calc(100vw-48px)] [@media(max-width:900px)]:-translate-x-full [@media(max-width:900px)]:shadow-[4px_0_20px_rgba(0,0,0,0.12)] [@media(max-width:900px)]:transition-transform [@media(max-width:900px)]:duration-200',
             sidebarOpen && '[@media(max-width:900px)]:translate-x-0',
           )}
           aria-label={`Navigasi ${roleTitle}`}
         >
-          <div className="border-b border-line px-5 pt-5 pb-4">
+          <div className="shrink-0 px-[22px] pt-5 pb-3">
             <Link
               to="/workspace"
               className="inline-flex items-center"
@@ -263,52 +446,97 @@ export function StaffWorkspaceLayout() {
             </Link>
           </div>
 
-          <div className="border-b border-line px-[18px] py-[14px]">
-            <div className="flex flex-col gap-[3px]">
-              <span className="inline-flex self-start rounded bg-brand-light px-2 py-[2px] text-[11px] font-medium text-brand-deep">
-                {roleTitle}
-              </span>
-              <span className="truncate text-[13px] font-medium text-ink">{user.name}</span>
-              <span className="truncate text-[11px] text-muted">{user.email}</span>
-            </div>
-          </div>
-
-          <nav className="flex flex-1 flex-col gap-[2px] px-[10px]" aria-label={`Menu ${roleTitle}`}>
-            {links.map((item, index) => {
-              const groupLabel = item.group && item.group !== links[index - 1]?.group ? item.group : ''
+          <nav
+            className="flex min-h-0 flex-1 flex-col gap-[2px] overflow-y-auto px-[10px] pt-1 pb-[18px]"
+            aria-label={`Menu ${roleTitle}`}
+          >
+            {primaryLinks.map((item) => {
               const active = isNavItemActive(item.href, location.pathname, location.hash)
               return (
-                <Fragment key={item.href}>
-                  {groupLabel && (
-                    <div className="px-5 pt-4 pb-[6px] text-[10px] font-medium tracking-[0.06em] text-subtle uppercase">
-                      {groupLabel}
+                <Link
+                  key={item.href}
+                  to={item.href}
+                  className={cn(
+                    'relative flex min-h-11 items-center gap-3 rounded-[10px] px-3 text-left text-[13px] font-medium text-secondary no-underline transition-colors duration-150 hover:bg-[#f1f5f9] hover:text-ink focus-visible:bg-[#f1f5f9] focus-visible:text-ink',
+                    focusRing,
+                    active && 'bg-[#eef5ff] font-semibold text-brand-deep hover:bg-[#eef5ff] hover:text-brand-deep before:absolute before:top-2 before:bottom-2 before:left-0 before:w-[3px] before:rounded-r-[3px] before:bg-brand-deep',
+                  )}
+                  aria-current={active ? 'page' : undefined}
+                  onClick={closeSidebar}
+                >
+                  <NavIcon name={item.icon} className={active ? 'opacity-100' : 'opacity-[0.72]'} />
+                  <span>{item.label}</span>
+                </Link>
+              )
+            })}
+
+            {accordionGroups.map((group) => {
+              const open = Boolean(openGroups[group.label])
+              const groupId = `workspace-nav-group-${group.label.toLowerCase()}`
+              const hasActive = group.items.some((item) =>
+                isNavItemActive(item.href, location.pathname, location.hash),
+              )
+              return (
+                <div className="grid gap-[2px]" key={group.label}>
+                  <button
+                    type="button"
+                    className={cn(
+                      'relative flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-[10px] border-0 bg-transparent px-3 text-left text-[13px] font-medium text-secondary transition-colors duration-150 hover:bg-[#f1f5f9] hover:text-ink focus-visible:bg-[#f1f5f9] focus-visible:text-ink',
+                      focusRing,
+                      hasActive && 'font-semibold text-brand-deep',
+                    )}
+                    aria-expanded={open}
+                    aria-controls={groupId}
+                    onClick={() => toggleGroup(group.label)}
+                  >
+                    <NavIcon
+                      name={navGroupIcons[group.label] ?? 'folder'}
+                      className={open || hasActive ? 'opacity-100' : 'opacity-[0.72]'}
+                    />
+                    <span>{group.label}</span>
+                    <svg
+                      className={cn(
+                        'ml-auto h-4 w-4 shrink-0 text-subtle transition-transform duration-200',
+                        open && 'rotate-180',
+                      )}
+                      viewBox="0 0 20 20"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      aria-hidden="true"
+                    >
+                      <path d="m6 9 4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  </button>
+                  {open && (
+                    <div
+                      id={groupId}
+                      className="relative mt-[2px] mb-[6px] ml-[22px] grid gap-[2px] border-l border-line pt-[2px] pb-[6px] pl-[14px]"
+                    >
+                      {group.items.map((item) => {
+                        const active = isNavItemActive(item.href, location.pathname, location.hash)
+                        return (
+                          <Link
+                            key={item.href}
+                            to={item.href}
+                            className={cn(
+                              'relative flex min-h-10 items-center rounded-lg px-[10px] text-[13px] font-[450] text-secondary no-underline transition-colors duration-150 before:absolute before:top-1/2 before:left-[-15px] before:w-3 before:border-t before:border-line hover:bg-[#f1f5f9] hover:text-ink focus-visible:bg-[#f1f5f9] focus-visible:text-ink [@media(max-width:900px)]:min-h-11',
+                              focusRing,
+                              active && 'bg-[#eef5ff] font-semibold text-brand-deep hover:bg-[#eef5ff] hover:text-brand-deep',
+                            )}
+                            aria-current={active ? 'page' : undefined}
+                            onClick={closeSidebar}
+                          >
+                            {item.label}
+                          </Link>
+                        )
+                      })}
                     </div>
                   )}
-                  <Link
-                    to={item.href}
-                    className={cn(
-                      'flex min-h-9 items-center rounded-md px-3 text-[13px] font-[450] text-secondary transition-colors duration-150 hover:bg-[#f1f5f9] hover:text-ink focus-visible:bg-[#f1f5f9] focus-visible:text-ink',
-                      active && 'bg-brand-light font-medium text-brand-deep hover:bg-brand-light hover:text-brand-deep',
-                    )}
-                    aria-current={active ? 'page' : undefined}
-                    onClick={closeSidebar}
-                  >
-                    {item.label}
-                  </Link>
-                </Fragment>
+                </div>
               )
             })}
           </nav>
-
-          <div className="mt-auto border-t border-line px-4 py-[14px]">
-            <button
-              type="button"
-              className="min-h-[34px] w-full cursor-pointer rounded-md border border-line bg-white px-3 text-center text-xs font-medium text-secondary transition-colors duration-150 hover:bg-[#f8fafc] hover:text-ink"
-              onClick={handleSignOut}
-            >
-              Keluar
-            </button>
-          </div>
         </aside>
 
         {/* Topbar + Main Content Pane */}
@@ -342,25 +570,14 @@ export function StaffWorkspaceLayout() {
                   )}
                 </svg>
               </button>
-              <Link
-                to="/workspace"
-                className="hidden items-center [@media(max-width:900px)]:inline-flex"
-                aria-label="EventTixx workspace"
-              >
-                <img src="/Logo.webp" alt="EventTixx" className="block h-7 w-auto max-w-[140px] object-contain" />
-              </Link>
-              <span className="truncate text-[13px] font-semibold text-brand-navy [@media(max-width:900px)]:hidden">
-                {topbarContext}
-              </span>
             </div>
 
             <div className="relative shrink-0" ref={profileRef}>
               <button
                 type="button"
                 className={cn(
-                  'inline-flex min-h-11 cursor-pointer items-center gap-[10px] rounded-md border border-line bg-white py-1 pr-[10px] pl-1 text-ink transition-[background-color,border-color] duration-150 hover:border-brand-border hover:bg-brand-light [@media(max-width:560px)]:pr-2',
+                  'inline-flex min-h-11 cursor-pointer items-center gap-[6px] border-0 bg-transparent px-[6px] py-1 text-ink',
                   focusRing,
-                  profileOpen && 'border-brand-border bg-brand-light',
                 )}
                 aria-label={`Menu profil ${user.name}`}
                 aria-expanded={profileOpen}
@@ -368,21 +585,25 @@ export function StaffWorkspaceLayout() {
                 onClick={() => setProfileOpen((open) => !open)}
               >
                 <span
-                  className={cn(
-                    'grid h-[34px] w-[34px] shrink-0 place-items-center rounded-full bg-brand-light text-xs font-bold text-brand-deep',
-                    profileOpen && 'bg-white',
-                  )}
+                  className="grid h-[34px] w-[34px] shrink-0 place-items-center bg-transparent text-brand-deep"
                   aria-hidden="true"
                 >
-                  {getInitials(user.name)}
+                  <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="8" r="4" />
+                    <path d="M4 21a8 8 0 0 1 16 0" />
+                  </svg>
                 </span>
-                <span className="grid min-w-0 text-left [@media(max-width:560px)]:hidden">
-                  <strong className="max-w-[160px] truncate text-xs font-semibold text-brand-navy">
-                    {user.name}
-                  </strong>
-                  <small className="text-[10px] text-subtle">{roleTitle}</small>
-                </span>
-                <svg className="h-4 w-4 shrink-0 text-subtle" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <svg
+                  className={cn(
+                    'h-4 w-4 shrink-0 text-subtle transition-transform duration-200',
+                    profileOpen && 'rotate-180',
+                  )}
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  aria-hidden="true"
+                >
                   <path d="m5 8 5 5 5-5" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
               </button>
