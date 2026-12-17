@@ -6,9 +6,29 @@ import { hasPermission } from '../../../features/auth/auth-session'
 import type { AdminOrder, AdminOrderDetail, PageResult } from '../../../features/workspace/types'
 import { useApiQuery } from '../../../features/workspace/use-api-query'
 import { formatCurrency, formatDate, statusLabel } from '../../../features/workspace/workspace-api'
-import { SaCard, SaCardHead, SaField, SaFilters, SaPagination } from './shared'
+import {
+  SaCard,
+  SaCardHead,
+  SaField,
+  SaFilters,
+  SaPagination,
+  saButtonPrimary,
+  saButtonQuiet,
+  saCellStrongClass,
+  saFieldGrowClass,
+  saFilterActionsClass,
+  saTableClass,
+  saTableLinkClass,
+  saTableWrapClass,
+} from './shared'
 
 const statusFilters = ['PENDING', 'PAID', 'EXPIRED', 'FAILED', 'CANCELLED', 'REFUNDED']
+
+const detailHeadClass =
+  'flex items-start justify-between gap-4 border-b border-line-light px-5 py-[18px] [@media(max-width:680px)]:flex-col [@media(max-width:680px)]:items-stretch'
+const detailHeadActionsClass =
+  'flex flex-none items-center gap-2 [@media(max-width:680px)]:w-full [@media(max-width:680px)]:[&>*]:w-full'
+const sectionTitleClass = 'my-[1em] text-[1.17em] font-bold'
 
 export function SuperAdminTransactionsPage() {
   const { user } = useAuth()
@@ -81,7 +101,7 @@ export function SuperAdminTransactionsPage() {
               ))}
             </select>
           </SaField>
-          <SaField label="Cari" className="sa-field-grow">
+          <SaField label="Cari" className={saFieldGrowClass}>
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
@@ -94,12 +114,12 @@ export function SuperAdminTransactionsPage() {
           <SaField label="Sampai tanggal">
             <input type="date" value={to} onChange={(event) => setTo(event.target.value)} />
           </SaField>
-          <div className="sa-filter-actions">
-            <button type="submit" className="sa-btn sa-btn-primary">
+          <div className={saFilterActionsClass}>
+            <button type="submit" className={saButtonPrimary}>
               Terapkan
             </button>
             {(applied.status || applied.q || applied.from || applied.to) && (
-              <button type="button" className="sa-btn sa-btn-quiet" onClick={resetFilters}>
+              <button type="button" className={saButtonQuiet} onClick={resetFilters}>
                 Reset
               </button>
             )}
@@ -112,8 +132,8 @@ export function SuperAdminTransactionsPage() {
           empty={orders.length === 0}
           emptyText="Tidak ada transaksi pada filter ini."
         >
-          <div className="sa-table-wrap">
-            <table className="sa-table">
+          <div className={saTableWrapClass}>
+            <table className={saTableClass}>
               <thead>
                 <tr>
                   <th>Order</th>
@@ -132,7 +152,7 @@ export function SuperAdminTransactionsPage() {
                   return (
                     <tr key={order.id}>
                       <td data-label="Order">
-                        <strong className="sa-cell-strong">{order.orderCode}</strong>
+                        <strong className={saCellStrongClass}>{order.orderCode}</strong>
                       </td>
                       <td data-label="Event">{order.event.title}</td>
                       <td data-label="Pembeli">
@@ -149,7 +169,7 @@ export function SuperAdminTransactionsPage() {
                       </td>
                       <td data-label="Waktu">{formatDate(order.createdAt)}</td>
                       <td data-label="Aksi">
-                        <button type="button" className="sa-link-btn" onClick={() => openOrder(order)}>
+                        <button type="button" className={saTableLinkClass} onClick={() => openOrder(order)}>
                           Detail
                         </button>
                       </td>
@@ -173,20 +193,22 @@ export function SuperAdminTransactionsPage() {
 
       {selectedOrder && (
         <SaCard>
-          <div className="sa-detail-head">
+          <div className={detailHeadClass}>
             <div>
-              <span className="workspace-eyebrow">DETAIL TRANSAKSI</span>
-              <h2>{detail?.orderCode ?? selectedOrder.orderCode}</h2>
-              <p>
+              <span>DETAIL TRANSAKSI</span>
+              <h2 className="mx-0 my-1 text-[17px] font-bold text-brand-navy">
+                {detail?.orderCode ?? selectedOrder.orderCode}
+              </h2>
+              <p className="m-0 text-xs text-subtle">
                 {(detail?.event.title ?? selectedOrder.event.title)} ·{' '}
                 {detail?.event.venueName ?? 'Detail order'}
               </p>
             </div>
-            <div className="sa-detail-head-actions">
+            <div className={detailHeadActionsClass}>
               <StatusPill status={detail?.status ?? selectedOrder.status} />
               <button
                 type="button"
-                className="sa-btn sa-btn-quiet"
+                className={saButtonQuiet}
                 onClick={() => setSelectedOrder(null)}
               >
                 Tutup
@@ -196,9 +218,9 @@ export function SuperAdminTransactionsPage() {
 
           <DataState loading={detailQuery.loading} error={detailQuery.error} empty={!detail}>
             {detail && (
-              <div className="sa-detail-stack">
+              <div>
                 <div>
-                  <h3 className="sa-section-title">Informasi order</h3>
+                  <h3 className={sectionTitleClass}>Informasi order</h3>
                   <DetailGrid>
                     <div><span>Pembeli</span><strong>{detail.buyerName}</strong></div>
                     <div><span>Email</span><strong>{detail.buyerEmail}</strong></div>
@@ -213,7 +235,7 @@ export function SuperAdminTransactionsPage() {
                 </div>
 
                 <div>
-                  <h3 className="sa-section-title">Rincian pembayaran</h3>
+                  <h3 className={sectionTitleClass}>Rincian pembayaran</h3>
                   <DetailGrid>
                     <div><span>Subtotal</span><strong>{formatCurrency(detail.subtotal)}</strong></div>
                     <div><span>Diskon</span><strong>{formatCurrency(detail.discountAmount)}</strong></div>
@@ -231,9 +253,9 @@ export function SuperAdminTransactionsPage() {
                 </div>
 
                 <div>
-                  <h3 className="sa-section-title">Item tiket</h3>
-                  <div className="sa-table-wrap">
-                    <table className="sa-table sa-table-compact">
+                  <h3 className={sectionTitleClass}>Item tiket</h3>
+                  <div className={saTableWrapClass}>
+                    <table className={saTableClass}>
                       <thead>
                         <tr><th>Kategori</th><th>Jumlah</th><th>Harga satuan</th><th>Subtotal</th></tr>
                       </thead>
@@ -255,9 +277,9 @@ export function SuperAdminTransactionsPage() {
                 </div>
 
                 <div>
-                  <h3 className="sa-section-title">Pembayaran</h3>
-                  <div className="sa-table-wrap">
-                    <table className="sa-table sa-table-compact">
+                  <h3 className={sectionTitleClass}>Pembayaran</h3>
+                  <div className={saTableWrapClass}>
+                    <table className={saTableClass}>
                       <thead>
                         <tr>
                           <th>Midtrans order</th>
@@ -293,9 +315,9 @@ export function SuperAdminTransactionsPage() {
                 </div>
 
                 <div>
-                  <h3 className="sa-section-title">Tiket</h3>
-                  <div className="sa-table-wrap">
-                    <table className="sa-table sa-table-compact">
+                  <h3 className={sectionTitleClass}>Tiket</h3>
+                  <div className={saTableWrapClass}>
+                    <table className={saTableClass}>
                       <thead>
                         <tr><th>Kode tiket</th><th>Kategori</th><th>Pemegang</th><th>Status</th><th>Dipakai</th></tr>
                       </thead>
@@ -319,9 +341,9 @@ export function SuperAdminTransactionsPage() {
 
                 {detail.emailLogs.length > 0 && (
                   <div>
-                    <h3 className="sa-section-title">Riwayat email</h3>
-                    <div className="sa-table-wrap">
-                      <table className="sa-table sa-table-compact">
+                    <h3 className={sectionTitleClass}>Riwayat email</h3>
+                    <div className={saTableWrapClass}>
+                      <table className={saTableClass}>
                         <thead>
                           <tr><th>Waktu</th><th>Tujuan</th><th>Subjek</th><th>Status</th></tr>
                         </thead>

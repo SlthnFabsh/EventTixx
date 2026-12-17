@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { getErrorMessage } from '../../api/client'
-import { DataState, DetailGrid, Notice, StatusPill, Toolbar, WorkspaceHeading, WorkspacePage } from '../../components/workspace-ui'
+import { DataState, DetailGrid, DetailItem, Notice, StatusPill, Toolbar, WorkspaceHeading, WorkspacePage } from '../../components/workspace-ui'
 import { useAuth } from '../../features/auth/auth-hook'
 import { hasPermission } from '../../features/auth/auth-session'
 import type { AdminOrganizer, BankAccount, OrganizerStatus, PageResult } from '../../features/workspace/types'
@@ -14,6 +14,33 @@ const statusFilters: { value: string; label: string }[] = [
   { value: 'VERIFIED', label: 'Terverifikasi' },
   { value: 'SUSPENDED', label: 'Ditangguhkan' },
 ]
+
+const panelClass =
+  'min-w-0 scroll-mt-[126px] rounded-[8px] border border-line bg-white p-[22px] shadow-[0_1px_3px_rgba(0,0,0,0.03)] [@media(max-width:680px)]:p-4'
+const sectionHeadingClass = 'mb-[18px]'
+const sectionTitleClass = 'my-1 text-[17px] font-semibold tracking-[-0.01em] text-brand-navy'
+const tableWrapClass = 'w-full overflow-x-auto'
+const tableClass =
+  'w-full border-collapse text-left text-[11px] [@media(max-width:680px)]:min-w-[650px]'
+const thClass =
+  'whitespace-nowrap border-b border-[#edf1f5] px-[10px] py-3 align-middle text-[10px] font-[750] text-subtle'
+const tdClass = 'border-b border-[#edf1f5] px-[10px] py-3 align-middle text-secondary'
+const smallClass = 'mt-1 block text-[10px] text-subtle'
+const rowActionsClass = 'flex flex-wrap items-center justify-end gap-2'
+const textButtonClass =
+  'cursor-pointer border-0 bg-transparent px-1 py-[7px] text-[11px] font-[750] text-brand-deep hover:brightness-[0.96] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[rgba(11,98,168,0.24)] disabled:cursor-not-allowed disabled:opacity-55'
+const dangerTextButtonClass =
+  'cursor-pointer border-0 bg-[#a63d42] px-1 py-[7px] text-[11px] font-[750] text-white hover:brightness-[0.96] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[rgba(11,98,168,0.24)] disabled:cursor-not-allowed disabled:opacity-55'
+const buttonClass =
+  'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[7px] border border-line bg-white px-[14px] text-xs font-[650] text-secondary no-underline transition-[background-color,border-color,color] duration-150 hover:brightness-[0.96] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[rgba(11,98,168,0.24)] disabled:cursor-not-allowed disabled:opacity-55'
+const primaryButtonClass =
+  'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[7px] border border-[#2877a8] bg-[#2877a8] px-[14px] text-xs font-[650] text-white no-underline transition-[background-color,border-color,color] duration-150 hover:border-[#1f658f] hover:bg-[#1f658f] hover:brightness-[0.96] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[rgba(11,98,168,0.24)] disabled:cursor-not-allowed disabled:opacity-55'
+const dangerButtonClass =
+  'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[7px] border border-[#a63d42] bg-[#a63d42] px-[14px] text-xs font-[650] text-white no-underline transition-[background-color,border-color,color] duration-150 hover:brightness-[0.96] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[rgba(11,98,168,0.24)] disabled:cursor-not-allowed disabled:opacity-55'
+const hintClass =
+  'm-0 rounded-[6px] bg-[#edf5fd] px-[14px] py-3 text-xs leading-[1.5] text-[#345b7e]'
+const paginationClass =
+  'mt-[14px] flex items-center justify-end gap-3 text-[11px] text-subtle'
 
 export function AdminOrganizersPage() {
   const { user } = useAuth()
@@ -77,7 +104,7 @@ export function AdminOrganizersPage() {
         description="Tinjau organizer baru dan verifikasi rekening sebelum pencairan dapat diproses."
       />
 
-      <section className="workspace-panel">
+      <section className={panelClass}>
         <Toolbar>
           <label>
             Status
@@ -95,50 +122,68 @@ export function AdminOrganizersPage() {
               placeholder="Nama, slug, atau email"
             />
           </label>
-          <button className="workspace-button" type="button" onClick={() => { setQuery(search.trim()); setPage(1) }}>
+          <button className={buttonClass} type="button" onClick={() => { setQuery(search.trim()); setPage(1) }}>
             Terapkan
           </button>
           {query && (
-            <button className="workspace-text-button" type="button" onClick={() => { setSearch(''); setQuery(''); setPage(1) }}>
+            <button className={textButtonClass} type="button" onClick={() => { setSearch(''); setQuery(''); setPage(1) }}>
               Reset
             </button>
           )}
         </Toolbar>
 
         <DataState loading={listQuery.loading} error={listQuery.error}>
-          <div className="workspace-table-wrap">
-            <table className="workspace-table">
+          <div className={tableWrapClass}>
+            <table className={tableClass}>
               <thead>
-                <tr><th>Organizer</th><th>Kontak</th><th>Status</th><th>Event</th><th>Anggota</th><th>Dibuat</th><th>Aksi</th></tr>
+                <tr>
+                  <th className={thClass}>Organizer</th>
+                  <th className={thClass}>Kontak</th>
+                  <th className={thClass}>Status</th>
+                  <th className={thClass}>Event</th>
+                  <th className={thClass}>Anggota</th>
+                  <th className={thClass}>Dibuat</th>
+                  <th className={thClass}>Aksi</th>
+                </tr>
               </thead>
               <tbody>
                 {organizers.map((organizer) => (
                   <tr key={organizer.id}>
-                    <td>{organizer.name}<small>{organizer.slug}</small></td>
-                    <td>{organizer.contactEmail ?? '—'}<small>{organizer.contactPhone ?? ''}</small></td>
-                    <td><StatusPill status={organizer.status} /></td>
-                    <td>{organizer._count.events}</td>
-                    <td>{organizer._count.members ?? 0}</td>
-                    <td>{formatDate(organizer.createdAt)}</td>
-                    <td>
-                      <button className="workspace-text-button" type="button" onClick={() => setSelectedId(organizer.id)}>
+                    <td className={tdClass}>
+                      {organizer.name}
+                      <small className={smallClass}>{organizer.slug}</small>
+                    </td>
+                    <td className={tdClass}>
+                      {organizer.contactEmail ?? '—'}
+                      <small className={smallClass}>{organizer.contactPhone ?? ''}</small>
+                    </td>
+                    <td className={tdClass}><StatusPill status={organizer.status} /></td>
+                    <td className={tdClass}>{organizer._count.events}</td>
+                    <td className={tdClass}>{organizer._count.members ?? 0}</td>
+                    <td className={tdClass}>{formatDate(organizer.createdAt)}</td>
+                    <td className={tdClass}>
+                      <button className={textButtonClass} type="button" onClick={() => setSelectedId(organizer.id)}>
                         {selectedId === organizer.id ? 'Sedang dibuka' : 'Lihat detail'}
                       </button>
                     </td>
                   </tr>
                 ))}
-                {organizers.length === 0 && <tr><td colSpan={7}>Belum ada organizer yang cocok dengan filter.</td></tr>}
+                {organizers.length === 0 && (
+                  <tr>
+                    <td className={tdClass} colSpan={7}>Belum ada organizer yang cocok dengan filter.</td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
 
           {pagination && pagination.totalPages > 1 && (
-            <div className="workspace-pagination">
-              <button className="workspace-text-button" type="button" disabled={page <= 1} onClick={() => setPage(page - 1)}>
+            <div className={paginationClass}>
+              <button className={textButtonClass} type="button" disabled={page <= 1} onClick={() => setPage(page - 1)}>
                 Sebelumnya
               </button>
               <span>Halaman {pagination.page} dari {pagination.totalPages}</span>
-              <button className="workspace-text-button" type="button" disabled={page >= pagination.totalPages} onClick={() => setPage(page + 1)}>
+              <button className={textButtonClass} type="button" disabled={page >= pagination.totalPages} onClick={() => setPage(page + 1)}>
                 Berikutnya
               </button>
             </div>
@@ -152,42 +197,42 @@ export function AdminOrganizersPage() {
       {selectedId && (
         <DataState loading={detailQuery.loading} error={detailQuery.error} empty={!detail}>
           {detail && (
-            <section className="workspace-panel">
-              <div className="workspace-section-heading">
+            <section className={panelClass}>
+              <div className={sectionHeadingClass}>
                 <div>
-                  <span className="workspace-eyebrow">DETAIL ORGANIZER</span>
-                  <h2>{detail.name}</h2>
-                  <p>{detail.slug}</p>
+                  <span>DETAIL ORGANIZER</span>
+                  <h2 className={sectionTitleClass}>{detail.name}</h2>
+                  <p className="m-0 text-[13px] font-normal leading-[1.5] text-subtle">{detail.slug}</p>
                 </div>
                 <StatusPill status={detail.status} />
               </div>
 
               <DetailGrid>
-                <div><span>Email kontak</span><strong>{detail.contactEmail ?? '—'}</strong></div>
-                <div><span>Telepon kontak</span><strong>{detail.contactPhone ?? '—'}</strong></div>
-                <div><span>Diverifikasi</span><strong>{detail.verifiedAt ? formatDate(detail.verifiedAt) : 'Belum'}</strong></div>
-                <div><span>Jumlah event</span><strong>{detail._count.events}</strong></div>
-                <div><span>Jumlah order</span><strong>{detail._count.orders ?? 0}</strong></div>
-                <div><span>Diverifikasi oleh</span><strong>{detail.verifiedBy?.name ?? '—'}</strong></div>
+                <DetailItem label="Email kontak">{detail.contactEmail ?? '—'}</DetailItem>
+                <DetailItem label="Telepon kontak">{detail.contactPhone ?? '—'}</DetailItem>
+                <DetailItem label="Diverifikasi">{detail.verifiedAt ? formatDate(detail.verifiedAt) : 'Belum'}</DetailItem>
+                <DetailItem label="Jumlah event">{detail._count.events}</DetailItem>
+                <DetailItem label="Jumlah order">{detail._count.orders ?? 0}</DetailItem>
+                <DetailItem label="Diverifikasi oleh">{detail.verifiedBy?.name ?? '—'}</DetailItem>
               </DetailGrid>
 
-              {detail.description && <p className="workspace-hint">{detail.description}</p>}
+              {detail.description && <p className={hintClass}>{detail.description}</p>}
 
-              <div className="workspace-row-actions">
+              <div className={rowActionsClass}>
                 {hasPermission(user, 'organizer.verify') && (
                   <>
                     {detail.status !== 'VERIFIED' && (
-                      <button className="workspace-button workspace-button-primary" type="button" onClick={() => void setOrganizerStatus(detail.id, 'VERIFIED')}>
+                      <button className={primaryButtonClass} type="button" onClick={() => void setOrganizerStatus(detail.id, 'VERIFIED')}>
                         Verifikasi organizer
                       </button>
                     )}
                     {detail.status !== 'SUSPENDED' && (
-                      <button className="workspace-button workspace-danger-button" type="button" onClick={() => void setOrganizerStatus(detail.id, 'SUSPENDED')}>
+                      <button className={dangerButtonClass} type="button" onClick={() => void setOrganizerStatus(detail.id, 'SUSPENDED')}>
                         Tangguhkan
                       </button>
                     )}
                     {detail.status === 'SUSPENDED' && (
-                      <button className="workspace-button" type="button" onClick={() => void setOrganizerStatus(detail.id, 'PENDING')}>
+                      <button className={buttonClass} type="button" onClick={() => void setOrganizerStatus(detail.id, 'PENDING')}>
                         Kembalikan ke pending
                       </button>
                     )}
@@ -195,32 +240,42 @@ export function AdminOrganizersPage() {
                 )}
               </div>
 
-              <div className="workspace-section-heading">
+              <div className={sectionHeadingClass}>
                 <div>
-                  <span className="workspace-eyebrow">REKENING</span>
-                  <h3>Rekening bank</h3>
+                  <span>REKENING</span>
+                  <h3 className="my-[1em] text-[1.17em] font-bold">Rekening bank</h3>
                 </div>
               </div>
-              <div className="workspace-table-wrap">
-                <table className="workspace-table">
+              <div className={tableWrapClass}>
+                <table className={tableClass}>
                   <thead>
-                    <tr><th>Bank</th><th>Nomor</th><th>Pemilik</th><th>Status</th><th>Utama</th><th>Aksi</th></tr>
+                    <tr>
+                      <th className={thClass}>Bank</th>
+                      <th className={thClass}>Nomor</th>
+                      <th className={thClass}>Pemilik</th>
+                      <th className={thClass}>Status</th>
+                      <th className={thClass}>Utama</th>
+                      <th className={thClass}>Aksi</th>
+                    </tr>
                   </thead>
                   <tbody>
                     {(detail.bankAccounts ?? []).map((account) => (
                       <tr key={account.id}>
-                        <td>{account.bankName}<small>{account.bankCode}</small></td>
-                        <td>{account.accountNumber}</td>
-                        <td>{account.accountHolderName}</td>
-                        <td><StatusPill status={account.status} /></td>
-                        <td>{account.isPrimary ? 'Ya' : '—'}</td>
-                        <td>
+                        <td className={tdClass}>
+                          {account.bankName}
+                          <small className={smallClass}>{account.bankCode}</small>
+                        </td>
+                        <td className={tdClass}>{account.accountNumber}</td>
+                        <td className={tdClass}>{account.accountHolderName}</td>
+                        <td className={tdClass}><StatusPill status={account.status} /></td>
+                        <td className={tdClass}>{account.isPrimary ? 'Ya' : '—'}</td>
+                        <td className={tdClass}>
                           {hasPermission(user, 'bank_account.verify') && account.status === 'PENDING' && (
-                            <div className="workspace-row-actions">
-                              <button className="workspace-text-button" type="button" onClick={() => void reviewBankAccount(detail.id, account, 'VERIFIED')}>
+                            <div className={rowActionsClass}>
+                              <button className={textButtonClass} type="button" onClick={() => void reviewBankAccount(detail.id, account, 'VERIFIED')}>
                                 Verifikasi
                               </button>
-                              <button className="workspace-text-button workspace-danger-button" type="button" onClick={() => void reviewBankAccount(detail.id, account, 'REJECTED')}>
+                              <button className={dangerTextButtonClass} type="button" onClick={() => void reviewBankAccount(detail.id, account, 'REJECTED')}>
                                 Tolak
                               </button>
                             </div>
@@ -229,31 +284,44 @@ export function AdminOrganizersPage() {
                       </tr>
                     ))}
                     {(detail.bankAccounts ?? []).length === 0 && (
-                      <tr><td colSpan={6}>Organizer belum menambahkan rekening.</td></tr>
+                      <tr>
+                        <td className={tdClass} colSpan={6}>Organizer belum menambahkan rekening.</td>
+                      </tr>
                     )}
                   </tbody>
                 </table>
               </div>
 
-              <div className="workspace-section-heading">
+              <div className={sectionHeadingClass}>
                 <div>
-                  <span className="workspace-eyebrow">TIM</span>
-                  <h3>Anggota</h3>
+                  <span>TIM</span>
+                  <h3 className="my-[1em] text-[1.17em] font-bold">Anggota</h3>
                 </div>
               </div>
-              <div className="workspace-table-wrap">
-                <table className="workspace-table">
-                  <thead><tr><th>Nama</th><th>Email</th><th>Peran</th><th>Status akun</th></tr></thead>
+              <div className={tableWrapClass}>
+                <table className={tableClass}>
+                  <thead>
+                    <tr>
+                      <th className={thClass}>Nama</th>
+                      <th className={thClass}>Email</th>
+                      <th className={thClass}>Peran</th>
+                      <th className={thClass}>Status akun</th>
+                    </tr>
+                  </thead>
                   <tbody>
                     {(detail.members ?? []).map((member) => (
                       <tr key={member.userId}>
-                        <td>{member.user.name}</td>
-                        <td>{member.user.email}</td>
-                        <td>{member.memberRole}</td>
-                        <td><StatusPill status={member.user.status} /></td>
+                        <td className={tdClass}>{member.user.name}</td>
+                        <td className={tdClass}>{member.user.email}</td>
+                        <td className={tdClass}>{member.memberRole}</td>
+                        <td className={tdClass}><StatusPill status={member.user.status} /></td>
                       </tr>
                     ))}
-                    {(detail.members ?? []).length === 0 && <tr><td colSpan={4}>Belum ada anggota.</td></tr>}
+                    {(detail.members ?? []).length === 0 && (
+                      <tr>
+                        <td className={tdClass} colSpan={4}>Belum ada anggota.</td>
+                      </tr>
+                    )}
                   </tbody>
                 </table>
               </div>

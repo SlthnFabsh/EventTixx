@@ -6,7 +6,19 @@ import { useAuth } from '../../../features/auth/auth-hook'
 import { hasPermission } from '../../../features/auth/auth-session'
 import { useApiQuery } from '../../../features/workspace/use-api-query'
 import { postData, deleteData, formatDate } from '../../../features/workspace/workspace-api'
+import { cn } from '../../../lib/cn'
 import type { GateOfficer, ManagedEvent } from '../events/event-types'
+import {
+  emBtnDanger,
+  emBtnPrimary,
+  emCardClass,
+  emCardHeadClass,
+  emEmptyClass,
+  emFormGridClass,
+  emGateEventClass,
+  emGateListClass,
+  emGateOfficersClass,
+} from './shared'
 
 export function ManagerGateManagementPage() {
   const { user } = useAuth()
@@ -70,14 +82,14 @@ export function ManagerGateManagementPage() {
       <Notice message={notice} />
       <Notice message={error} tone="error" />
 
-      <section className="em-card">
-        <div className="em-card-head">
+      <section className={emCardClass}>
+        <div className={emCardHeadClass}>
           <div>
             <h2>Tugaskan petugas</h2>
             <p>Penugasan menentukan event yang dapat dipindai petugas gate.</p>
           </div>
         </div>
-        <form className="em-form-grid" onSubmit={assign}>
+        <form className={emFormGridClass} onSubmit={assign}>
           <label>
             Event
             <select value={eventId} onChange={(event) => setEventId(event.target.value)} required>
@@ -92,40 +104,46 @@ export function ManagerGateManagementPage() {
               {officers.map((officer) => <option key={officer.id} value={officer.id}>{officer.name} ({officer.email})</option>)}
             </select>
           </label>
-          <button type="submit" className="em-btn em-btn-primary" disabled={saving || !eventId || !officerId}>
+          <button type="submit" className={emBtnPrimary} disabled={saving || !eventId || !officerId}>
             {saving ? 'Memproses...' : 'Tugaskan'}
           </button>
         </form>
       </section>
 
-      <section className="em-card">
-        <div className="em-card-head">
+      <section className={emCardClass}>
+        <div className={emCardHeadClass}>
           <div>
             <h2>Petugas per event</h2>
             <p>Petugas aktif dan jadwal event terkait.</p>
           </div>
         </div>
         <DataState loading={eventsQuery.loading} error={eventsQuery.error} empty={events.length === 0} emptyText="Belum ada event organizer.">
-          <div className="em-gate-list">
+          <div className={emGateListClass}>
             {events.map((event) => (
-              <article key={event.id} className={selectedEvent?.id === event.id ? 'is-selected' : ''}>
-                <div className="em-gate-event">
+              <article
+                key={event.id}
+                className={cn(
+                  'grid gap-[10px] rounded-[8px] border p-[14px]',
+                  selectedEvent?.id === event.id ? 'border-[#8fb3ca] bg-[#fbfdff]' : 'border-line-light',
+                )}
+              >
+                <div className={emGateEventClass}>
                   <div>
                     <strong>{event.title}</strong>
                     <span>{event.venueName}, {event.city}</span>
                   </div>
                   <StatusPill status={event.status} />
                 </div>
-                <time>{formatDate(event.startAt)}</time>
-                <div className="em-gate-officers">
+                <time className="text-[10px] text-subtle">{formatDate(event.startAt)}</time>
+                <div className={emGateOfficersClass}>
                   {event.staff.length > 0 ? event.staff.map((staff) => (
                     <div key={staff.userId}>
                       <span><strong>{staff.user.name}</strong><small>{staff.user.email}</small></span>
-                      <button type="button" className="em-btn em-btn-danger" disabled={saving} onClick={() => void remove(event, staff.userId)}>
+                      <button type="button" className={emBtnDanger} disabled={saving} onClick={() => void remove(event, staff.userId)}>
                         Cabut
                       </button>
                     </div>
-                  )) : <p className="em-empty">Belum ada gate officer ditugaskan.</p>}
+                  )) : <p className={emEmptyClass}>Belum ada gate officer ditugaskan.</p>}
                 </div>
               </article>
             ))}

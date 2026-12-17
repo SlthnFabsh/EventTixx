@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate } from 'react-router-dom'
-import { DataState, DetailGrid, StatusPill, WorkspaceHeading, WorkspacePage } from '../../../components/workspace-ui'
+import { DataState, DetailGrid, DetailItem, StatusPill, WorkspaceHeading, WorkspacePage } from '../../../components/workspace-ui'
 import { useAuth } from '../../../features/auth/auth-hook'
 import { hasPermission } from '../../../features/auth/auth-session'
 import type { AdminEvent, AdminReport, PageResult } from '../../../features/workspace/types'
@@ -14,6 +14,13 @@ import {
   SaFilters,
   SaStatCard,
   SaTrendChart,
+  saButtonPrimary,
+  saButtonQuiet,
+  saCellStrongClass,
+  saFieldGrowClass,
+  saFilterActionsClass,
+  saTableClass,
+  saTableWrapClass,
   type SaTrendPoint,
 } from './shared'
 
@@ -21,6 +28,9 @@ const formatChartDay = (value: string) =>
   new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short' }).format(
     new Date(`${value}T00:00:00`),
   )
+
+const statsGridClass =
+  'grid grid-cols-4 gap-[14px] [@media(max-width:1100px)]:grid-cols-2 [@media(max-width:680px)]:grid-cols-1'
 
 export function SuperAdminReportsPage() {
   const { user } = useAuth()
@@ -141,7 +151,7 @@ export function SuperAdminReportsPage() {
         aside={
           <button
             type="button"
-            className="sa-btn sa-btn-primary"
+            className={saButtonPrimary}
             onClick={exportReport}
             disabled={!report}
           >
@@ -165,7 +175,7 @@ export function SuperAdminReportsPage() {
           <SaField label="Sampai tanggal">
             <input type="date" value={to} onChange={(event) => setTo(event.target.value)} />
           </SaField>
-          <SaField label="Event" className="sa-field-grow">
+          <SaField label="Event" className={saFieldGrowClass}>
             <select value={eventId} onChange={(event) => setEventId(event.target.value)}>
               <option value="">Semua event</option>
               {eventOptions.map((event) => (
@@ -175,12 +185,12 @@ export function SuperAdminReportsPage() {
               ))}
             </select>
           </SaField>
-          <div className="sa-filter-actions">
-            <button type="submit" className="sa-btn sa-btn-primary" disabled={reportQuery.loading}>
+          <div className={saFilterActionsClass}>
+            <button type="submit" className={saButtonPrimary} disabled={reportQuery.loading}>
               Terapkan
             </button>
             {(applied.from || applied.to || applied.eventId) && (
-              <button type="button" className="sa-btn sa-btn-quiet" onClick={resetFilters}>
+              <button type="button" className={saButtonQuiet} onClick={resetFilters}>
                 Reset
               </button>
             )}
@@ -191,7 +201,7 @@ export function SuperAdminReportsPage() {
       <DataState loading={reportQuery.loading} error={reportQuery.error} empty={!report}>
         {report && (
           <>
-            <div className="sa-stats-grid">
+            <div className={statsGridClass}>
               <SaStatCard
                 label="Pendapatan Kotor"
                 value={formatCurrency(report.summary.grossRevenue)}
@@ -231,34 +241,34 @@ export function SuperAdminReportsPage() {
               />
             </SaCard>
 
-            <div className="sa-reports-summary-grid">
+            <div>
               <SaCard>
                 <SaCardHead title="Rincian pendapatan" description="Komposisi nilai transaksi lunas." />
                 <DetailGrid>
-                  <div><span>Subtotal tiket</span><strong>{formatCurrency(report.summary.subtotal)}</strong></div>
-                  <div><span>Diskon</span><strong>{formatCurrency(report.summary.discountAmount)}</strong></div>
-                  <div><span>Biaya layanan</span><strong>{formatCurrency(report.summary.serviceFeeAmount)}</strong></div>
-                  <div><span>Pajak lokal</span><strong>{formatCurrency(report.summary.localTaxAmount)}</strong></div>
-                  <div><span>Perlindungan</span><strong>{formatCurrency(report.summary.protectionAmount)}</strong></div>
-                  <div><span>Komisi platform</span><strong>{formatCurrency(report.summary.commissionAmount)}</strong></div>
-                  <div><span>Biaya gateway</span><strong>{formatCurrency(report.summary.gatewayFeeAmount)}</strong></div>
-                  <div><span>Dana organizer</span><strong>{formatCurrency(report.summary.organizerNetAmount)}</strong></div>
-                  <div><span>Refund order</span><strong>{formatCurrency(report.summary.refundedOrderAmount)}</strong></div>
+                  <DetailItem label="Subtotal tiket">{formatCurrency(report.summary.subtotal)}</DetailItem>
+                  <DetailItem label="Diskon">{formatCurrency(report.summary.discountAmount)}</DetailItem>
+                  <DetailItem label="Biaya layanan">{formatCurrency(report.summary.serviceFeeAmount)}</DetailItem>
+                  <DetailItem label="Pajak lokal">{formatCurrency(report.summary.localTaxAmount)}</DetailItem>
+                  <DetailItem label="Perlindungan">{formatCurrency(report.summary.protectionAmount)}</DetailItem>
+                  <DetailItem label="Komisi platform">{formatCurrency(report.summary.commissionAmount)}</DetailItem>
+                  <DetailItem label="Biaya gateway">{formatCurrency(report.summary.gatewayFeeAmount)}</DetailItem>
+                  <DetailItem label="Dana organizer">{formatCurrency(report.summary.organizerNetAmount)}</DetailItem>
+                  <DetailItem label="Refund order">{formatCurrency(report.summary.refundedOrderAmount)}</DetailItem>
                 </DetailGrid>
               </SaCard>
 
               <SaCard>
                 <SaCardHead title="Refund dan settlement" description="Ringkasan kewajiban dana pada periode ini." />
                 <DetailGrid>
-                  <div><span>Total permintaan refund</span><strong>{report.refunds.totalCount.toLocaleString('id-ID')}</strong></div>
-                  <div><span>Nilai refund</span><strong>{formatCurrency(report.refunds.totalAmount)}</strong></div>
-                  <div><span>Refund selesai</span><strong>{formatCurrency(report.refunds.completedAmount)}</strong></div>
-                  <div><span>Refund menunggu</span><strong>{report.refunds.pendingCount.toLocaleString('id-ID')}</strong></div>
-                  <div><span>Pengajuan settlement</span><strong>{report.payouts.totalCount.toLocaleString('id-ID')}</strong></div>
-                  <div><span>Total net settlement</span><strong>{formatCurrency(report.payouts.totalNetAmount)}</strong></div>
-                  <div><span>Settlement dibayar</span><strong>{formatCurrency(report.payouts.paidAmount)}</strong></div>
-                  <div><span>Settlement menunggu</span><strong>{formatCurrency(report.payouts.pendingAmount)}</strong></div>
-                  <div><span>Jumlah menunggu</span><strong>{report.payouts.pendingCount.toLocaleString('id-ID')}</strong></div>
+                  <DetailItem label="Total permintaan refund">{report.refunds.totalCount.toLocaleString('id-ID')}</DetailItem>
+                  <DetailItem label="Nilai refund">{formatCurrency(report.refunds.totalAmount)}</DetailItem>
+                  <DetailItem label="Refund selesai">{formatCurrency(report.refunds.completedAmount)}</DetailItem>
+                  <DetailItem label="Refund menunggu">{report.refunds.pendingCount.toLocaleString('id-ID')}</DetailItem>
+                  <DetailItem label="Pengajuan settlement">{report.payouts.totalCount.toLocaleString('id-ID')}</DetailItem>
+                  <DetailItem label="Total net settlement">{formatCurrency(report.payouts.totalNetAmount)}</DetailItem>
+                  <DetailItem label="Settlement dibayar">{formatCurrency(report.payouts.paidAmount)}</DetailItem>
+                  <DetailItem label="Settlement menunggu">{formatCurrency(report.payouts.pendingAmount)}</DetailItem>
+                  <DetailItem label="Jumlah menunggu">{report.payouts.pendingCount.toLocaleString('id-ID')}</DetailItem>
                 </DetailGrid>
               </SaCard>
             </div>
@@ -274,8 +284,8 @@ export function SuperAdminReportsPage() {
                 empty={report.events.length === 0}
                 emptyText="Belum ada event sesuai filter."
               >
-                <div className="sa-table-wrap">
-                  <table className="sa-table sa-table-compact">
+                <div className={saTableWrapClass}>
+                  <table className={saTableClass}>
                     <thead>
                       <tr>
                         <th>Event</th>
@@ -296,7 +306,7 @@ export function SuperAdminReportsPage() {
                       {report.events.map((row) => (
                         <tr key={row.eventId}>
                           <td data-label="Event">
-                            <strong className="sa-cell-strong">{row.title}</strong>
+                            <strong className={saCellStrongClass}>{row.title}</strong>
                           </td>
                           <td data-label="Organizer">{row.organizerName}</td>
                           <td data-label="Status"><StatusPill status={row.status} /></td>

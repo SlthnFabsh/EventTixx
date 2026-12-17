@@ -6,7 +6,21 @@ import { hasPermission } from '../../../features/auth/auth-session'
 import type { AdminAuditLog, AdminUser, PageResult } from '../../../features/workspace/types'
 import { useApiQuery } from '../../../features/workspace/use-api-query'
 import { formatDate } from '../../../features/workspace/workspace-api'
-import { roleLabels, SaCard, SaCardHead, SaField, SaFilters, SaPagination } from './shared'
+import {
+  roleLabels,
+  SaCard,
+  SaCardHead,
+  SaField,
+  SaFilters,
+  SaPagination,
+  saButtonPrimary,
+  saButtonQuiet,
+  saCellStrongClass,
+  saFilterActionsClass,
+  saTableClass,
+  saTableLinkClass,
+  saTableWrapClass,
+} from './shared'
 
 const formatMetadata = (metadata: unknown) => {
   if (metadata === null || metadata === undefined) return ''
@@ -121,12 +135,12 @@ export function SuperAdminAuditLogsPage() {
           <SaField label="Sampai tanggal">
             <input type="date" value={to} onChange={(event) => setTo(event.target.value)} />
           </SaField>
-          <div className="sa-filter-actions">
-            <button type="submit" className="sa-btn sa-btn-primary">
+          <div className={saFilterActionsClass}>
+            <button type="submit" className={saButtonPrimary}>
               Terapkan
             </button>
             {hasActiveFilters && (
-              <button type="button" className="sa-btn sa-btn-quiet" onClick={resetFilters}>
+              <button type="button" className={saButtonQuiet} onClick={resetFilters}>
                 Reset
               </button>
             )}
@@ -139,8 +153,8 @@ export function SuperAdminAuditLogsPage() {
           empty={logs.length === 0}
           emptyText="Tidak ada audit log pada filter ini."
         >
-          <div className="sa-table-wrap">
-            <table className="sa-table sa-table-compact">
+          <div className={saTableWrapClass}>
+            <table className={saTableClass}>
               <thead>
                 <tr>
                   <th>Waktu</th>
@@ -162,7 +176,7 @@ export function SuperAdminAuditLogsPage() {
                         <td data-label="Aktor">
                           {log.actor ? (
                             <>
-                              <strong className="sa-cell-strong">{log.actor.name}</strong>
+                              <strong className={saCellStrongClass}>{log.actor.name}</strong>
                               <small>{log.actor.email}</small>
                             </>
                           ) : (
@@ -170,16 +184,16 @@ export function SuperAdminAuditLogsPage() {
                           )}
                         </td>
                         <td data-label="Aksi">
-                          <strong className="sa-cell-strong">{log.action}</strong>
+                          <strong className={saCellStrongClass}>{log.action}</strong>
                         </td>
                         <td data-label="Entitas">{log.entity}</td>
                         <td data-label="Entity ID">
-                          {log.entityId ? <code className="sa-code-inline">{log.entityId}</code> : '-'}
+                          {log.entityId ? <code>{log.entityId}</code> : '-'}
                         </td>
                         <td data-label="Detail">
                           <button
                             type="button"
-                            className="sa-link-btn"
+                            className={saTableLinkClass}
                             aria-expanded={expanded}
                             aria-controls={`audit-detail-${log.id}`}
                             onClick={() => setExpandedId(expanded ? '' : log.id)}
@@ -189,12 +203,12 @@ export function SuperAdminAuditLogsPage() {
                         </td>
                       </tr>
                       {expanded && (
-                        <tr className="sa-audit-detail-row">
+                        <tr>
                           <td colSpan={6} id={`audit-detail-${log.id}`}>
-                            <div className="sa-audit-meta">
+                            <div>
                               <div>
                                 <span>Entity ID</span>
-                                <code className="sa-code-inline">{log.entityId ?? '-'}</code>
+                                <code>{log.entityId ?? '-'}</code>
                               </div>
                               <div>
                                 <span>Metadata</span>

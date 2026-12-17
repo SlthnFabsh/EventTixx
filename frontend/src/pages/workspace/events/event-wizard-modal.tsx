@@ -2,10 +2,21 @@ import { useCallback, useState, type FormEvent } from 'react'
 import { getErrorMessage } from '../../../api/client'
 import { Modal } from '../../../components/modal'
 import { patchData, postData } from '../../../features/workspace/workspace-api'
+import { cn } from '../../../lib/cn'
 import { CategoryStep } from './category-step'
 import { canEditEventCategories, canEditEventSchedule, toDateTimeLocal, uploadPoster } from './event-types'
 import type { ManagedEvent } from './event-types'
 import { PosterField } from './poster-field'
+import {
+  eventsFieldFullClass,
+  eventsFieldHintClass,
+  eventsFormGridClass,
+  eventsStepBodyClass,
+  wsAlertWarning,
+  wsButtonPrimary,
+  wsButtonSecondary,
+  wsMessage,
+} from './shared'
 import { VoucherStep } from './voucher-step'
 
 type WizardMode = 'create' | 'edit'
@@ -26,6 +37,23 @@ const stepItems = [
   { number: 2, label: 'Kategori' },
   { number: 3, label: 'Voucher' },
 ] as const
+
+const stepperClass =
+  'm-0 mb-[18px] flex list-none gap-2 p-0 [@media(max-width:760px)]:gap-1'
+const stepItemClass =
+  'flex min-w-0 flex-1 items-center gap-2 rounded-[8px] bg-[#f6f8fb] px-[10px] py-2 text-[11px] font-semibold text-subtle [@media(max-width:760px)]:px-2 [@media(max-width:760px)]:py-[6px] [@media(max-width:760px)]:text-[10px]'
+const stepItemActiveClass = 'bg-brand-light text-brand-deep'
+const stepItemDoneClass = 'text-brand-navy'
+const stepNumberClass =
+  'grid h-6 w-6 flex-none place-items-center rounded-full border border-[#d6e0ec] bg-white text-[11px] font-bold'
+const stepNumberActiveClass = 'border-transparent bg-brand-deep text-white'
+const stepLabelClass =
+  'flex min-w-0 flex-col leading-[1.3] [&_small]:text-[9px] [&_small]:font-medium [&_small]:text-subtle'
+const stepAlertClass =
+  'm-0 mb-[14px] rounded-[6px] border border-[#f1caca] bg-[#fff3f3] px-[14px] py-3 text-xs text-[#9c3438]'
+const wizardFooterClass = 'flex w-full items-center justify-between gap-3 [@media(max-width:760px)]:flex-wrap'
+const wizardFooterActionsClass =
+  'flex flex-wrap justify-end gap-2 [@media(max-width:760px)]:flex-[1_1_100%] [@media(max-width:760px)]:[&>button]:flex-[1_1_auto]'
 
 export function EventWizardModal({
   mode,
@@ -177,12 +205,12 @@ export function EventWizardModal({
   }
 
   const footer = (
-    <div className="events-wizard-footer">
+    <div className={wizardFooterClass}>
       <div>
         {step > 1 && (
           <button
             type="button"
-            className="workspace-button workspace-button-secondary"
+            className={wsButtonSecondary}
             onClick={goBack}
             disabled={saving}
           >
@@ -190,10 +218,10 @@ export function EventWizardModal({
           </button>
         )}
       </div>
-      <div className="events-wizard-footer-actions">
+      <div className={wizardFooterActionsClass}>
         <button
           type="button"
-          className="workspace-button workspace-button-secondary"
+          className={wsButtonSecondary}
           onClick={onClose}
           disabled={saving}
         >
@@ -202,7 +230,7 @@ export function EventWizardModal({
         {step === 1 && (
           <button
             type="button"
-            className="workspace-button workspace-button-primary"
+            className={wsButtonPrimary}
             onClick={() => void saveStepOne()}
             disabled={saving}
           >
@@ -212,7 +240,7 @@ export function EventWizardModal({
         {step === 2 && (
           <button
             type="button"
-            className="workspace-button workspace-button-primary"
+            className={wsButtonPrimary}
             onClick={goToVouchers}
             disabled={saving || categoryLoading}
           >
@@ -222,7 +250,7 @@ export function EventWizardModal({
         {step === 3 && (
           <button
             type="button"
-            className="workspace-button workspace-button-primary"
+            className={wsButtonPrimary}
             onClick={() => void finish()}
             disabled={saving}
           >
@@ -240,15 +268,21 @@ export function EventWizardModal({
 
   return (
     <Modal titleId="event-wizard-title" title={modalTitle} onClose={onClose} size="wide" footer={footer}>
-      <ol className="events-stepper" aria-label="Langkah pengelolaan event">
+      <ol className={stepperClass} aria-label="Langkah pengelolaan event">
         {stepItems.map((item) => (
           <li
             key={item.number}
-            className={`${step === item.number ? 'is-active' : ''}${step > item.number ? ' is-done' : ''}`}
+            className={cn(
+              stepItemClass,
+              step === item.number && stepItemActiveClass,
+              step > item.number && stepItemDoneClass,
+            )}
             aria-current={step === item.number ? 'step' : undefined}
           >
-            <span className="events-step-number">{item.number}</span>
-            <span className="events-step-label">
+            <span className={cn(stepNumberClass, (step === item.number || step > item.number) && stepNumberActiveClass)}>
+              {item.number}
+            </span>
+            <span className={stepLabelClass}>
               {item.label}
               {item.number === 3 && <small>Opsional</small>}
             </span>
@@ -257,20 +291,20 @@ export function EventWizardModal({
       </ol>
 
       {stepError && (
-        <div className="workspace-alert workspace-alert-error events-step-alert" role="alert">
+        <div className={stepAlertClass} role="alert">
           {stepError}
         </div>
       )}
 
       {step === 1 && (
-        <form id="event-wizard-form" className="events-step-body" onSubmit={handleStepOneSubmit}>
+        <form id="event-wizard-form" className={eventsStepBodyClass} onSubmit={handleStepOneSubmit}>
           {event?.reviewNote && mode === 'edit' && (
-            <div className="workspace-alert workspace-alert-warning" role="status">
+            <div className={wsAlertWarning} role="status">
               Catatan admin sebelumnya: {event.reviewNote}
             </div>
           )}
-          <div className="events-form-grid">
-            <label className="events-field-full">
+          <div className={eventsFormGridClass}>
+            <label className={eventsFieldFullClass}>
               Nama event
               <input
                 value={title}
@@ -321,7 +355,7 @@ export function EventWizardModal({
                 disabled={saving}
               />
             </label>
-            <label className="events-field-full">
+            <label className={eventsFieldFullClass}>
               Alamat venue (opsional)
               <input
                 value={venueAddress}
@@ -351,11 +385,11 @@ export function EventWizardModal({
               />
             </label>
             {!editableSchedule && (
-              <p className="events-field-hint events-field-full">
+              <p className={`${eventsFieldHintClass} ${eventsFieldFullClass}`}>
                 Jadwal event terkunci karena event sudah diajukan atau terbit. Informasi lain tetap dapat diubah.
               </p>
             )}
-            <label className="events-field-full">
+            <label className={eventsFieldFullClass}>
               Deskripsi
               <textarea
                 value={description}
@@ -365,7 +399,7 @@ export function EventWizardModal({
                 disabled={saving}
               />
             </label>
-            <div className="events-field-full">
+            <div className={eventsFieldFullClass}>
               <PosterField
                 id="event-wizard-poster"
                 existingUrl={posterUrl}
@@ -407,7 +441,7 @@ export function EventWizardModal({
       {step === 3 && eventId && (
         <>
           {mode === 'create' && (
-            <div className="workspace-message" role="status">
+            <div className={wsMessage} role="status">
               Event baru dapat diajukan untuk ditinjau setelah biaya aktivasi lunas. Event belum tampil di
               katalog dan belum dapat dijual sampai disetujui Super Admin.
             </div>

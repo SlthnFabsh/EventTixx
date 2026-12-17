@@ -36,9 +36,6 @@ import { ManagerOrdersAttendeesPage } from './pages/workspace/event-organizer/or
 import { ManagerGateManagementPage } from './pages/workspace/event-organizer/gate-management-page'
 import { ManagerReportsPage } from './pages/workspace/event-organizer/reports-page'
 import { AuthProvider } from './features/auth/auth-context'
-import './App.css'
-import './styles/brand.css'
-import './styles/workspace.css'
 
 function App() {
   return (

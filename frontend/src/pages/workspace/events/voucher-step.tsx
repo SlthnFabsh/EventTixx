@@ -10,6 +10,30 @@ import {
 } from '../../../features/workspace/workspace-api'
 import type { ManagedVoucher, PageResult } from './event-types'
 import { toDateTimeLocal } from './event-types'
+import {
+  eventsFormGridClass,
+  eventsListClass,
+  eventsRowActionsClass,
+  eventsRowClass,
+  eventsRowMainClass,
+  eventsRowMetaClass,
+  eventsStepBodyClass,
+  eventsStepIntroClass,
+  eventsStepIntroRowClass,
+  eventsSubformActionsClass,
+  eventsSubformClass,
+  eventsSubformHeadClass,
+  wsAlertError,
+  wsAlertSuccess,
+  wsButtonPrimary,
+  wsButtonSecondary,
+  wsDangerTextButton,
+  wsEmpty,
+  wsMessage,
+  wsStatusActive,
+  wsStatusDraft,
+  wsTextButton,
+} from './shared'
 
 type VoucherStepProps = {
   eventId: string
@@ -154,8 +178,8 @@ export function VoucherStep({ eventId, onChanged, onSkip }: VoucherStepProps) {
   }
 
   return (
-    <div className="events-step-body">
-      <div className="events-step-intro events-step-intro-row">
+    <div className={eventsStepBodyClass}>
+      <div className={`${eventsStepIntroClass} ${eventsStepIntroRowClass}`}>
         <div>
           <h3>Voucher event (opsional)</h3>
           <p>
@@ -163,24 +187,24 @@ export function VoucherStep({ eventId, onChanged, onSkip }: VoucherStepProps) {
             Semua voucher otomatis terkait ke event ini.
           </p>
         </div>
-        <button type="button" className="workspace-button workspace-button-secondary" onClick={onSkip}>
+        <button type="button" className={wsButtonSecondary} onClick={onSkip}>
           Lewati, tanpa voucher
         </button>
       </div>
 
-      {loading && <p className="workspace-message" role="status">Memuat voucher event...</p>}
-      {error && <div className="workspace-alert workspace-alert-error" role="alert">{error}</div>}
-      {formError && <div className="workspace-alert workspace-alert-error" role="alert">{formError}</div>}
-      {notice && <div className="workspace-alert workspace-alert-success" role="status">{notice}</div>}
+      {loading && <p className={wsMessage} role="status">Memuat voucher event...</p>}
+      {error && <div className={wsAlertError} role="alert">{error}</div>}
+      {formError && <div className={wsAlertError} role="alert">{formError}</div>}
+      {notice && <div className={wsAlertSuccess} role="status">{notice}</div>}
 
       {!loading && !error && (
-        <div className="events-voucher-list">
+        <div className={eventsListClass}>
           {vouchers.length === 0 && (
-            <p className="workspace-empty">Belum ada voucher untuk event ini.</p>
+            <p className={wsEmpty}>Belum ada voucher untuk event ini.</p>
           )}
           {vouchers.map((voucher) => (
-            <div className="events-voucher-row" key={voucher.id}>
-              <div className="events-voucher-main">
+            <div className={eventsRowClass} key={voucher.id}>
+              <div className={eventsRowMainClass}>
                 <strong>{voucher.code}</strong>
                 <span>
                   {voucher.discountType === 'PERCENT'
@@ -194,14 +218,14 @@ export function VoucherStep({ eventId, onChanged, onSkip }: VoucherStepProps) {
                   {voucher.quota !== null ? ` dari ${voucher.quota}` : ' tanpa batas kuota'}
                 </small>
               </div>
-              <div className="events-category-meta">
-                <span className={`workspace-status ${voucher.isActive ? 'status-active' : 'status-draft'}`}>
+              <div className={eventsRowMetaClass}>
+                <span className={voucher.isActive ? wsStatusActive : wsStatusDraft}>
                   {voucher.isActive ? 'Aktif' : 'Nonaktif'}
                 </span>
-                <div className="events-category-actions">
+                <div className={eventsRowActionsClass}>
                   <button
                     type="button"
-                    className="workspace-text-button"
+                    className={wsTextButton}
                     onClick={() => startEdit(voucher)}
                     disabled={saving || busyVoucherId === voucher.id}
                   >
@@ -210,7 +234,7 @@ export function VoucherStep({ eventId, onChanged, onSkip }: VoucherStepProps) {
                   {voucher.isActive && (
                     <button
                       type="button"
-                      className="workspace-text-button workspace-danger-button"
+                      className={wsDangerTextButton}
                       onClick={() => void deactivateVoucher(voucher)}
                       disabled={saving || busyVoucherId === voucher.id}
                     >
@@ -225,16 +249,16 @@ export function VoucherStep({ eventId, onChanged, onSkip }: VoucherStepProps) {
       )}
 
       {!error && (
-        <form className="events-subform" onSubmit={(formEvent) => void saveVoucher(formEvent)}>
-          <div className="events-subform-head">
-            <h4>{editingId ? 'Ubah voucher' : 'Tambah voucher'}</h4>
+        <form className={eventsSubformClass} onSubmit={(formEvent) => void saveVoucher(formEvent)}>
+          <div className={eventsSubformHeadClass}>
+            <h4 className="m-0 text-xs font-[650] text-brand-navy">{editingId ? 'Ubah voucher' : 'Tambah voucher'}</h4>
             {editingId && (
-              <button type="button" className="workspace-text-button" onClick={resetForm} disabled={saving}>
+              <button type="button" className={wsTextButton} onClick={resetForm} disabled={saving}>
                 Batal ubah
               </button>
             )}
           </div>
-          <div className="events-form-grid">
+          <div className={eventsFormGridClass}>
             <label>
               Kode voucher
               <input
@@ -293,8 +317,8 @@ export function VoucherStep({ eventId, onChanged, onSkip }: VoucherStepProps) {
               />
             </label>
           </div>
-          <div className="events-subform-actions">
-            <button className="workspace-button workspace-button-primary" type="submit" disabled={saving}>
+          <div className={eventsSubformActionsClass}>
+            <button className={wsButtonPrimary} type="submit" disabled={saving}>
               {saving ? 'Menyimpan...' : editingId ? 'Simpan perubahan' : 'Tambah voucher'}
             </button>
           </div>

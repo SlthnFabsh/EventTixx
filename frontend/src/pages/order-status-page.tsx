@@ -19,6 +19,14 @@ const orderStatusLabel: Record<string, string> = {
   REFUNDED: 'Pembayaran dikembalikan',
 }
 
+const shellClass =
+  'mx-auto w-[min(1180px,calc(100%_-_64px))] [@media(max-width:900px)]:w-[min(100%_-_44px,700px)] [@media(max-width:640px)]:w-[calc(100%_-_36px)]'
+const noticeClass = 'mt-[26px] rounded-[10px] border border-line bg-white px-6 py-[22px] text-[13px] text-muted'
+const noticeErrorClass = `${noticeClass} border-[#f2d6d6] bg-[#fffafa] text-[#9b4545]`
+const noticeSuccessClass = `${noticeClass} border-[#b7e5c7] bg-[#f5fff8] text-[#28643d]`
+const submitButtonClass =
+  'inline-flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-[14px] rounded-sm border-0 bg-brand-deep px-[19px] text-xs font-bold text-white shadow-[0_8px_18px_rgba(11,98,168,0.18)] transition-[background,transform,box-shadow] duration-150 hover:-translate-y-0.5 hover:bg-brand-deep-hover hover:shadow-[0_10px_24px_rgba(11,98,168,0.25)] disabled:cursor-wait disabled:opacity-65 disabled:hover:translate-y-0'
+
 export function OrderStatusPage() {
   const { orderCode = '' } = useParams()
   const [searchParams] = useSearchParams()
@@ -89,21 +97,29 @@ export function OrderStatusPage() {
   }, [accessToken, orderCode, refreshKey])
 
   return (
-    <section className="shell flow-page">
-      <div className="flow-card">
-        <span className="eyebrow">STATUS ORDER</span>
-        <h1>{orderCode}</h1>
+    <section className={`${shellClass} min-h-[65vh] py-9 pb-20 [@media(max-width:640px)]:py-6 [@media(max-width:640px)]:pb-12`}>
+      <div className="mx-auto mt-6 w-[min(100%,680px)] rounded-md border border-line bg-white p-[26px] [@media(max-width:640px)]:px-4 [@media(max-width:640px)]:py-5">
+        <span className="text-[9px] font-extrabold tracking-[1.45px] text-brand-deep">STATUS ORDER</span>
+        <h1 className="mt-[10px] mb-[6px] font-heading text-[25px] leading-[1.3] font-extrabold tracking-[-0.7px] [@media(max-width:640px)]:text-[22px]">
+          {orderCode}
+        </h1>
         {!accessToken && (
-          <div className="notice-card notice-error" role="alert">
+          <div className={noticeErrorClass} role="alert">
             Token akses order tidak ditemukan. Buka kembali tautan dari proses checkout.
           </div>
         )}
-        {checking && accessToken && <div className="notice-card">Memeriksa status pembayaran...</div>}
-        {error && <div className="notice-card notice-error" role="alert">{error}</div>}
+        {checking && accessToken && (
+          <div className={noticeClass}>Memeriksa status pembayaran...</div>
+        )}
+        {error && (
+          <div className={noticeErrorClass} role="alert">
+            {error}
+          </div>
+        )}
         {!checking && status && (
-          <div className={`notice-card${status.orderStatus === 'PAID' ? ' status-success' : ''}`}>
+          <div className={status.orderStatus === 'PAID' ? noticeSuccessClass : noticeClass}>
             <strong>{orderStatusLabel[status.orderStatus] ?? status.orderStatus}</strong>
-            <p>
+            <p className="my-[13px]">
               Status order: {status.orderStatus}
               {status.paymentStatus ? ` · Status pembayaran: ${status.paymentStatus}` : ''}
             </p>
@@ -111,7 +127,7 @@ export function OrderStatusPage() {
         )}
         {!checking && !tickets && (
           <button
-            className="button button-primary flow-submit"
+            className={submitButtonClass}
             type="button"
             onClick={() => {
               setChecking(true)
@@ -124,29 +140,36 @@ export function OrderStatusPage() {
           </button>
         )}
         {tickets && (
-          <section className="ticket-result">
-            <h2>{tickets.event.title}</h2>
-            <p className="flow-muted">{tickets.event.venueName}</p>
+          <section className="mt-6">
+            <h2 className="m-0 font-heading text-xl font-extrabold">{tickets.event.title}</h2>
+            <p className="text-xs text-muted">{tickets.event.venueName}</p>
             {tickets.tickets.map((ticket) => (
-              <article className="issued-ticket" key={ticket.ticketCode}>
-                <div>
+              <article
+                className="mt-3 grid gap-3 rounded-sm border border-line p-4"
+                key={ticket.ticketCode}
+              >
+                <div className="flex flex-wrap justify-between gap-2 text-xs">
                   <strong>{ticket.category}</strong>
-                  <span>{ticket.ticketCode} · {ticket.status}</span>
+                  <span className="text-muted">{ticket.ticketCode} · {ticket.status}</span>
                 </div>
                 {qrImages[ticket.ticketCode] ? (
                   <img
-                    className="ticket-qr"
+                    className="h-auto w-[min(240px,100%)] rounded-[6px] border border-line bg-white p-2"
                     src={qrImages[ticket.ticketCode]}
                     alt={`QR tiket ${ticket.ticketCode}`}
                   />
                 ) : (
-                  <span className="flow-muted">Membuat kode QR...</span>
+                  <span className="text-xs text-muted">Membuat kode QR...</span>
                 )}
               </article>
             ))}
-            {qrError && <div className="notice-card notice-error" role="alert">{qrError}</div>}
+            {qrError && (
+              <div className={noticeErrorClass} role="alert">
+                {qrError}
+              </div>
+            )}
             <button
-              className="button button-primary flow-submit"
+              className={submitButtonClass}
               type="button"
               disabled={sendingEmail}
               onClick={async () => {
@@ -168,10 +191,18 @@ export function OrderStatusPage() {
             >
               {sendingEmail ? 'Mengirim email...' : 'Kirim ulang email tiket'}
             </button>
-            {emailMessage && <div className="notice-card" role="status">{emailMessage}</div>}
+            {emailMessage && (
+              <div className={noticeClass} role="status">
+                {emailMessage}
+              </div>
+            )}
           </section>
         )}
-        <p><Link className="text-link" to="/events">Kembali ke event</Link></p>
+        <p className="my-4">
+          <Link className="text-[11px] font-bold text-ink hover:text-brand-deep" to="/events">
+            Kembali ke event
+          </Link>
+        </p>
       </div>
     </section>
   )
