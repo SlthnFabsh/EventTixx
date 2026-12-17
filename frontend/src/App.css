@@ -1881,9 +1881,15 @@
   box-shadow: 0 0 0 3px rgba(11, 98, 168, .12);
 }
 
+.auth-input-wrapper-password input {
+  padding-right: 48px;
+}
+
 .auth-pw-toggle {
   position: absolute;
-  right: 10px;
+  right: 0;
+  width: 44px;
+  min-height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1891,7 +1897,7 @@
   border: none;
   color: var(--text-muted);
   cursor: pointer;
-  padding: 4px;
+  padding: 0;
   transition: color .15s ease;
 }
 
@@ -1948,6 +1954,27 @@
   margin: 0;
   color: var(--text-secondary);
   font-size: 12px;
+}
+
+.auth-account-type-switch {
+  margin: 4px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.auth-account-type-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--brand-deep);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.auth-account-type-link:hover {
+  text-decoration: underline;
 }
 
 .auth-inline-link {
