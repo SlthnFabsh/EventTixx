@@ -238,7 +238,7 @@ async function main() {
   await api(`/admin/events/${event.id}/approve`, { method: 'POST', token: admin.accessToken })
   const approved = await prisma.event.findUniqueOrThrow({ where: { id: event.id } })
   assert.equal(approved.status, 'PUBLISHED', 'event harus PUBLISHED')
-  assert.equal(approved.commissionRateBps, 500, 'komisi event harus 500 bps')
+  assert.equal(approved.commissionRateBps, 300, 'komisi event harus 300 bps')
   log('5', `PUBLISHED, komisi ${approved.commissionRateBps} bps`)
 
   log('6', 'Checkout 2 order tanpa fee + settlement')

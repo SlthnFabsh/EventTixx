@@ -322,6 +322,11 @@ const main = async () => {
                 createdById: admin.id,
             },
         });
+    } else if (existingCommissionRule.rateBps !== 300) {
+        await prisma.commissionRule.update({
+            where: { id: existingCommissionRule.id },
+            data: { name: 'Komisi platform 3%', rateBps: 300 },
+        });
     }
     const neonStart = addDays(now, 90);
     const sunsetStart = addDays(now, 150);

@@ -162,7 +162,7 @@ export function SuperAdminEventActivationPage() {
       <SaCard>
         <SaCardHead
           title="Pengaturan tarif aktivasi"
-          description="Biaya aktivasi Gate berlaku per event. Akun Gate di atas kuota gratis dikenakan biaya tambahan."
+          description="Tarif hanya berlaku untuk aktivasi Gate System dan akun Gate tambahan. Kuota tiket tidak dikenakan biaya."
         />
         <DataState loading={pricingQuery.loading} error={pricingQuery.error} empty={!pricing}>
           {pricing && (

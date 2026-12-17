@@ -73,7 +73,7 @@ export function EventActivationPage() {
     eventId ? `/manage/events/${eventId}/activation/quote` : null,
   )
   const invoiceQuery = useApiQuery<ActivationInvoice>(
-    paymentId ? `/manage/activation/payments/${paymentId}` : null,
+    paymentId ? `/manage/events/activation/payments/${paymentId}` : null,
   )
 
   if (!hasPermission(user, 'event.update')) {
@@ -117,7 +117,7 @@ export function EventActivationPage() {
     setActionError('')
     try {
       const payment = await postData<{ redirectUrl: string }>(
-        `/manage/activation/payments/${paymentId}/pay`,
+        `/manage/events/activation/payments/${paymentId}/pay`,
       )
       window.location.assign(payment.redirectUrl)
     } catch (cause) {
@@ -132,7 +132,7 @@ export function EventActivationPage() {
     setActionError('')
     setNotice('')
     try {
-      await postData(`/manage/activation/payments/${paymentId}/sync`)
+      await postData(`/manage/events/activation/payments/${paymentId}/sync`)
       invoiceQuery.reload()
       setNotice('Status pembayaran berhasil diperiksa ulang ke Midtrans.')
     } catch (cause) {
@@ -163,7 +163,7 @@ export function EventActivationPage() {
         <WorkspaceHeading
           eyebrow="AKTIVASI EVENT"
           title="Rincian pembayaran aktivasi"
-          description="Biaya aktivasi Gate dan akun Gate tambahan. Jumlah tiket tidak memengaruhi biaya."
+          description="Biaya hanya untuk aktivasi Gate System dan akun Gate tambahan (jika ada)."
           aside={<Link to="/workspace/my-events" className={wsButtonSecondary}>Kembali ke event</Link>}
         />
         <DataState loading={quoteQuery.loading} error={quoteQuery.error} empty={!quote}>
@@ -172,7 +172,7 @@ export function EventActivationPage() {
               <div className={panelHeadingClass}>
                 <div>
                   <h2>{quote.event.title}</h2>
-                  <p>Bayar aktivasi Gate dan akun tambahan, bukan kuota tiket.</p>
+                  <p>Rincian biaya aktivasi Gate System dan akun Gate tambahan.</p>
                 </div>
               </div>
               <DetailGrid>
@@ -196,7 +196,7 @@ export function EventActivationPage() {
                 </div>
               ) : (
                 <p className={wsMessage}>
-                  Invoice aktivasi Gate terpisah dari pembelian tiket. Jumlah tiket yang disediakan tidak mengubah biaya ini.
+                  Tagihan ini khusus aktivasi Gate. Transaksi penjualan tiket terpisah dan jumlah tiket tidak memengaruhi biaya aktivasi.
                 </p>
               )}
               {actionError && <div className={wsAlertError} role="alert">{actionError}</div>}
@@ -283,6 +283,11 @@ export function EventActivationPage() {
                 <dd className={totalValueClass}>{formatCurrency(invoice.grossAmount)}</dd>
               </div>
             </dl>
+            {invoice.status === 'PENDING' && invoice.ticketFee > 0 && (
+              <div className={wsAlertError} role="alert">
+                Invoice lama ini masih memuat biaya penerbitan tiket. Jangan lanjutkan pembayaran; hubungi Super Admin untuk penanganan.
+              </div>
+            )}
             {notice && <div className={wsAlertSuccess} role="status">{notice}</div>}
             {actionError && <div className={wsAlertError} role="alert">{actionError}</div>}
             {invoice.status === 'PAID' && invoice.paidAt && (
@@ -304,9 +309,11 @@ export function EventActivationPage() {
                   <button type="button" className={wsButtonSecondary} onClick={() => void syncPayment()} disabled={busy}>
                     Periksa status
                   </button>
-                  <button type="button" className={wsButtonPrimary} onClick={() => void payInvoice()} disabled={busy}>
-                    {busy ? 'Menyiapkan pembayaran...' : 'Bayar sekarang'}
-                  </button>
+                  {invoice.ticketFee === 0 && (
+                    <button type="button" className={wsButtonPrimary} onClick={() => void payInvoice()} disabled={busy}>
+                      {busy ? 'Menyiapkan pembayaran...' : 'Bayar sekarang'}
+                    </button>
+                  )}
                 </>
               )}
               {invoice.status === 'PAID' && invoice.kind === 'INITIAL' && (

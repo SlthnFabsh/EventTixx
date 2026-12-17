@@ -52,7 +52,7 @@ const getSettings = async (client) => {
     if (!settings) {
         throw new AppError('ACTIVATION_PRICING_NOT_CONFIGURED', 'Konfigurasi harga aktivasi event belum lengkap', 503);
     }
-    return { settings };
+    return settings;
 };
 
 const findManagedEvent = async (client, actor, eventId, lock = false) => {
@@ -84,7 +84,7 @@ const findManagedEvent = async (client, actor, eventId, lock = false) => {
 };
 
 const getCurrentCalculation = async (client, event) => {
-    const { settings } = await getSettings(client);
+    const settings = await getSettings(client);
     const calculation = calculateActivationPrice({
         categories: event.categories,
         gateAccountCount: event.gateAccountCount,
@@ -223,8 +223,17 @@ export const eventActivationService = {
             if (![EventStatus.DRAFT, EventStatus.REJECTED].includes(event.status)) {
                 throw new AppError('EVENT_NOT_PAYABLE', 'Hanya event draft atau ditolak yang dapat memulai pembayaran aktivasi', 409);
             }
+            const { settings, calculation } = await getCurrentCalculation(tx, event);
             const pending = await findPendingInvoice(tx, eventId);
             if (pending) {
+                if (pending.ticketFee > 0) {
+                    throw new AppError(
+                        'LEGACY_ACTIVATION_INVOICE_PENDING',
+                        'Invoice aktivasi lama masih pending dan memuat biaya penerbitan tiket. Jangan bayar invoice tersebut; hubungi Super Admin untuk penanganan.',
+                        409,
+                        { paymentId: pending.id },
+                    );
+                }
                 const invoice = await tx.eventActivationPayment.findUnique({
                     where: { id: pending.id },
                     include: {
@@ -234,7 +243,6 @@ export const eventActivationService = {
                 });
                 return invoiceData(invoice);
             }
-            const { settings, calculation } = await getCurrentCalculation(tx, event);
             const paidAmount = event.activation?.paidAmount ?? 0;
             if (event.activation || paidAmount > 0) {
                 throw new AppError('ACTIVATION_ALREADY_PAID', 'Biaya aktivasi event sudah lunas');
@@ -259,16 +267,13 @@ export const eventActivationService = {
             if ([EventStatus.PENDING_REVIEW, EventStatus.FINISHED, EventStatus.CANCELLED].includes(event.status)) {
                 throw new AppError('EVENT_QUOTA_CHANGE_LOCKED', 'Kuota dan akun Gate tidak dapat diubah pada status event ini', 409);
             }
-            const gateAccountCount = input.gateAccountCount ?? event.gateAccountCount;
             const pending = await findPendingInvoice(tx, eventId);
-            if (pending && (
-                pending.kind === ActivationPaymentKind.QUOTA_CHANGE ||
-                gateAccountCount !== event.gateAccountCount
-            )) {
+            if (pending) {
                 throw new AppError('ACTIVATION_PAYMENT_PENDING', 'Selesaikan atau tunggu status invoice aktivasi yang masih pending sebelum mengubah kuota', 409, {
                     paymentId: pending.id,
                 });
             }
+            const gateAccountCount = input.gateAccountCount ?? event.gateAccountCount;
             const beforeSnapshot = eventSnapshot(event);
             const categoryUpdates = [];
             let proposedCategories = event.categories.map((category) => ({ ...category }));
@@ -294,7 +299,7 @@ export const eventActivationService = {
             if (event.staff.length > gateAccountCount) {
                 throw new AppError('GATE_ASSIGNMENTS_EXCEED_LIMIT', 'Jumlah akun Gate tidak boleh lebih kecil dari jumlah petugas yang sudah ditugaskan', 400);
             }
-            const { settings } = await getSettings(tx);
+            const settings = await getSettings(tx);
             const calculation = calculateActivationPrice({
                 categories: proposedCategories,
                 gateAccountCount,
@@ -368,6 +373,13 @@ export const eventActivationService = {
         const invoice = await this.getPayment(actor, paymentId);
         if (invoice.status !== ActivationPaymentStatus.PENDING) {
             throw new AppError('ACTIVATION_INVOICE_NOT_PAYABLE', 'Invoice aktivasi tidak lagi menunggu pembayaran', 409);
+        }
+        if (invoice.ticketFee > 0) {
+            throw new AppError(
+                'LEGACY_ACTIVATION_INVOICE_NOT_PAYABLE',
+                'Invoice ini dibuat sebelum biaya penerbitan tiket dihapus. Jangan lanjutkan pembayaran; hubungi Super Admin untuk penanganan.',
+                409,
+            );
         }
         if (invoice.snapToken && invoice.redirectUrl) {
             return {
@@ -584,8 +596,7 @@ export const eventActivationService = {
     },
 
     async getAdminPricing() {
-        const { settings } = await getSettings(prisma);
-        return settings;
+        return getSettings(prisma);
     },
 
     async updateAdminPricing(actorId, input) {
