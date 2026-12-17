@@ -2,6 +2,7 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../features/auth/auth-hook'
 import { hasPermission } from '../features/auth/auth-session'
+import { cn } from '../lib/cn'
 
 const roleTitles: Record<string, string> = {
   SUPER_ADMIN: 'Super Admin',
@@ -96,6 +97,9 @@ const getInitials = (name: string) =>
     .slice(0, 2)
     .map((part) => part.charAt(0).toUpperCase())
     .join('')
+
+const focusRing =
+  'focus-visible:[outline:3px_solid_rgba(11,98,168,0.24)] focus-visible:outline-offset-2'
 
 export function StaffWorkspaceLayout() {
   const { user, signOut } = useAuth()
@@ -227,49 +231,65 @@ export function StaffWorkspaceLayout() {
   const closeProfile = () => setProfileOpen(false)
 
   return (
-    <div className="workspace-app">
+    <div className="min-h-screen bg-[#f8fafc] text-primary">
       {/* Backdrop for mobile drawer */}
       {sidebarOpen ? (
-        <div className="workspace-backdrop" onClick={closeSidebar} aria-hidden="true" />
+        <div
+          className="fixed inset-0 z-[39] hidden bg-[rgba(15,23,42,0.4)] [@media(max-width:900px)]:block"
+          onClick={closeSidebar}
+          aria-hidden="true"
+        />
       ) : null}
 
-      <div className="workspace-shell">
+      <div className="flex min-h-screen [@media(max-width:900px)]:flex-col">
         {/* Left Sidebar */}
         <aside
           id="workspace-sidebar"
           ref={sidebarRef}
-          className={`workspace-sidebar ${sidebarOpen ? 'is-open' : ''}`}
+          className={cn(
+            'sticky top-0 flex h-screen w-[250px] shrink-0 flex-col overflow-y-auto border-r border-line bg-white [@media(max-width:900px)]:fixed [@media(max-width:900px)]:inset-y-0 [@media(max-width:900px)]:left-0 [@media(max-width:900px)]:z-40 [@media(max-width:900px)]:w-[270px] [@media(max-width:900px)]:-translate-x-full [@media(max-width:900px)]:shadow-[4px_0_16px_rgba(0,0,0,0.08)] [@media(max-width:900px)]:transition-transform [@media(max-width:900px)]:duration-200',
+            sidebarOpen && '[@media(max-width:900px)]:translate-x-0',
+          )}
           aria-label={`Navigasi ${roleTitle}`}
         >
-          <div className="workspace-sidebar-head">
+          <div className="border-b border-line px-5 pt-5 pb-4">
             <Link
               to="/workspace"
-              className="workspace-brand"
+              className="inline-flex items-center"
               aria-label="EventTixx workspace"
               onClick={closeSidebar}
             >
-              <img src="/Logo.webp" alt="EventTixx" className="workspace-brand-logo" />
+              <img src="/Logo.webp" alt="EventTixx" className="block h-7 w-auto max-w-[140px] object-contain" />
             </Link>
           </div>
 
-          <div className="workspace-sidebar-account">
-            <div className="workspace-account-badge">
-              <span className="workspace-role-pill">{roleTitle}</span>
-              <span className="workspace-account-name">{user.name}</span>
-              <span className="workspace-account-email">{user.email}</span>
+          <div className="border-b border-line px-[18px] py-[14px]">
+            <div className="flex flex-col gap-[3px]">
+              <span className="inline-flex self-start rounded bg-brand-light px-2 py-[2px] text-[11px] font-medium text-brand-deep">
+                {roleTitle}
+              </span>
+              <span className="truncate text-[13px] font-medium text-ink">{user.name}</span>
+              <span className="truncate text-[11px] text-muted">{user.email}</span>
             </div>
           </div>
 
-          <nav className="workspace-nav" aria-label={`Menu ${roleTitle}`}>
+          <nav className="flex flex-1 flex-col gap-[2px] px-[10px]" aria-label={`Menu ${roleTitle}`}>
             {links.map((item, index) => {
               const groupLabel = item.group && item.group !== links[index - 1]?.group ? item.group : ''
               const active = isNavItemActive(item.href, location.pathname, location.hash)
               return (
                 <Fragment key={item.href}>
-                  {groupLabel && <div className="workspace-nav-label">{groupLabel}</div>}
+                  {groupLabel && (
+                    <div className="px-5 pt-4 pb-[6px] text-[10px] font-medium tracking-[0.06em] text-subtle uppercase">
+                      {groupLabel}
+                    </div>
+                  )}
                   <Link
                     to={item.href}
-                    className={`workspace-nav-link ${active ? 'is-active' : ''}`}
+                    className={cn(
+                      'flex min-h-9 items-center rounded-md px-3 text-[13px] font-[450] text-secondary transition-colors duration-150 hover:bg-[#f1f5f9] hover:text-ink focus-visible:bg-[#f1f5f9] focus-visible:text-ink',
+                      active && 'bg-brand-light font-medium text-brand-deep hover:bg-brand-light hover:text-brand-deep',
+                    )}
                     aria-current={active ? 'page' : undefined}
                     onClick={closeSidebar}
                   >
@@ -280,21 +300,28 @@ export function StaffWorkspaceLayout() {
             })}
           </nav>
 
-          <div className="workspace-sidebar-foot">
-            <button type="button" className="workspace-signout" onClick={handleSignOut}>
+          <div className="mt-auto border-t border-line px-4 py-[14px]">
+            <button
+              type="button"
+              className="min-h-[34px] w-full cursor-pointer rounded-md border border-line bg-white px-3 text-center text-xs font-medium text-secondary transition-colors duration-150 hover:bg-[#f8fafc] hover:text-ink"
+              onClick={handleSignOut}
+            >
               Keluar
             </button>
           </div>
         </aside>
 
         {/* Topbar + Main Content Pane */}
-        <div className="workspace-main">
-          <header className="workspace-topbar">
-            <div className="workspace-topbar-left">
+        <div className="flex min-w-0 flex-1 flex-col">
+          <header className="sticky top-0 z-30 flex min-h-16 items-center justify-between gap-4 border-b border-line bg-white px-9 py-[10px] [@media(max-width:900px)]:px-4 [@media(max-width:900px)]:py-2">
+            <div className="flex min-w-0 items-center gap-3">
               <button
                 ref={menuToggleRef}
                 type="button"
-                className="workspace-menu-toggle"
+                className={cn(
+                  'hidden h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-sm border border-line bg-white p-0 text-ink [@media(max-width:900px)]:flex',
+                  focusRing,
+                )}
                 aria-label={sidebarOpen ? 'Tutup navigasi' : 'Buka navigasi'}
                 aria-expanded={sidebarOpen}
                 aria-controls="workspace-sidebar"
@@ -315,51 +342,100 @@ export function StaffWorkspaceLayout() {
                   )}
                 </svg>
               </button>
-              <Link to="/workspace" className="workspace-brand workspace-topbar-brand" aria-label="EventTixx workspace">
-                <img src="/Logo.webp" alt="EventTixx" className="workspace-brand-logo" />
+              <Link
+                to="/workspace"
+                className="hidden items-center [@media(max-width:900px)]:inline-flex"
+                aria-label="EventTixx workspace"
+              >
+                <img src="/Logo.webp" alt="EventTixx" className="block h-7 w-auto max-w-[140px] object-contain" />
               </Link>
-              <span className="workspace-topbar-context">{topbarContext}</span>
+              <span className="truncate text-[13px] font-semibold text-brand-navy [@media(max-width:900px)]:hidden">
+                {topbarContext}
+              </span>
             </div>
 
-            <div className="workspace-profile" ref={profileRef}>
+            <div className="relative shrink-0" ref={profileRef}>
               <button
                 type="button"
-                className="workspace-profile-btn"
+                className={cn(
+                  'inline-flex min-h-11 cursor-pointer items-center gap-[10px] rounded-md border border-line bg-white py-1 pr-[10px] pl-1 text-ink transition-[background-color,border-color] duration-150 hover:border-brand-border hover:bg-brand-light [@media(max-width:560px)]:pr-2',
+                  focusRing,
+                  profileOpen && 'border-brand-border bg-brand-light',
+                )}
                 aria-label={`Menu profil ${user.name}`}
                 aria-expanded={profileOpen}
                 aria-controls="workspace-profile-menu"
                 onClick={() => setProfileOpen((open) => !open)}
               >
-                <span className="workspace-profile-avatar" aria-hidden="true">
+                <span
+                  className={cn(
+                    'grid h-[34px] w-[34px] shrink-0 place-items-center rounded-full bg-brand-light text-xs font-bold text-brand-deep',
+                    profileOpen && 'bg-white',
+                  )}
+                  aria-hidden="true"
+                >
                   {getInitials(user.name)}
                 </span>
-                <span className="workspace-profile-meta">
-                  <strong>{user.name}</strong>
-                  <small>{roleTitle}</small>
+                <span className="grid min-w-0 text-left [@media(max-width:560px)]:hidden">
+                  <strong className="max-w-[160px] truncate text-xs font-semibold text-brand-navy">
+                    {user.name}
+                  </strong>
+                  <small className="text-[10px] text-subtle">{roleTitle}</small>
                 </span>
-                <svg className="workspace-profile-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <svg className="h-4 w-4 shrink-0 text-subtle" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                   <path d="m5 8 5 5 5-5" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
               </button>
 
               {profileOpen && (
-                <div id="workspace-profile-menu" className="workspace-profile-menu">
-                  <div className="workspace-profile-menu-head">
-                    <strong>{user.name}</strong>
-                    <span>{user.email}</span>
+                <div
+                  id="workspace-profile-menu"
+                  className="absolute top-[calc(100%+8px)] right-0 z-50 flex w-[260px] flex-col gap-1 rounded-md border border-line bg-white p-3 shadow-[0_12px_32px_rgba(16,24,40,0.14)]"
+                >
+                  <div className="mb-1 grid gap-[2px] border-b border-line-light px-[10px] pt-[6px] pb-[10px]">
+                    <strong className="truncate text-[13px] font-semibold text-brand-navy">{user.name}</strong>
+                    <span className="text-[11px] text-subtle [overflow-wrap:anywhere]">{user.email}</span>
                   </div>
                   {canOpenOrganizerProfile && (
-                    <Link to="/workspace/organizer" className="workspace-profile-item" onClick={closeProfile}>
+                    <Link
+                      to="/workspace/organizer"
+                      className={cn(
+                        'flex min-h-11 items-center rounded-sm px-[10px] text-[13px] font-medium text-secondary transition-colors duration-150 hover:bg-[#f1f5f9] hover:text-ink',
+                        focusRing,
+                      )}
+                      onClick={closeProfile}
+                    >
                       Profil organizer
                     </Link>
                   )}
-                  <Link to="/workspace/keamanan" className="workspace-profile-item" onClick={closeProfile}>
+                  <Link
+                    to="/workspace/keamanan"
+                    className={cn(
+                      'flex min-h-11 items-center rounded-sm px-[10px] text-[13px] font-medium text-secondary transition-colors duration-150 hover:bg-[#f1f5f9] hover:text-ink',
+                      focusRing,
+                    )}
+                    onClick={closeProfile}
+                  >
                     Keamanan
                   </Link>
-                  <Link to="/" className="workspace-profile-item" onClick={closeProfile}>
+                  <Link
+                    to="/"
+                    className={cn(
+                      'flex min-h-11 items-center rounded-sm px-[10px] text-[13px] font-medium text-secondary transition-colors duration-150 hover:bg-[#f1f5f9] hover:text-ink',
+                      focusRing,
+                    )}
+                    onClick={closeProfile}
+                  >
                     Masuk ke halaman customer
                   </Link>
-                  <button type="button" className="workspace-profile-signout" onClick={handleSignOut}>
+                  <button
+                    type="button"
+                    className={cn(
+                      'mt-1 flex min-h-11 cursor-pointer items-center rounded-b-sm border-0 border-t border-line-light bg-transparent px-[10px] text-left text-[13px] font-semibold text-[#a63d42] hover:bg-[#fff3f3]',
+                      focusRing,
+                    )}
+                    onClick={handleSignOut}
+                  >
                     Keluar
                   </button>
                 </div>
@@ -367,7 +443,7 @@ export function StaffWorkspaceLayout() {
             </div>
           </header>
 
-          <main className="workspace-content">
+          <main className="min-w-0 max-w-[1280px] flex-1 px-9 pt-7 pb-16 [@media(max-width:900px)]:px-4 [@media(max-width:900px)]:pt-5 [@media(max-width:900px)]:pb-12">
             <Outlet />
           </main>
         </div>

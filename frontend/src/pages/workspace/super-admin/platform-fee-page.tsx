@@ -7,7 +7,21 @@ import { hasPermission } from '../../../features/auth/auth-session'
 import type { CheckoutPricing, CommissionRule } from '../../../features/workspace/types'
 import { useApiQuery } from '../../../features/workspace/use-api-query'
 import { formatBps, formatCurrency, formatDateOnly, patchData, postData } from '../../../features/workspace/workspace-api'
-import { SaCard, SaCardHead, SaField, SaStatCard, taxBasisLabels } from './shared'
+import {
+  SaCard,
+  SaCardHead,
+  SaField,
+  SaStatCard,
+  saButtonOutline,
+  saButtonPrimary,
+  saButtonQuiet,
+  saFieldGrowClass,
+  saFormActionsClass,
+  saFormHintClass,
+  saTableClass,
+  saTableWrapClass,
+  taxBasisLabels,
+} from './shared'
 
 const scopeLabels: Record<string, string> = {
   GLOBAL: 'Global',
@@ -20,6 +34,11 @@ const parsePercentToBps = (value: string) => {
   if (!Number.isFinite(number) || number < 0 || number > 100) return null
   return Math.round(number * 100)
 }
+
+const statsGridClass =
+  'grid grid-cols-4 gap-[14px] [@media(max-width:1100px)]:grid-cols-2 [@media(max-width:680px)]:grid-cols-1'
+const formGridClass =
+  'grid grid-cols-3 gap-[14px] px-5 pb-5 pt-[18px] [@media(max-width:680px)]:grid-cols-1'
 
 export function SuperAdminPlatformFeePage() {
   const { user } = useAuth()
@@ -155,13 +174,13 @@ export function SuperAdminPlatformFeePage() {
         title="Platform Fee"
         description="Atur biaya layanan checkout, pajak lokal, perlindungan pembelian, dan komisi platform."
         aside={
-          <Link to="/workspace/reports" className="sa-btn sa-btn-outline">
+          <Link to="/workspace/reports" className={saButtonOutline}>
             Lihat laporan
           </Link>
         }
       />
 
-      <div className="sa-stats-grid">
+      <div className={statsGridClass}>
         <SaStatCard
           label="Biaya Layanan"
           value={pricing ? formatBps(pricing.serviceFeeRateBps) : '-'}
@@ -195,7 +214,7 @@ export function SuperAdminPlatformFeePage() {
         />
         <DataState loading={pricingQuery.loading} error={pricingQuery.error} empty={!pricing}>
           {pricing && (
-            <form className="sa-form-grid" onSubmit={(event) => void savePricing(event)}>
+            <form className={formGridClass} onSubmit={(event) => void savePricing(event)}>
               <SaField label="Biaya layanan (%)">
                 <input
                   type="number"
@@ -235,7 +254,7 @@ export function SuperAdminPlatformFeePage() {
                   required
                 />
               </SaField>
-              <label className="sa-check-field">
+              <label>
                 <input
                   type="checkbox"
                   checked={protectionEnabled}
@@ -243,11 +262,11 @@ export function SuperAdminPlatformFeePage() {
                 />
                 <span>Aktifkan biaya perlindungan pembelian</span>
               </label>
-              <div className="sa-form-actions">
-                <button type="button" className="sa-btn sa-btn-quiet" onClick={resetPricingForm}>
+              <div className={saFormActionsClass}>
+                <button type="button" className={saButtonQuiet} onClick={resetPricingForm}>
                   Batalkan perubahan
                 </button>
-                <button type="submit" className="sa-btn sa-btn-primary" disabled={pricingSaving}>
+                <button type="submit" className={saButtonPrimary} disabled={pricingSaving}>
                   {pricingSaving ? 'Menyimpan...' : 'Simpan pengaturan'}
                 </button>
               </div>
@@ -265,9 +284,9 @@ export function SuperAdminPlatformFeePage() {
         />
         <DataState loading={rulesQuery.loading} error={rulesQuery.error}>
           <>
-            <form className="sa-form-inline" onSubmit={(event) => void saveCommission(event)}>
+            <form onSubmit={(event) => void saveCommission(event)}>
               {!activeGlobal && (
-                <SaField label="Nama aturan" className="sa-field-grow">
+                <SaField label="Nama aturan" className={saFieldGrowClass}>
                   <input
                     value={commissionName}
                     onChange={(event) => setCommissionName(event.target.value)}
@@ -288,7 +307,7 @@ export function SuperAdminPlatformFeePage() {
                   required
                 />
               </SaField>
-              <button type="submit" className="sa-btn sa-btn-primary" disabled={commissionSaving}>
+              <button type="submit" className={saButtonPrimary} disabled={commissionSaving}>
                 {commissionSaving
                   ? 'Menyimpan...'
                   : activeGlobal
@@ -296,7 +315,7 @@ export function SuperAdminPlatformFeePage() {
                     : 'Buat aturan global'}
               </button>
             </form>
-            <p className="sa-form-hint">
+            <p className={saFormHintClass}>
               {activeGlobal
                 ? `Aturan aktif: ${activeGlobal.name}. Perubahan komisi berlaku untuk approval event berikutnya.`
                 : 'Belum ada aturan global aktif. Tanpa aturan, sistem memakai komisi fallback 3%.'}
@@ -305,8 +324,8 @@ export function SuperAdminPlatformFeePage() {
             <Notice message={commissionNotice} />
 
             {rules.length > 0 && (
-              <div className="sa-table-wrap sa-spaced-top">
-                <table className="sa-table sa-table-compact">
+              <div className={saTableWrapClass}>
+                <table className={saTableClass}>
                   <thead>
                     <tr>
                       <th>Nama</th>
@@ -335,9 +354,7 @@ export function SuperAdminPlatformFeePage() {
                           {rule.effectiveTo ? formatDateOnly(rule.effectiveTo) : 'tanpa batas'}
                         </td>
                         <td data-label="Status">
-                          <span className={`sa-badge ${rule.isActive ? 'is-active' : ''}`}>
-                            {rule.isActive ? 'Aktif' : 'Nonaktif'}
-                          </span>
+                          <span>{rule.isActive ? 'Aktif' : 'Nonaktif'}</span>
                         </td>
                       </tr>
                     ))}

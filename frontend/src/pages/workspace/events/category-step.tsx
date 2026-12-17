@@ -11,6 +11,28 @@ import {
 } from '../../../features/workspace/workspace-api'
 import type { ManagedCategory } from './event-types'
 import { toDateTimeLocal } from './event-types'
+import {
+  eventsFormGridClass,
+  eventsListClass,
+  eventsRowActionsClass,
+  eventsRowClass,
+  eventsRowMainClass,
+  eventsRowMetaClass,
+  eventsStepBodyClass,
+  eventsStepIntroClass,
+  eventsSubformActionsClass,
+  eventsSubformClass,
+  eventsSubformHeadClass,
+  wsAlertError,
+  wsAlertSuccess,
+  wsButtonPrimary,
+  wsDangerTextButton,
+  wsEmpty,
+  wsMessage,
+  wsStatusActive,
+  wsStatusDraft,
+  wsTextButton,
+} from './shared'
 
 type CategoryStepProps = {
   eventId: string
@@ -188,8 +210,8 @@ export function CategoryStep({
   }
 
   return (
-    <div className="events-step-body">
-      <div className="events-step-intro">
+    <div className={eventsStepBodyClass}>
+      <div className={eventsStepIntroClass}>
         <h3>Kategori tiket</h3>
         <p>
           {editable
@@ -200,21 +222,21 @@ export function CategoryStep({
         </p>
       </div>
 
-      {loading && <p className="workspace-message" role="status">Memuat kategori tiket...</p>}
-      {error && <div className="workspace-alert workspace-alert-error" role="alert">{error}</div>}
-      {formError && <div className="workspace-alert workspace-alert-error" role="alert">{formError}</div>}
-      {notice && <div className="workspace-alert workspace-alert-success" role="status">{notice}</div>}
+      {loading && <p className={wsMessage} role="status">Memuat kategori tiket...</p>}
+      {error && <div className={wsAlertError} role="alert">{error}</div>}
+      {formError && <div className={wsAlertError} role="alert">{formError}</div>}
+      {notice && <div className={wsAlertSuccess} role="status">{notice}</div>}
 
       {!loading && !error && (
-        <div className="events-category-list">
+        <div className={eventsListClass}>
           {categories.length === 0 && (
-            <p className="workspace-empty">
+            <p className={wsEmpty}>
               Belum ada kategori tiket untuk event ini. {editable ? 'Tambahkan kategori pertama di bawah.' : ''}
             </p>
           )}
           {categories.map((category) => (
-            <div className="events-category-row" key={category.id}>
-              <div className="events-category-main">
+            <div className={eventsRowClass} key={category.id}>
+              <div className={eventsRowMainClass}>
                 <strong>{category.name}</strong>
                 <span>
                   {formatCurrency(category.price)} · kuota {category.quota} · terjual {category.sold + category.reserved}
@@ -226,15 +248,15 @@ export function CategoryStep({
                     : ''}
                 </small>
               </div>
-              <div className="events-category-meta">
-                <span className={`workspace-status ${category.isActive ? 'status-active' : 'status-draft'}`}>
+              <div className={eventsRowMetaClass}>
+                <span className={category.isActive ? wsStatusActive : wsStatusDraft}>
                   {category.isActive ? statusLabel('ACTIVE') : 'Nonaktif'}
                 </span>
                 {editable && (
-                  <div className="events-category-actions">
+                  <div className={eventsRowActionsClass}>
                     <button
                       type="button"
-                      className="workspace-text-button"
+                      className={wsTextButton}
                       onClick={() => startEdit(category)}
                       disabled={saving || busyCategoryId === category.id}
                     >
@@ -243,7 +265,7 @@ export function CategoryStep({
                     {category.isActive && (
                       <button
                         type="button"
-                        className="workspace-text-button workspace-danger-button"
+                        className={wsDangerTextButton}
                         onClick={() => void deactivateCategory(category)}
                         disabled={saving || busyCategoryId === category.id}
                       >
@@ -259,16 +281,16 @@ export function CategoryStep({
       )}
 
       {editable && !error && (
-        <form className="events-subform" onSubmit={(formEvent) => void saveCategory(formEvent)}>
-          <div className="events-subform-head">
-            <h4>{editingId ? 'Ubah kategori' : 'Tambah kategori'}</h4>
+        <form className={eventsSubformClass} onSubmit={(formEvent) => void saveCategory(formEvent)}>
+          <div className={eventsSubformHeadClass}>
+            <h4 className="m-0 text-xs font-[650] text-brand-navy">{editingId ? 'Ubah kategori' : 'Tambah kategori'}</h4>
             {editingId && (
-              <button type="button" className="workspace-text-button" onClick={resetForm} disabled={saving}>
+              <button type="button" className={wsTextButton} onClick={resetForm} disabled={saving}>
                 Batal ubah
               </button>
             )}
           </div>
-          <div className="events-form-grid">
+          <div className={eventsFormGridClass}>
             <label>
               Nama kategori
               <input
@@ -331,8 +353,8 @@ export function CategoryStep({
               />
             </label>
           </div>
-          <div className="events-subform-actions">
-            <button className="workspace-button workspace-button-primary" type="submit" disabled={saving}>
+          <div className={eventsSubformActionsClass}>
+            <button className={wsButtonPrimary} type="submit" disabled={saving}>
               {saving ? 'Menyimpan...' : editingId ? 'Simpan perubahan' : 'Tambah kategori'}
             </button>
           </div>

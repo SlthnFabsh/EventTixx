@@ -5,6 +5,21 @@ import { EventCard } from '../components/event-card'
 import { HeroBanner } from '../components/hero-banner'
 import { getEvents, type EventListResponse, type PublicEvent } from '../features/events/event-api'
 
+const containerClass =
+  'mx-auto w-full max-w-[var(--lk-max-width)] px-5 [@media(max-width:640px)]:px-4'
+const filterGroupClass = 'relative flex min-w-[240px] flex-1 items-center'
+const filterIconClass =
+  'pointer-events-none absolute left-[14px] flex items-center text-subtle [&_svg]:h-[17px] [&_svg]:w-[17px]'
+const filterInputClass =
+  'h-11 w-full rounded-sm border border-line-strong bg-white pr-4 pl-[42px] text-sm text-primary outline-none transition-all duration-200 focus:border-brand-deep focus:bg-white focus:shadow-[0_0_0_3px_rgba(11,98,168,0.12)]'
+const cardsGridClass =
+  'grid grid-cols-4 gap-5 [@media(max-width:1100px)]:grid-cols-3 [@media(max-width:800px)]:grid-cols-2 [@media(max-width:800px)]:gap-4 [@media(max-width:480px)]:grid-cols-1'
+const skeletonCardClass = 'overflow-hidden rounded-md border border-line-light bg-white'
+const skeletonLineClass =
+  'h-3 rounded bg-[linear-gradient(90deg,#f0f3f6_25%,#e4e9ee_50%,#f0f3f6_75%)] bg-[length:200%_100%] animate-[lk-shimmer_1.5s_infinite]'
+const pageBtnClass =
+  'rounded-sm border border-line-strong bg-white px-[18px] py-2 text-[13.5px] font-semibold text-brand-navy transition-all duration-150 hover:enabled:border-brand-deep hover:enabled:bg-brand-light hover:enabled:text-brand-deep disabled:cursor-not-allowed disabled:opacity-50'
+
 function EventFilterForm({
   query,
   city,
@@ -23,15 +38,16 @@ function EventFilterForm({
   }
 
   return (
-    <form className="lk-catalog-filter-bar" onSubmit={submit}>
-      <div className="lk-filter-group">
-        <span className="lk-filter-icon" aria-hidden="true">
+    <form className="mb-[18px] flex flex-wrap items-center gap-3" onSubmit={submit}>
+      <div className={filterGroupClass}>
+        <span className={filterIconClass} aria-hidden="true">
           <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2">
             <circle cx="9" cy="9" r="6" />
             <path d="m13.5 13.5 4 4" strokeLinecap="round" />
           </svg>
         </span>
         <input
+          className={filterInputClass}
           value={formQuery}
           onChange={(event) => setFormQuery(event.target.value)}
           placeholder="Cari nama event, artis, atau kategori..."
@@ -39,14 +55,15 @@ function EventFilterForm({
         />
       </div>
 
-      <div className="lk-filter-group lk-filter-city">
-        <span className="lk-filter-icon" aria-hidden="true">
+      <div className={`${filterGroupClass} max-w-[280px]`}>
+        <span className={filterIconClass} aria-hidden="true">
           <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M10 2a6 6 0 0 0-6 6c0 4.5 6 10 6 10s6-5.5 6-10a6 6 0 0 0-6-6z" />
             <circle cx="10" cy="8" r="2" />
           </svg>
         </span>
         <input
+          className={filterInputClass}
           value={formCity}
           onChange={(event) => setFormCity(event.target.value)}
           placeholder="Semua kota (cth. Jakarta)"
@@ -54,7 +71,10 @@ function EventFilterForm({
         />
       </div>
 
-      <button className="lk-catalog-search-btn" type="submit">
+      <button
+        className="h-11 cursor-pointer rounded-sm border-0 bg-brand-navy px-6 text-sm font-bold whitespace-nowrap text-white transition-colors duration-150 hover:bg-brand-navy-hover"
+        type="submit"
+      >
         Terapkan Filter
       </button>
     </form>
@@ -120,10 +140,10 @@ export function EventsPage() {
   }
 
   return (
-    <div className="lk-catalog-page">
+    <div className="pb-14">
       <HeroBanner events={featuredEvents} />
 
-      <div className="lk-container lk-catalog-body">
+      <div className={`${containerClass} pt-5`}>
         <EventFilterForm
           key={`${query}|${city}`}
           query={query}
@@ -131,17 +151,21 @@ export function EventsPage() {
           onSubmit={applyFilter}
         />
 
-        <div className="lk-catalog-meta-bar">
-          <div className="lk-catalog-status">
-            <h2>{query ? `Hasil pencarian “${query}”` : city ? `Event di ${city}` : 'Semua Event Tersedia'}</h2>
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="m-0 text-lg font-bold text-primary">
+              {query ? `Hasil pencarian “${query}”` : city ? `Event di ${city}` : 'Semua Event Tersedia'}
+            </h2>
             {!loading && result && (
-              <span className="lk-catalog-count">{result.pagination.total} event ditemukan</span>
+              <span className="mt-1 inline-block text-[13px] text-subtle">
+                {result.pagination.total} event ditemukan
+              </span>
             )}
           </div>
           {(query || city) && (
             <button
               type="button"
-              className="lk-btn-clear-filter"
+              className="cursor-pointer rounded-sm border border-line-strong bg-white px-3 py-[6px] text-[12.5px] font-semibold text-secondary hover:border-brand-navy hover:text-brand-navy"
               onClick={clearFilter}
             >
               Reset Filter
@@ -150,15 +174,15 @@ export function EventsPage() {
         </div>
 
         {loading && (
-          <div className="lk-cards-grid" aria-busy="true">
+          <div className={cardsGridClass} aria-busy="true">
             {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="lk-skeleton-card">
-                <div className="lk-skel-media" />
-                <div className="lk-skel-body">
-                  <div className="lk-skel-line is-meta" />
-                  <div className="lk-skel-line is-title" />
-                  <div className="lk-skel-line is-desc" />
-                  <div className="lk-skel-line is-price" />
+              <div key={i} className={skeletonCardClass}>
+                <div className="aspect-video w-full animate-[lk-shimmer_1.5s_infinite] bg-[linear-gradient(90deg,#f0f3f6_25%,#e4e9ee_50%,#f0f3f6_75%)] bg-[length:200%_100%]" />
+                <div className="flex flex-col gap-[10px] p-4">
+                  <div className={`${skeletonLineClass} w-2/5`} />
+                  <div className={`${skeletonLineClass} h-4 w-[85%]`} />
+                  <div className={`${skeletonLineClass} w-3/5`} />
+                  <div className={`${skeletonLineClass} mt-[10px] h-4 w-1/2`} />
                 </div>
               </div>
             ))}
@@ -166,14 +190,17 @@ export function EventsPage() {
         )}
 
         {!loading && error && (
-          <div className="lk-alert" role="alert">
+          <div
+            className="flex items-center justify-between gap-4 rounded-md border border-[#fee2e2] bg-[#fef2f2] px-5 py-4"
+            role="alert"
+          >
             <div>
-              <strong>Gagal memuat event</strong>
-              <p>{error}</p>
+              <strong className="block text-[#991b1b]">Gagal memuat event</strong>
+              <p className="mt-[2px] mb-0 text-[13px] text-[#b91c1c]">{error}</p>
             </div>
             <button
               type="button"
-              className="lk-btn-retry"
+              className="cursor-pointer rounded-sm border-0 bg-[#991b1b] px-4 py-2 text-[13px] font-semibold text-white"
               onClick={() => setReloadKey((key) => key + 1)}
             >
               Coba Lagi
@@ -182,13 +209,13 @@ export function EventsPage() {
         )}
 
         {!loading && !error && result?.items.length === 0 && (
-          <div className="lk-empty-state">
-            <div className="lk-empty-icon" aria-hidden="true">🔍</div>
-            <h3>Tidak ada event yang sesuai</h3>
-            <p>Coba gunakan kata kunci pencarian lain atau kosongkan filter kota.</p>
+          <div className="rounded-md border border-dashed border-line-strong bg-white px-5 py-12 text-center">
+            <div className="mb-2 text-[40px]" aria-hidden="true">🔍</div>
+            <h3 className="m-0 mb-[6px] text-lg text-brand-navy">Tidak ada event yang sesuai</h3>
+            <p className="m-0 mb-5 text-sm text-subtle">Coba gunakan kata kunci pencarian lain atau kosongkan filter kota.</p>
             <button
               type="button"
-              className="lk-btn-secondary"
+              className="inline-block cursor-pointer rounded-sm border-0 bg-brand-navy px-5 py-[10px] text-sm font-semibold text-white"
               onClick={clearFilter}
             >
               Tampilkan Semua Event
@@ -198,17 +225,17 @@ export function EventsPage() {
 
         {!loading && !error && result && result.items.length > 0 && (
           <>
-            <div className="lk-cards-grid">
+            <div className={cardsGridClass}>
               {result.items.map((event) => (
                 <EventCard key={event.id} event={event} />
               ))}
             </div>
 
             {result.pagination.totalPages > 1 && (
-              <nav className="lk-pagination" aria-label="Halaman daftar event">
+              <nav className="mt-9 flex items-center justify-center gap-4" aria-label="Halaman daftar event">
                 <button
                   type="button"
-                  className="lk-page-btn"
+                  className={pageBtnClass}
                   disabled={page <= 1}
                   onClick={() =>
                     setSearchParams((current) => {
@@ -219,12 +246,12 @@ export function EventsPage() {
                 >
                   ← Sebelumnya
                 </button>
-                <span className="lk-page-info">
+                <span className="text-[13.5px] font-medium text-subtle">
                   Halaman {page} dari {result.pagination.totalPages}
                 </span>
                 <button
                   type="button"
-                  className="lk-page-btn"
+                  className={pageBtnClass}
                   disabled={page >= result.pagination.totalPages}
                   onClick={() =>
                     setSearchParams((current) => {

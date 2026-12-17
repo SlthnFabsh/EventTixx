@@ -74,7 +74,7 @@ const findManagedEvent = async (client, actor, eventId, lock = false) => {
             organizer: { select: { id: true, name: true, contactEmail: true, contactPhone: true } },
             categories: { orderBy: { createdAt: 'asc' } },
             staff: { select: { userId: true } },
-            activation: { select: { id: true, paidAmount: true } },
+            activation: { select: { id: true, paidAmount: true, gatePaidAmount: true } },
         },
     });
     if (!event) {
@@ -117,6 +117,7 @@ const createInvoice = async (tx, event, kind, calculation, dueAmount, paidAmount
             categoryCount: calculation.categoryCount,
             gateAccountCount: calculation.gateAccountCount,
             pricingSnapshot: {
+                model: 'GATE_ONLY',
                 settings: {
                     gateActivationFee: settings.gateActivationFee,
                     freeGateAccounts: settings.freeGateAccounts,
@@ -205,8 +206,8 @@ export const eventActivationService = {
     async quote(actor, eventId) {
         const event = await findManagedEvent(prisma, actor, eventId);
         const { calculation } = await getCurrentCalculation(prisma, event);
-        const paidAmount = event.activation?.paidAmount ?? 0;
-        const activationPaid = paidAmount > 0;
+        const paidAmount = event.activation?.gatePaidAmount ?? 0;
+        const activationPaid = (event.activation?.paidAmount ?? 0) > 0;
         return {
             event: { id: event.id, title: event.title, status: event.status },
             ...calculation,
@@ -272,6 +273,7 @@ export const eventActivationService = {
                     paymentId: pending.id,
                 });
             }
+            const gateAccountCount = input.gateAccountCount ?? event.gateAccountCount;
             const beforeSnapshot = eventSnapshot(event);
             const categoryUpdates = [];
             let proposedCategories = event.categories.map((category) => ({ ...category }));
@@ -294,7 +296,6 @@ export const eventActivationService = {
                 newCategory = input.newCategory;
                 proposedCategories = [...proposedCategories, { ...newCategory, isActive: true }];
             }
-            const gateAccountCount = input.gateAccountCount ?? event.gateAccountCount;
             if (event.staff.length > gateAccountCount) {
                 throw new AppError('GATE_ASSIGNMENTS_EXCEED_LIMIT', 'Jumlah akun Gate tidak boleh lebih kecil dari jumlah petugas yang sudah ditugaskan', 400);
             }
@@ -305,7 +306,7 @@ export const eventActivationService = {
                 settings,
             });
             const changesBillable = gateAccountCount !== event.gateAccountCount;
-            const paidAmount = event.activation?.paidAmount ?? 0;
+            const paidAmount = event.activation?.gatePaidAmount ?? 0;
             const dueAmount = event.activation && changesBillable
                 ? getActivationDue(calculation.totalAmount, paidAmount)
                 : 0;
@@ -536,8 +537,12 @@ export const eventActivationService = {
                             eventId: current.eventId,
                             organizerId: current.organizerId,
                             paidAmount: current.grossAmount,
+                            gatePaidAmount: current.gateActivationFee + current.additionalGateFee,
                         },
-                        update: { paidAmount: { increment: current.grossAmount } },
+                        update: {
+                            paidAmount: { increment: current.grossAmount },
+                            gatePaidAmount: { set: current.gateActivationFee + current.additionalGateFee },
+                        },
                     });
                     if (current.kind === ActivationPaymentKind.QUOTA_CHANGE) {
                         const change = await tx.eventQuotaChange.findUnique({

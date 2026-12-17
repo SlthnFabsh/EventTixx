@@ -13,7 +13,8 @@ Dokumen terkait: `docs/ERD.md` §6 (skema delta) dan `docs/FLOW.md` §11 (diagra
 | Model bisnis | Commission-based ticketing marketplace |
 | Penyelenggara | Organizer/EO sebagai tenant |
 | Pembuatan event | EO membuat sendiri, admin approve sebelum terbit |
-| Komisi | 3% (`300 bps`) |
+| Komisi | 3% (`300 bps`) dari penjualan tiket setelah diskon voucher |
+| Biaya aktivasi | Tarif tetap Gate System dan akun Gate tambahan; kuota tiket tidak memengaruhi harga |
 | Penanggung komisi | EO |
 | Biaya gateway | Potongan terpisah dari hak EO |
 | Fee pembeli | Tidak ada; pembeli bayar harga tiket saja |
@@ -159,7 +160,7 @@ Aturan Fase 3:
 - Jadwal event (`startAt`/`endAt`) hanya bisa diubah saat event `DRAFT`/`REJECTED`; setelah `PUBLISHED`/`ONGOING` dikunci (`EVENT_SCHEDULE_LOCKED`). Jadwal penjualan kategori (`saleStartAt`/`saleEndAt`) juga dikunci setelah event terbit (`CATEGORY_SALE_WINDOW_LOCKED`). Perubahan status manual (`Mulai event`/`Selesaikan event`) tetap boleh.
 - Event berstatus `PENDING_REVIEW` tidak bisa diubah dan kategorinya tidak bisa ditambah/dinonaktifkan (`EVENT_UNDER_REVIEW`).
 - Revisi setelah ditolak: `REJECTED` → `PATCH status=DRAFT` → submit ulang; `reviewNote` lama dibersihkan saat submit.
-- Snapshot komisi memilih aturan aktif dengan urutan prioritas `EVENT` → `ORGANIZER` → `GLOBAL`, lalu fallback 300 bps. Tarif disalin ke `events.commissionRateBps` agar perubahan tarif berikutnya tidak mengenai event yang sudah terbit.
+- Snapshot komisi memilih aturan aktif dengan urutan prioritas `EVENT` → `ORGANIZER` → `GLOBAL`, lalu fallback 300 bps. Tarif awal 3% disalin ke `events.commissionRateBps` saat event disetujui; komisi dihitung dari penjualan tiket setelah diskon voucher.
 - UI: tombol "Publikasikan" di workspace EO diganti "Ajukan review" (dan "Ajukan review ulang" untuk event `REJECTED`), memanggil endpoint submit. Sejak Fase 7 workspace EO/admin lengkap ada di sub-route `/workspace/*`.
 
 ### Endpoint hasil Fase 4

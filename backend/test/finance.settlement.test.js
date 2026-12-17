@@ -4,8 +4,8 @@ import { LedgerEntryType } from '@prisma/client';
 import { buildSettlement, computeCommissionAmount } from '../src/modules/finance/settlement.js';
 import { financeService } from '../src/services/finance.service.js';
 test('commission floors to whole rupiah', () => {
-    assert.equal(computeCommissionAmount(100000, 500), 5000);
-    assert.equal(computeCommissionAmount(99999, 500), 4999);
+    assert.equal(computeCommissionAmount(100000, 300), 3000);
+    assert.equal(computeCommissionAmount(99999, 300), 2999);
     assert.equal(computeCommissionAmount(0, 500), 0);
     assert.equal(computeCommissionAmount(100000, 0), 0);
 });
@@ -13,25 +13,25 @@ test('settlement uses ticket revenue after voucher discount', () => {
     const settlement = buildSettlement({
         subtotal: 100000,
         discountAmount: 10000,
-        rateBps: 500,
+        rateBps: 300,
     });
     assert.deepEqual(settlement, {
         baseAmount: 90000,
-        commissionAmount: 4500,
+        commissionAmount: 2700,
         gatewayFeeAmount: 0,
-        organizerNetAmount: 85500,
-        rateBps: 500,
+        organizerNetAmount: 87300,
+        rateBps: 300,
     });
 });
 test('settlement deducts gateway fee from the organizer net', () => {
     const settlement = buildSettlement({
         subtotal: 100000,
         discountAmount: 0,
-        rateBps: 500,
+        rateBps: 300,
         gatewayFeeAmount: 2000,
     });
-    assert.equal(settlement.commissionAmount, 5000);
-    assert.equal(settlement.organizerNetAmount, 93000);
+    assert.equal(settlement.commissionAmount, 3000);
+    assert.equal(settlement.organizerNetAmount, 95000);
 });
 test('free tickets produce no commission and no ledger entries', async () => {
     let entries;
@@ -42,7 +42,7 @@ test('free tickets produce no commission and no ledger entries', async () => {
             create: async () => ({}),
         },
         event: {
-            findUnique: async () => ({ commissionRateBps: 500 }),
+            findUnique: async () => ({ commissionRateBps: 300 }),
         },
         financialLedgerEntry: {
             createMany: async (...args) => {
@@ -80,7 +80,7 @@ test('settlement writes sale and commission ledger entries', async () => {
             create: async () => ({}),
         },
         event: {
-            findUnique: async () => ({ commissionRateBps: 500 }),
+            findUnique: async () => ({ commissionRateBps: 300 }),
         },
         financialLedgerEntry: {
             createMany: async (...args) => {
@@ -105,11 +105,11 @@ test('settlement writes sale and commission ledger entries', async () => {
     });
     assert.deepEqual(entries.map((entry) => [entry.entryType, entry.amount]), [
         [LedgerEntryType.SALE, 200000],
-        [LedgerEntryType.COMMISSION, -10000],
+        [LedgerEntryType.COMMISSION, -6000],
     ]);
-    assert.equal(orderUpdate.commissionAmount, 10000);
-    assert.equal(orderUpdate.commissionRateBps, 500);
-    assert.equal(orderUpdate.organizerNetAmount, 190000);
+    assert.equal(orderUpdate.commissionAmount, 6000);
+    assert.equal(orderUpdate.commissionRateBps, 300);
+    assert.equal(orderUpdate.organizerNetAmount, 194000);
 });
 test('settlement is skipped when the order already has a commission record', async () => {
     const fakeTransaction = {
