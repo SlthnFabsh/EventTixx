@@ -222,6 +222,7 @@ test('admin payout summary includes every unfinished payout in held funds', asyn
 });
 test('mark paid writes a negative payout ledger entry', async () => {
     let ledgerEntry;
+    let payoutUpdate;
     const fakeTransaction = {
         payout: {
             findUnique: async () => ({
@@ -232,7 +233,10 @@ test('mark paid writes a negative payout ledger entry', async () => {
                 netAmount: 100000,
                 payoutCode: 'PO-TEST-1',
             }),
-            updateMany: async () => ({ count: 1 }),
+            updateMany: async (...args) => {
+                payoutUpdate = args[0];
+                return { count: 1 };
+            },
         },
         financialLedgerEntry: {
             groupBy: async () => ledgerGrouped(100000, 0),
@@ -245,13 +249,40 @@ test('mark paid writes a negative payout ledger entry', async () => {
     };
     const restoreTransaction = replaceMethod(prisma, '$transaction', async (...args) => args[0](fakeTransaction));
     try {
-        await financeService.markPayoutPaid(actor, 'payout-id', { providerRef: 'TRF-123' });
+        await financeService.markPayoutPaid(actor, 'payout-id', {
+            providerRef: 'TRF-123',
+            transferProofFilename: '1770000000000-12345678.jpg',
+        });
         assert.equal(ledgerEntry.entryType, LedgerEntryType.PAYOUT);
         assert.equal(ledgerEntry.amount, -100000);
         assert.equal(ledgerEntry.payoutId, 'payout-id');
+        assert.equal(payoutUpdate.data.transferProofFilename, '1770000000000-12345678.jpg');
     }
     finally {
         restoreTransaction();
+    }
+});
+test('mark paid requires a transfer proof before changing payout state', async () => {
+    await assert.rejects(
+        financeService.markPayoutPaid(actor, 'payout-id', { providerRef: 'TRF-123' }),
+        (error) => error instanceof AppError && error.code === 'PAYOUT_PROOF_REQUIRED',
+    );
+});
+test('organizer transfer proof lookup is scoped to the current organizer', async () => {
+    let payoutQuery;
+    const restoreMembership = mockMembership();
+    const restorePayout = replaceMethod(prisma.payout, 'findFirst', async (...args) => {
+        payoutQuery = args[0];
+        return { transferProofFilename: '1770000000000-12345678.jpg' };
+    });
+    try {
+        const filename = await financeService.getOrganizerPayoutProof(actor, 'payout-id');
+        assert.equal(filename, '1770000000000-12345678.jpg');
+        assert.deepEqual(payoutQuery.where, { id: 'payout-id', organizerId: 'org-id' });
+    }
+    finally {
+        restorePayout();
+        restoreMembership();
     }
 });
 test('mark paid rejects a payout that is not approved', async () => {
@@ -269,7 +300,10 @@ test('mark paid rejects a payout that is not approved', async () => {
     };
     const restoreTransaction = replaceMethod(prisma, '$transaction', async (...args) => args[0](fakeTransaction));
     try {
-        await assert.rejects(financeService.markPayoutPaid(actor, 'payout-id', { providerRef: 'TRF-123' }), (error) => error instanceof AppError && error.code === 'INVALID_PAYOUT_TRANSITION');
+        await assert.rejects(financeService.markPayoutPaid(actor, 'payout-id', {
+            providerRef: 'TRF-123',
+            transferProofFilename: '1770000000000-12345678.jpg',
+        }), (error) => error instanceof AppError && error.code === 'INVALID_PAYOUT_TRANSITION');
     }
     finally {
         restoreTransaction();
