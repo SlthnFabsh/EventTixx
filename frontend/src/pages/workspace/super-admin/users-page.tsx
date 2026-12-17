@@ -7,7 +7,27 @@ import { hasPermission } from '../../../features/auth/auth-session'
 import type { AdminUser, PageResult } from '../../../features/workspace/types'
 import { useApiQuery } from '../../../features/workspace/use-api-query'
 import { formatDate, patchData, postData } from '../../../features/workspace/workspace-api'
-import { roleLabels, SaCard, SaCardHead, SaField, SaFilters, SaPagination } from './shared'
+import {
+  roleLabels,
+  SaCard,
+  SaCardHead,
+  SaField,
+  SaFilters,
+  SaPagination,
+  saButtonPrimary,
+  saButtonQuiet,
+  saCellStrongClass,
+  saFieldGrowClass,
+  saFilterActionsClass,
+  saFormActionsClass,
+  saFormHintClass,
+  saTableClass,
+  saTableLinkClass,
+  saTableWrapClass,
+} from './shared'
+
+const formGridClass =
+  'grid grid-cols-3 gap-[14px] px-5 pb-5 pt-[18px] [@media(max-width:680px)]:grid-cols-1'
 
 type UserFormState = {
   name: string
@@ -177,7 +197,7 @@ export function SuperAdminUsersPage() {
         title="User Management"
         description="Kelola akun staff, customer, role, dan status aktif pengguna platform."
         aside={
-          <button type="button" className="sa-btn sa-btn-primary" onClick={openCreate}>
+          <button type="button" className={saButtonPrimary} onClick={openCreate}>
             Tambah user
           </button>
         }
@@ -187,7 +207,7 @@ export function SuperAdminUsersPage() {
       <Notice message={actionError} tone="error" />
 
       {formOpen && (
-        <SaCard className="sa-form-card">
+        <SaCard className="mb-[2px]">
           <SaCardHead
             title={editing ? 'Edit user' : 'Tambah user'}
             description={
@@ -198,12 +218,12 @@ export function SuperAdminUsersPage() {
                 : 'Buat akun staff baru. Role yang tersedia adalah Event Organizer dan Gate Officer.'
             }
             action={
-              <button type="button" className="sa-btn sa-btn-quiet" onClick={closeForm}>
+              <button type="button" className={saButtonQuiet} onClick={closeForm}>
                 Tutup
               </button>
             }
           />
-          <form className="sa-form-grid" onSubmit={(event) => void submitForm(event)}>
+          <form className={formGridClass} onSubmit={(event) => void submitForm(event)}>
             <SaField label="Nama lengkap">
               <input
                 value={form.name}
@@ -270,17 +290,17 @@ export function SuperAdminUsersPage() {
                 </select>
               </SaField>
             )}
-            <div className="sa-form-actions">
-              <button type="button" className="sa-btn sa-btn-quiet" onClick={closeForm}>
+            <div className={saFormActionsClass}>
+              <button type="button" className={saButtonQuiet} onClick={closeForm}>
                 Batal
               </button>
-              <button type="submit" className="sa-btn sa-btn-primary" disabled={saving}>
+              <button type="submit" className={saButtonPrimary} disabled={saving}>
                 {saving ? 'Menyimpan...' : editing ? 'Simpan perubahan' : 'Buat user'}
               </button>
             </div>
           </form>
           {isSelf && (
-            <p className="sa-form-hint">Role dan status akun sendiri tidak dapat diubah dari halaman ini.</p>
+            <p className={saFormHintClass}>Role dan status akun sendiri tidak dapat diubah dari halaman ini.</p>
           )}
           <Notice message={formError} tone="error" />
         </SaCard>
@@ -309,19 +329,19 @@ export function SuperAdminUsersPage() {
               <option value="SUSPENDED">Ditangguhkan</option>
             </select>
           </SaField>
-          <SaField label="Cari" className="sa-field-grow">
+          <SaField label="Cari" className={saFieldGrowClass}>
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Nama, email, atau telepon"
             />
           </SaField>
-          <div className="sa-filter-actions">
-            <button type="submit" className="sa-btn sa-btn-primary">
+          <div className={saFilterActionsClass}>
+            <button type="submit" className={saButtonPrimary}>
               Terapkan
             </button>
             {(role || status || query) && (
-              <button type="button" className="sa-btn sa-btn-quiet" onClick={resetFilters}>
+              <button type="button" className={saButtonQuiet} onClick={resetFilters}>
                 Reset
               </button>
             )}
@@ -334,8 +354,8 @@ export function SuperAdminUsersPage() {
           empty={users.length === 0}
           emptyText="Tidak ada pengguna pada filter ini."
         >
-          <div className="sa-table-wrap">
-            <table className="sa-table">
+          <div className={saTableWrapClass}>
+            <table className={saTableClass}>
               <thead>
                 <tr>
                   <th>Nama</th>
@@ -350,7 +370,7 @@ export function SuperAdminUsersPage() {
                 {users.map((item) => (
                   <tr key={item.id}>
                     <td data-label="Nama">
-                      <strong className="sa-cell-strong">{item.name}</strong>
+                      <strong className={saCellStrongClass}>{item.name}</strong>
                       <small>{item.email}</small>
                       {item.phone && <small>{item.phone}</small>}
                     </td>
@@ -361,17 +381,17 @@ export function SuperAdminUsersPage() {
                     <td data-label="Poin">{item.pointBalance.toLocaleString('id-ID')}</td>
                     <td data-label="Terdaftar">{formatDate(item.createdAt)}</td>
                     <td data-label="Aksi">
-                      <div className="sa-row-actions">
+                      <div>
                         <button
                           type="button"
-                          className="sa-link-btn"
+                          className={saTableLinkClass}
                           onClick={() => openEdit(item)}
                         >
                           Edit
                         </button>
                         <button
                           type="button"
-                          className="sa-link-btn sa-link-danger"
+                          className={saTableLinkClass}
                           disabled={saving || item.id === user?.id}
                           title={
                             item.id === user?.id

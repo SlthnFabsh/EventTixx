@@ -6,7 +6,23 @@ import { useAuth } from '../../../features/auth/auth-hook'
 import { hasPermission } from '../../../features/auth/auth-session'
 import { useApiQuery } from '../../../features/workspace/use-api-query'
 import { formatCurrency, formatDate, patchData, statusLabel } from '../../../features/workspace/workspace-api'
-import { SaCard, SaCardHead, SaField, SaFilters, SaPagination } from './shared'
+import {
+  SaCard,
+  SaCardHead,
+  SaField,
+  SaFilters,
+  SaPagination,
+  saButtonOutline,
+  saButtonPrimary,
+  saButtonQuiet,
+  saCellStrongClass,
+  saFieldGrowClass,
+  saFilterActionsClass,
+  saFormActionsClass,
+  saTableClass,
+  saTableLinkClass,
+  saTableWrapClass,
+} from './shared'
 
 type ActivationPricing = {
   gateActivationFee: number
@@ -44,6 +60,30 @@ type ActivationPaymentList = {
 }
 
 const paymentStatuses = ['PENDING', 'PAID', 'FAILED', 'EXPIRED', 'CANCELLED']
+
+const formGridClass =
+  'grid grid-cols-3 gap-[14px] px-5 pb-5 pt-[18px] [@media(max-width:680px)]:grid-cols-1'
+const formMessageClass = 'col-span-full'
+const alertErrorClass =
+  'm-0 col-span-full rounded-[6px] border border-[#f1caca] bg-[#fff3f3] px-[14px] py-3 text-xs text-[#9c3438]'
+const alertSuccessClass =
+  'm-0 col-span-full rounded-[6px] border border-[#cce8d8] bg-[#effaf4] px-[14px] py-3 text-xs text-[#236942]'
+const detailHeadClass =
+  'flex items-start justify-between gap-4 border-b border-line-light px-5 py-[18px] [@media(max-width:680px)]:flex-col [@media(max-width:680px)]:items-stretch'
+const detailHeadActionsClass =
+  'flex flex-none items-center gap-2 [@media(max-width:680px)]:w-full [@media(max-width:680px)]:[&>*]:w-full'
+const costsClass = 'm-0 grid gap-0 border-t border-line-light'
+const costRowClass =
+  'flex justify-between gap-4 border-b border-line-light py-3 [@media(max-width:760px)]:items-start'
+const costTermClass = 'text-subtle'
+const costValueClass = 'm-0 text-right font-semibold text-brand-navy'
+const totalRowClass =
+  'flex justify-between gap-4 border-b-0 border-line-light pb-3 pt-4 text-[17px] font-bold text-brand-navy [@media(max-width:760px)]:items-start'
+const totalValueClass = 'm-0 text-right font-semibold text-brand-deep'
+const snapshotClass = 'border-t border-line-light px-5 py-4'
+const snapshotSummaryClass = 'cursor-pointer font-semibold text-brand-navy'
+const snapshotPreClass =
+  'mt-[14px] max-h-[360px] overflow-auto whitespace-pre-wrap rounded-[6px] bg-[#f6f8fb] p-3 [font:12px/1.5_ui-monospace,SFMono-Regular,Consolas,monospace] [overflow-wrap:anywhere]'
 
 export function SuperAdminEventActivationPage() {
   const { user } = useAuth()
@@ -116,17 +156,17 @@ export function SuperAdminEventActivationPage() {
         eyebrow="PENGELOLAAN PEMBAYARAN"
         title="Aktivasi event"
         description="Atur biaya aktivasi Gate dan akun Gate tambahan. Jumlah tiket tidak memengaruhi biaya."
-        aside={<Link to="/workspace/events" className="sa-btn sa-btn-outline">Kelola event</Link>}
+        aside={<Link to="/workspace/events" className={saButtonOutline}>Kelola event</Link>}
       />
 
       <SaCard>
         <SaCardHead
           title="Pengaturan tarif aktivasi"
-          description="Biaya aktivasi Gate berlaku per event. Akun Gate di atas kuota gratis dikenakan biaya tambahan."
+          description="Tarif hanya berlaku untuk aktivasi Gate System dan akun Gate tambahan. Kuota tiket tidak dikenakan biaya."
         />
         <DataState loading={pricingQuery.loading} error={pricingQuery.error} empty={!pricing}>
           {pricing && (
-            <form className="sa-form-grid event-activation-pricing-form" onSubmit={(event) => void savePricing(event)}>
+            <form className={`${formGridClass} items-start`} onSubmit={(event) => void savePricing(event)}>
               <SaField label="Aktivasi Gate System (Rp)">
                 <input
                   type="number"
@@ -167,10 +207,10 @@ export function SuperAdminEventActivationPage() {
                   required
                 />
               </SaField>
-              {error && <div className="workspace-alert workspace-alert-error event-activation-form-message" role="alert">{error}</div>}
-              {notice && <div className="workspace-alert workspace-alert-success event-activation-form-message" role="status">{notice}</div>}
-              <div className="sa-form-actions event-activation-form-message">
-                <button type="submit" className="sa-btn sa-btn-primary" disabled={saving}>
+              {error && <div className={alertErrorClass} role="alert">{error}</div>}
+              {notice && <div className={alertSuccessClass} role="status">{notice}</div>}
+              <div className={`${saFormActionsClass} ${formMessageClass}`}>
+                <button type="submit" className={saButtonPrimary} disabled={saving}>
                   {saving ? 'Menyimpan...' : 'Simpan tarif'}
                 </button>
               </div>
@@ -191,15 +231,15 @@ export function SuperAdminEventActivationPage() {
               {paymentStatuses.map((value) => <option key={value} value={value}>{statusLabel(value)}</option>)}
             </select>
           </SaField>
-          <SaField label="Cari invoice, event, atau organizer" className="sa-field-grow">
+          <SaField label="Cari invoice, event, atau organizer" className={saFieldGrowClass}>
             <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Nomor invoice, nama event, atau organizer" />
           </SaField>
-          <div className="sa-filter-actions">
-            <button type="submit" className="sa-btn sa-btn-primary">Terapkan</button>
+          <div className={saFilterActionsClass}>
+            <button type="submit" className={saButtonPrimary}>Terapkan</button>
             {(applied.status || applied.q) && (
               <button
                 type="button"
-                className="sa-btn sa-btn-quiet"
+                className={saButtonQuiet}
                 onClick={() => {
                   setStatus('')
                   setSearch('')
@@ -218,8 +258,8 @@ export function SuperAdminEventActivationPage() {
           empty={payments.length === 0}
           emptyText="Belum ada invoice aktivasi yang sesuai filter."
         >
-          <div className="sa-table-wrap">
-            <table className="sa-table">
+          <div className={saTableWrapClass}>
+            <table className={saTableClass}>
               <thead>
                 <tr>
                   <th>Invoice</th>
@@ -235,15 +275,21 @@ export function SuperAdminEventActivationPage() {
               <tbody>
                 {payments.map((payment) => (
                   <tr key={payment.id}>
-                    <td data-label="Invoice"><strong className="sa-cell-strong"><code>{payment.invoiceNumber}</code></strong><small>{payment.kind === 'INITIAL' ? 'Aktivasi awal' : 'Tagihan tambahan'}</small></td>
+                    <td data-label="Invoice">
+                      <strong className={saCellStrongClass}><code>{payment.invoiceNumber}</code></strong>
+                      <small>{payment.kind === 'INITIAL' ? 'Aktivasi awal' : 'Tagihan tambahan'}</small>
+                    </td>
                     <td data-label="Event Organizer">{payment.organizer.name}</td>
                     <td data-label="Event">{payment.event.title}</td>
-                    <td data-label="Kuota / Gate">{payment.ticketQuota.toLocaleString('id-ID')} tiket<small>{payment.gateAccountCount} akun Gate</small></td>
+                    <td data-label="Kuota / Gate">
+                      {payment.ticketQuota.toLocaleString('id-ID')} tiket
+                      <small>{payment.gateAccountCount} akun Gate</small>
+                    </td>
                     <td data-label="Nominal">{formatCurrency(payment.grossAmount)}</td>
                     <td data-label="Status"><StatusPill status={payment.status} /></td>
                     <td data-label="Tanggal">{formatDate(payment.createdAt)}</td>
                     <td data-label="Detail">
-                      <button type="button" className="sa-link-btn" onClick={() => setSelected(payment)}>Lihat detail</button>
+                      <button type="button" className={saTableLinkClass} onClick={() => setSelected(payment)}>Lihat detail</button>
                     </td>
                   </tr>
                 ))}
@@ -263,45 +309,56 @@ export function SuperAdminEventActivationPage() {
 
       {selected && (
         <SaCard>
-          <div className="sa-detail-head">
+          <div className={detailHeadClass}>
             <div>
-              <span className="workspace-eyebrow">DETAIL INVOICE</span>
-              <h2>{selected.invoiceNumber}</h2>
-              <p>{selected.organizer.name} · {selected.event.title}</p>
+              <span>DETAIL INVOICE</span>
+              <h2 className="mx-0 my-1 text-[17px] font-bold text-brand-navy">{selected.invoiceNumber}</h2>
+              <p className="m-0 text-xs text-subtle">{selected.organizer.name} · {selected.event.title}</p>
             </div>
-            <div className="sa-detail-head-actions">
+            <div className={detailHeadActionsClass}>
               <StatusPill status={selected.status} />
-              <button type="button" className="sa-btn sa-btn-quiet" onClick={() => setSelected(null)}>Tutup</button>
+              <button type="button" className={saButtonQuiet} onClick={() => setSelected(null)}>Tutup</button>
             </div>
           </div>
-          <dl className="event-activation-costs">
-            <div>
-              <dt>{selected.pricingSnapshot.model === 'GATE_ONLY' ? 'Kuota tiket (bebas biaya)' : 'Kuota tiket invoice'}</dt>
-              <dd>{selected.ticketQuota.toLocaleString('id-ID')}</dd>
+          <dl className={costsClass}>
+            <div className={costRowClass}>
+              <dt className={costTermClass}>{selected.pricingSnapshot.model === 'GATE_ONLY' ? 'Kuota tiket (bebas biaya)' : 'Kuota tiket invoice'}</dt>
+              <dd className={costValueClass}>{selected.ticketQuota.toLocaleString('id-ID')}</dd>
             </div>
-            <div><dt>Kategori tiket</dt><dd>{selected.categoryCount}</dd></div>
-            <div><dt>Akun Gate</dt><dd>{selected.gateAccountCount}</dd></div>
-            {selected.ticketFee > 0 && <div><dt>Biaya penerbitan tiket</dt><dd>{formatCurrency(selected.ticketFee)}</dd></div>}
-            <div><dt>Aktivasi Gate System</dt><dd>{formatCurrency(selected.gateActivationFee)}</dd></div>
-            <div><dt>Tambahan akun Gate</dt><dd>{formatCurrency(selected.additionalGateFee)}</dd></div>
-            {selected.previousPaidAmount > 0 && (
-              <div>
-                <dt>{selected.pricingSnapshot.model === 'GATE_ONLY' ? 'Biaya Gate sebelumnya' : 'Biaya aktivasi sebelumnya'}</dt>
-                <dd>{formatCurrency(selected.previousPaidAmount)}</dd>
+            <div className={costRowClass}><dt className={costTermClass}>Kategori tiket</dt><dd className={costValueClass}>{selected.categoryCount}</dd></div>
+            <div className={costRowClass}><dt className={costTermClass}>Akun Gate</dt><dd className={costValueClass}>{selected.gateAccountCount}</dd></div>
+            {selected.ticketFee > 0 && (
+              <div className={costRowClass}>
+                <dt className={costTermClass}>Biaya penerbitan tiket</dt>
+                <dd className={costValueClass}>{formatCurrency(selected.ticketFee)}</dd>
               </div>
             )}
-            <div className="event-activation-total">
-              <dt>{selected.previousPaidAmount > 0 ? 'Tagihan tambahan' : 'Nominal invoice'}</dt>
-              <dd>{formatCurrency(selected.grossAmount)}</dd>
+            <div className={costRowClass}>
+              <dt className={costTermClass}>Aktivasi Gate System</dt>
+              <dd className={costValueClass}>{formatCurrency(selected.gateActivationFee)}</dd>
             </div>
-            <div><dt>Status pembayaran</dt><dd>{statusLabel(selected.status)}</dd></div>
-            <div><dt>Tanggal transaksi</dt><dd>{formatDate(selected.createdAt)}</dd></div>
-            <div><dt>ID transaksi gateway</dt><dd>{selected.transactionId ?? '-'}</dd></div>
-            <div><dt>Metode pembayaran</dt><dd>{selected.paymentType ?? '-'}</dd></div>
+            <div className={costRowClass}>
+              <dt className={costTermClass}>Tambahan akun Gate</dt>
+              <dd className={costValueClass}>{formatCurrency(selected.additionalGateFee)}</dd>
+            </div>
+            {selected.previousPaidAmount > 0 && (
+              <div className={costRowClass}>
+                <dt className={costTermClass}>{selected.pricingSnapshot.model === 'GATE_ONLY' ? 'Biaya Gate sebelumnya' : 'Biaya aktivasi sebelumnya'}</dt>
+                <dd className={costValueClass}>{formatCurrency(selected.previousPaidAmount)}</dd>
+              </div>
+            )}
+            <div className={totalRowClass}>
+              <dt>{selected.previousPaidAmount > 0 ? 'Tagihan tambahan' : 'Nominal invoice'}</dt>
+              <dd className={totalValueClass}>{formatCurrency(selected.grossAmount)}</dd>
+            </div>
+            <div className={costRowClass}><dt className={costTermClass}>Status pembayaran</dt><dd className={costValueClass}>{statusLabel(selected.status)}</dd></div>
+            <div className={costRowClass}><dt className={costTermClass}>Tanggal transaksi</dt><dd className={costValueClass}>{formatDate(selected.createdAt)}</dd></div>
+            <div className={costRowClass}><dt className={costTermClass}>ID transaksi gateway</dt><dd className={costValueClass}>{selected.transactionId ?? '-'}</dd></div>
+            <div className={costRowClass}><dt className={costTermClass}>Metode pembayaran</dt><dd className={costValueClass}>{selected.paymentType ?? '-'}</dd></div>
           </dl>
-          <details className="event-activation-snapshot">
-            <summary>Snapshot harga dan rincian transaksi</summary>
-            <pre>{JSON.stringify({ pricing: selected.pricingSnapshot, details: selected.detailsSnapshot }, null, 2)}</pre>
+          <details className={snapshotClass}>
+            <summary className={snapshotSummaryClass}>Snapshot harga dan rincian transaksi</summary>
+            <pre className={snapshotPreClass}>{JSON.stringify({ pricing: selected.pricingSnapshot, details: selected.detailsSnapshot }, null, 2)}</pre>
           </details>
         </SaCard>
       )}

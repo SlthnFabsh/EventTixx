@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { getErrorMessage } from '../../api/client'
-import { DataState, DetailGrid, Notice, StatusPill, Toolbar, WorkspaceHeading, WorkspacePage } from '../../components/workspace-ui'
+import { DataState, DetailGrid, DetailItem, Notice, StatusPill, Toolbar, WorkspaceHeading, WorkspacePage } from '../../components/workspace-ui'
 import { useAuth } from '../../features/auth/auth-hook'
 import { hasPermission } from '../../features/auth/auth-session'
 import type { AdminRefund, PageResult } from '../../features/workspace/types'
@@ -14,6 +14,34 @@ const statusFilters = [
   { value: 'REJECTED', label: 'Ditolak' },
   { value: '', label: 'Semua status' },
 ]
+
+const panelClass =
+  'min-w-0 scroll-mt-[126px] rounded-[8px] border border-line bg-white p-[22px] shadow-[0_1px_3px_rgba(0,0,0,0.03)] [@media(max-width:680px)]:p-4'
+const sectionHeadingClass = 'mb-[18px]'
+const sectionTitleClass = 'my-1 text-[17px] font-semibold tracking-[-0.01em] text-brand-navy'
+const sectionTextClass = 'm-0 text-[13px] font-normal leading-[1.5] text-subtle'
+const tableWrapClass = 'w-full overflow-x-auto'
+const tableClass =
+  'w-full border-collapse text-left text-[11px] [@media(max-width:680px)]:min-w-[650px]'
+const thClass =
+  'whitespace-nowrap border-b border-[#edf1f5] px-[10px] py-3 align-middle text-[10px] font-[750] text-subtle'
+const tdClass = 'border-b border-[#edf1f5] px-[10px] py-3 align-middle text-secondary'
+const smallClass = 'mt-1 block text-[10px] text-subtle'
+const textButtonClass =
+  'cursor-pointer border-0 bg-transparent px-1 py-[7px] text-[11px] font-[750] text-brand-deep hover:brightness-[0.96] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[rgba(11,98,168,0.24)] disabled:cursor-not-allowed disabled:opacity-55'
+const buttonClass =
+  'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[7px] border border-line bg-white px-[14px] text-xs font-[650] text-secondary no-underline transition-[background-color,border-color,color] duration-150 hover:brightness-[0.96] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[rgba(11,98,168,0.24)] disabled:cursor-not-allowed disabled:opacity-55'
+const primaryButtonClass =
+  'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[7px] border border-[#2877a8] bg-[#2877a8] px-[14px] text-xs font-[650] text-white no-underline transition-[background-color,border-color,color] duration-150 hover:border-[#1f658f] hover:bg-[#1f658f] hover:brightness-[0.96] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[rgba(11,98,168,0.24)] disabled:cursor-not-allowed disabled:opacity-55'
+const dangerButtonClass =
+  'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[7px] border border-[#a63d42] bg-[#a63d42] px-[14px] text-xs font-[650] text-white no-underline transition-[background-color,border-color,color] duration-150 hover:brightness-[0.96] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[rgba(11,98,168,0.24)] disabled:cursor-not-allowed disabled:opacity-55'
+const paginationClass =
+  'mt-[14px] flex items-center justify-end gap-3 text-[11px] text-subtle'
+const rowActionsClass = 'flex flex-wrap items-center justify-end gap-2'
+const hintClass =
+  'm-0 rounded-[6px] bg-[#edf5fd] px-[14px] py-3 text-xs leading-[1.5] text-[#345b7e]'
+const reviewNoteClass =
+  'mx-0 my-[14px] grid min-w-[150px] gap-[6px] text-[11px] font-[650] text-subtle [&_textarea]:box-border [&_textarea]:min-h-[82px] [&_textarea]:w-full [&_textarea]:resize-y [&_textarea]:rounded-[7px] [&_textarea]:border [&_textarea]:border-line [&_textarea]:bg-white [&_textarea]:px-[10px] [&_textarea]:py-2 [&_textarea]:text-ink [&_textarea:focus-visible]:border-[#2877a8] [&_textarea:focus-visible]:outline-3 [&_textarea:focus-visible]:outline-offset-2 [&_textarea:focus-visible]:outline-[rgba(11,98,168,0.24)]'
 
 export function AdminRefundsPage() {
   const { user } = useAuth()
@@ -90,7 +118,7 @@ export function AdminRefundsPage() {
         description="Pantau permintaan refund, tinjau pembatalan order, dan proses pengembalian dana."
       />
 
-      <section className="workspace-panel">
+      <section className={panelClass}>
         <Toolbar>
           <label>
             Status
@@ -104,46 +132,60 @@ export function AdminRefundsPage() {
             Cari
             <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Kode refund, order, atau email" />
           </label>
-          <button className="workspace-button" type="button" onClick={() => { setQuery(search.trim()); setPage(1) }}>
+          <button className={buttonClass} type="button" onClick={() => { setQuery(search.trim()); setPage(1) }}>
             Terapkan
           </button>
         </Toolbar>
 
         <DataState loading={listQuery.loading} error={listQuery.error}>
-          <div className="workspace-table-wrap">
-            <table className="workspace-table">
+          <div className={tableWrapClass}>
+            <table className={tableClass}>
               <thead>
-                <tr><th>Kode</th><th>Order</th><th>Pembeli</th><th>Nilai</th><th>Komisi dibalik</th><th>Status</th><th>Diajukan</th><th>Aksi</th></tr>
+                <tr>
+                  <th className={thClass}>Kode</th>
+                  <th className={thClass}>Order</th>
+                  <th className={thClass}>Pembeli</th>
+                  <th className={thClass}>Nilai</th>
+                  <th className={thClass}>Komisi dibalik</th>
+                  <th className={thClass}>Status</th>
+                  <th className={thClass}>Diajukan</th>
+                  <th className={thClass}>Aksi</th>
+                </tr>
               </thead>
               <tbody>
                 {refunds.map((refund) => (
                   <tr key={refund.id}>
-                    <td>{refund.refundCode}</td>
-                    <td>{refund.order.orderCode}<small>{refund.event.title}</small></td>
-                    <td>{refund.order.buyerEmail}</td>
-                    <td>{formatCurrency(refund.amount)}</td>
-                    <td>{formatCurrency(refund.commissionReversalAmount)}</td>
-                    <td><StatusPill status={refund.status} /></td>
-                    <td>{formatDate(refund.createdAt)}</td>
-                    <td>
-                      <button className="workspace-text-button" type="button" onClick={() => openRefund(refund.id)}>
+                    <td className={tdClass}>{refund.refundCode}</td>
+                    <td className={tdClass}>
+                      {refund.order.orderCode}
+                      <small className={smallClass}>{refund.event.title}</small>
+                    </td>
+                    <td className={tdClass}>{refund.order.buyerEmail}</td>
+                    <td className={tdClass}>{formatCurrency(refund.amount)}</td>
+                    <td className={tdClass}>{formatCurrency(refund.commissionReversalAmount)}</td>
+                    <td className={tdClass}><StatusPill status={refund.status} /></td>
+                    <td className={tdClass}>{formatDate(refund.createdAt)}</td>
+                    <td className={tdClass}>
+                      <button className={textButtonClass} type="button" onClick={() => openRefund(refund.id)}>
                         Buka
                       </button>
                     </td>
                   </tr>
                 ))}
-                {refunds.length === 0 && <tr><td colSpan={8}>Tidak ada refund pada filter ini.</td></tr>}
+                {refunds.length === 0 && (
+                  <tr><td className={tdClass} colSpan={8}>Tidak ada refund pada filter ini.</td></tr>
+                )}
               </tbody>
             </table>
           </div>
 
           {pagination && pagination.totalPages > 1 && (
-            <div className="workspace-pagination">
-              <button className="workspace-text-button" type="button" disabled={page <= 1} onClick={() => setPage(page - 1)}>
+            <div className={paginationClass}>
+              <button className={textButtonClass} type="button" disabled={page <= 1} onClick={() => setPage(page - 1)}>
                 Sebelumnya
               </button>
               <span>Halaman {pagination.page} dari {pagination.totalPages}</span>
-              <button className="workspace-text-button" type="button" disabled={page >= pagination.totalPages} onClick={() => setPage(page + 1)}>
+              <button className={textButtonClass} type="button" disabled={page >= pagination.totalPages} onClick={() => setPage(page + 1)}>
                 Berikutnya
               </button>
             </div>
@@ -154,41 +196,47 @@ export function AdminRefundsPage() {
       {selectedId && (
         <DataState loading={detailQuery.loading} error={detailQuery.error} empty={!detail}>
           {detail && (
-            <section className="workspace-panel">
-              <div className="workspace-section-heading">
+            <section className={panelClass}>
+              <div className={sectionHeadingClass}>
                 <div>
-                  <span className="workspace-eyebrow">DETAIL REFUND</span>
-                  <h2>{detail.refundCode}</h2>
-                  <p>{detail.organizer.name} · {detail.event.title}</p>
+                  <span>DETAIL REFUND</span>
+                  <h2 className={sectionTitleClass}>{detail.refundCode}</h2>
+                  <p className={sectionTextClass}>{detail.organizer.name} · {detail.event.title}</p>
                 </div>
                 <StatusPill status={detail.status} />
               </div>
 
               <DetailGrid>
-                <div><span>Order</span><strong>{detail.order.orderCode}</strong></div>
-                <div><span>Pembeli</span><strong>{detail.order.buyerName}</strong></div>
-                <div><span>Total order</span><strong>{formatCurrency(detail.order.totalAmount)}</strong></div>
-                <div><span>Nilai refund</span><strong>{formatCurrency(detail.amount)}</strong></div>
-                <div><span>Komisi dibalik</span><strong>{formatCurrency(detail.commissionReversalAmount)}</strong></div>
-                <div><span>Diajukan</span><strong>{formatDate(detail.createdAt)}</strong></div>
-                <div><span>Diproses</span><strong>{detail.processedAt ? formatDate(detail.processedAt) : 'Belum'}</strong></div>
-                <div><span>Status pembayaran</span><strong>{detail.payment?.status ?? '-'}</strong></div>
-                <div><span>Metode</span><strong>{detail.payment?.paymentType ?? '-'}</strong></div>
+                <DetailItem label="Order">{detail.order.orderCode}</DetailItem>
+                <DetailItem label="Pembeli">{detail.order.buyerName}</DetailItem>
+                <DetailItem label="Total order">{formatCurrency(detail.order.totalAmount)}</DetailItem>
+                <DetailItem label="Nilai refund">{formatCurrency(detail.amount)}</DetailItem>
+                <DetailItem label="Komisi dibalik">{formatCurrency(detail.commissionReversalAmount)}</DetailItem>
+                <DetailItem label="Diajukan">{formatDate(detail.createdAt)}</DetailItem>
+                <DetailItem label="Diproses">{detail.processedAt ? formatDate(detail.processedAt) : 'Belum'}</DetailItem>
+                <DetailItem label="Status pembayaran">{detail.payment?.status ?? '-'}</DetailItem>
+                <DetailItem label="Metode">{detail.payment?.paymentType ?? '-'}</DetailItem>
               </DetailGrid>
 
-              <p className="workspace-hint">Alasan pengajuan: {detail.reason}</p>
-              {detail.notes && <p className="workspace-hint">Catatan admin: {detail.notes}</p>}
+              <p className={hintClass}>Alasan pengajuan: {detail.reason}</p>
+              {detail.notes && <p className={hintClass}>Catatan admin: {detail.notes}</p>}
 
               {(detail.ledgerEntries ?? []).length > 0 && (
-                <div className="workspace-table-wrap">
-                  <table className="workspace-table">
-                    <thead><tr><th>Jenis</th><th>Keterangan</th><th>Nilai</th></tr></thead>
+                <div className={tableWrapClass}>
+                  <table className={tableClass}>
+                    <thead>
+                      <tr>
+                        <th className={thClass}>Jenis</th>
+                        <th className={thClass}>Keterangan</th>
+                        <th className={thClass}>Nilai</th>
+                      </tr>
+                    </thead>
                     <tbody>
                       {(detail.ledgerEntries ?? []).map((entry) => (
                         <tr key={entry.id}>
-                          <td>{entry.entryType}</td>
-                          <td>{entry.description ?? '-'}</td>
-                          <td>{formatCurrency(entry.amount)}</td>
+                          <td className={tdClass}>{entry.entryType}</td>
+                          <td className={tdClass}>{entry.description ?? '-'}</td>
+                          <td className={tdClass}>{formatCurrency(entry.amount)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -198,7 +246,7 @@ export function AdminRefundsPage() {
 
               {detail.status === 'REQUESTED' ? (
                 <>
-                  <label className="workspace-review-note">
+                  <label className={reviewNoteClass}>
                     Alasan penolakan
                     <textarea
                       value={reason}
@@ -209,12 +257,12 @@ export function AdminRefundsPage() {
                       placeholder="Wajib diisi minimal 5 karakter bila menolak."
                     />
                   </label>
-                  <div className="workspace-row-actions">
-                    <button className="workspace-button workspace-button-primary" type="button" disabled={saving} onClick={() => void approve(detail)}>
+                  <div className={rowActionsClass}>
+                    <button className={primaryButtonClass} type="button" disabled={saving} onClick={() => void approve(detail)}>
                       Setujui refund penuh
                     </button>
                     <button
-                      className="workspace-button workspace-danger-button"
+                      className={dangerButtonClass}
                       type="button"
                       disabled={saving || reason.trim().length < 5}
                       onClick={() => void reject(detail)}
@@ -224,7 +272,7 @@ export function AdminRefundsPage() {
                   </div>
                 </>
               ) : (
-                <p className="workspace-hint">Refund ini sudah diproses.</p>
+                <p className={hintClass}>Refund ini sudah diproses.</p>
               )}
 
               <Notice message={actionError} tone="error" />

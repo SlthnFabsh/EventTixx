@@ -7,7 +7,23 @@ import { hasPermission } from '../../../features/auth/auth-session'
 import type { AdminPermission, AdminRole, SystemInfo } from '../../../features/workspace/types'
 import { useApiQuery } from '../../../features/workspace/use-api-query'
 import { patchData } from '../../../features/workspace/workspace-api'
-import { roleLabels, SaCard, SaCardHead, SaField, SaStatCard } from './shared'
+import {
+  roleLabels,
+  SaCard,
+  SaCardHead,
+  SaField,
+  SaStatCard,
+  saButtonOutline,
+  saButtonPrimary,
+  saButtonQuiet,
+  saFieldGrowClass,
+  saFormActionsClass,
+  saFormHintClass,
+  saTextLinkClass,
+} from './shared'
+
+const statsGridClass =
+  'grid grid-cols-4 gap-[14px] [@media(max-width:1100px)]:grid-cols-2 [@media(max-width:680px)]:grid-cols-1'
 
 export function SuperAdminSettingsPage() {
   const { user, updateUser } = useAuth()
@@ -103,7 +119,7 @@ export function SuperAdminSettingsPage() {
         title="Settings"
         description="Informasi aplikasi, status gateway pembayaran, konfigurasi sistem, keamanan akun, dan hak akses role."
         aside={
-          <Link to="/workspace/audit-logs" className="sa-btn sa-btn-outline">
+          <Link to="/workspace/audit-logs" className={saButtonOutline}>
             Lihat audit logs
           </Link>
         }
@@ -117,7 +133,7 @@ export function SuperAdminSettingsPage() {
       >
         {info && (
           <>
-            <div className="sa-stats-grid">
+            <div className={statsGridClass}>
               <SaStatCard
                 label="Environment"
                 value={info.application.environment}
@@ -144,7 +160,7 @@ export function SuperAdminSettingsPage() {
               />
             </div>
 
-            <div className="sa-settings-grid">
+            <div>
               <SaCard id="application-identity">
                 <SaCardHead
                   title="Identitas aplikasi"
@@ -158,7 +174,7 @@ export function SuperAdminSettingsPage() {
                   <div><span>API prefix</span><strong>{info.application.apiPrefix}</strong></div>
                   <div><span>URL aplikasi</span><strong>{info.application.appUrl}</strong></div>
                 </DetailGrid>
-                <p className="sa-form-hint">
+                <p className={saFormHintClass}>
                   Untuk mengubah identitas aplikasi, perbarui variabel environment di server lalu restart backend.
                 </p>
               </SaCard>
@@ -168,7 +184,7 @@ export function SuperAdminSettingsPage() {
                   title="Payment gateway"
                   description="Hanya metadata status yang ditampilkan. Kunci rahasia tidak pernah dikirim ke browser."
                   action={
-                    <Link to="/workspace/payments" className="sa-text-link">
+                    <Link to="/workspace/payments" className={saTextLinkClass}>
                       Payment Management
                     </Link>
                   }
@@ -190,13 +206,13 @@ export function SuperAdminSettingsPage() {
                   </div>
                   <div><span>Webhook path</span><strong>{info.paymentGateway.webhookPath}</strong></div>
                 </DetailGrid>
-                <p className="sa-form-hint">
+                <p className={saFormHintClass}>
                   Perubahan kredensial gateway dilakukan melalui environment server. Status pembayaran diperbarui otomatis oleh webhook.
                 </p>
               </SaCard>
             </div>
 
-            <div className="sa-settings-grid">
+            <div>
               <SaCard id="system-configuration">
                 <SaCardHead
                   title="Konfigurasi sistem"
@@ -221,22 +237,22 @@ export function SuperAdminSettingsPage() {
                   title="Keamanan dan akun"
                   description="Akses cepat ke pengaturan keamanan dan jejak aktivitas."
                 />
-                <div className="sa-link-list">
-                  <Link to="/workspace/keamanan" className="sa-link-row">
+                <div>
+                  <Link to="/workspace/keamanan">
                     <span>
                       <strong>Keamanan akun</strong>
                       <small>Perbarui password akun {user?.email}.</small>
                     </span>
                     <span aria-hidden="true">Buka</span>
                   </Link>
-                  <Link to="/workspace/audit-logs" className="sa-link-row">
+                  <Link to="/workspace/audit-logs">
                     <span>
                       <strong>Audit logs</strong>
                       <small>Lihat aktivitas seluruh pengguna dan admin.</small>
                     </span>
                     <span aria-hidden="true">Buka</span>
                   </Link>
-                  <Link to="/workspace/platform-fee" className="sa-link-row">
+                  <Link to="/workspace/platform-fee">
                     <span>
                       <strong>Biaya platform</strong>
                       <small>Atur biaya layanan checkout dan komisi global.</small>
@@ -244,7 +260,7 @@ export function SuperAdminSettingsPage() {
                     <span aria-hidden="true">Buka</span>
                   </Link>
                 </div>
-                <p className="sa-form-hint">
+                <p className={saFormHintClass}>
                   Sesi aktif: {user?.name} ({user?.email}). Gunakan tombol Keluar di sidebar untuk mengakhiri sesi.
                 </p>
               </SaCard>
@@ -266,8 +282,8 @@ export function SuperAdminSettingsPage() {
             emptyText="Belum ada role yang terdaftar."
           >
             {selectedRole && (
-              <form className="sa-role-editor" onSubmit={(event) => void saveRole(event)}>
-                <div className="sa-role-toolbar">
+              <form onSubmit={(event) => void saveRole(event)}>
+                <div>
                   <SaField label="Role yang dikelola">
                     <select
                       value={selectedRole.id}
@@ -284,7 +300,7 @@ export function SuperAdminSettingsPage() {
                       ))}
                     </select>
                   </SaField>
-                  <SaField label="Deskripsi role" className="sa-field-grow">
+                  <SaField label="Deskripsi role" className={saFieldGrowClass}>
                     <input
                       value={descriptions[selectedRole.id] ?? ''}
                       onChange={(event) =>
@@ -295,19 +311,16 @@ export function SuperAdminSettingsPage() {
                     />
                   </SaField>
                 </div>
-                <p className="sa-form-hint">
+                <p className={saFormHintClass}>
                   {selectedRole._count.users} akun memakai role ini. Jumlah permission terpilih: {selectedCodes.length} dari {permissions.length}.
                 </p>
-                <fieldset className="sa-permission-fieldset">
+                <fieldset>
                   <legend>Permission</legend>
-                  <div className="sa-permission-grid">
+                  <div>
                     {permissions.map((permission) => {
                       const checked = selectedCodes.includes(permission.code)
                       return (
-                        <label
-                          key={permission.code}
-                          className={`sa-permission${checked ? ' is-checked' : ''}`}
-                        >
+                        <label key={permission.code}>
                           <input
                             type="checkbox"
                             checked={checked}
@@ -323,15 +336,15 @@ export function SuperAdminSettingsPage() {
                   </div>
                 </fieldset>
                 {selectedRole.name === user?.role && (
-                  <p className="sa-form-hint">
+                  <p className={saFormHintClass}>
                     Anda sedang mengubah role akun sendiri. Perubahan permission dapat langsung mengubah menu yang tersedia.
                   </p>
                 )}
-                <div className="sa-form-actions">
-                  <button type="button" className="sa-btn sa-btn-quiet" onClick={resetRoleForm} disabled={saving}>
+                <div className={saFormActionsClass}>
+                  <button type="button" className={saButtonQuiet} onClick={resetRoleForm} disabled={saving}>
                     Batalkan perubahan
                   </button>
-                  <button type="submit" className="sa-btn sa-btn-primary" disabled={saving}>
+                  <button type="submit" className={saButtonPrimary} disabled={saving}>
                     {saving ? 'Menyimpan...' : 'Simpan role'}
                   </button>
                 </div>

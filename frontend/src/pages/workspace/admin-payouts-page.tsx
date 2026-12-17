@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { getErrorMessage } from '../../api/client'
-import { DataState, DetailGrid, Notice, StatusPill, Toolbar, WorkspaceHeading, WorkspacePage } from '../../components/workspace-ui'
+import { DataState, DetailGrid, DetailItem, Notice, StatusPill, Toolbar, WorkspaceHeading, WorkspacePage } from '../../components/workspace-ui'
 import { useAuth } from '../../features/auth/auth-hook'
 import { hasPermission } from '../../features/auth/auth-session'
 import type { AdminPayoutSummary, PageResult, PayoutSummary } from '../../features/workspace/types'
@@ -18,6 +18,40 @@ const statusFilters = [
   { value: 'FAILED', label: 'Gagal' },
   { value: '', label: 'Semua status' },
 ]
+
+const metricsCompactClass =
+  'grid grid-cols-2 gap-[14px] [@media(max-width:680px)]:grid-cols-1'
+const metricClass =
+  'grid min-h-24 content-center gap-[6px] rounded-[8px] border border-line bg-white p-[16px_18px] shadow-[0_1px_3px_rgba(0,0,0,0.03)] [@media(max-width:680px)]:min-h-20'
+const metricLabelClass = 'text-[11px] font-[450] text-subtle'
+const metricValueClass = 'text-[22px] font-semibold tracking-[-0.02em] text-brand-navy'
+const panelClass =
+  'min-w-0 scroll-mt-[126px] rounded-[8px] border border-line bg-white p-[22px] shadow-[0_1px_3px_rgba(0,0,0,0.03)] [@media(max-width:680px)]:p-4'
+const sectionHeadingClass = 'mb-[18px]'
+const sectionTitleClass = 'my-1 text-[17px] font-semibold tracking-[-0.01em] text-brand-navy'
+const sectionTextClass = 'm-0 text-[13px] font-normal leading-[1.5] text-subtle'
+const tableWrapClass = 'w-full overflow-x-auto'
+const tableClass =
+  'w-full border-collapse text-left text-[11px] [@media(max-width:680px)]:min-w-[650px]'
+const thClass =
+  'whitespace-nowrap border-b border-[#edf1f5] px-[10px] py-3 align-middle text-[10px] font-[750] text-subtle'
+const tdClass = 'border-b border-[#edf1f5] px-[10px] py-3 align-middle text-secondary'
+const textButtonClass =
+  'cursor-pointer border-0 bg-transparent px-1 py-[7px] text-[11px] font-[750] text-brand-deep hover:brightness-[0.96] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[rgba(11,98,168,0.24)] disabled:cursor-not-allowed disabled:opacity-55'
+const buttonClass =
+  'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[7px] border border-line bg-white px-[14px] text-xs font-[650] text-secondary no-underline transition-[background-color,border-color,color] duration-150 hover:brightness-[0.96] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[rgba(11,98,168,0.24)] disabled:cursor-not-allowed disabled:opacity-55'
+const primaryButtonClass =
+  'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[7px] border border-[#2877a8] bg-[#2877a8] px-[14px] text-xs font-[650] text-white no-underline transition-[background-color,border-color,color] duration-150 hover:border-[#1f658f] hover:bg-[#1f658f] hover:brightness-[0.96] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[rgba(11,98,168,0.24)] disabled:cursor-not-allowed disabled:opacity-55'
+const dangerButtonClass =
+  'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[7px] border border-[#a63d42] bg-[#a63d42] px-[14px] text-xs font-[650] text-white no-underline transition-[background-color,border-color,color] duration-150 hover:brightness-[0.96] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[rgba(11,98,168,0.24)] disabled:cursor-not-allowed disabled:opacity-55'
+const paginationClass =
+  'mt-[14px] flex items-center justify-end gap-3 text-[11px] text-subtle'
+const rowActionsClass = 'flex flex-wrap items-center justify-end gap-2'
+const hintClass =
+  'm-0 rounded-[6px] bg-[#edf5fd] px-[14px] py-3 text-xs leading-[1.5] text-[#345b7e]'
+const messageClass = 'm-0 rounded-[6px] bg-[#edf5fd] px-[14px] py-3 text-xs text-[#345b7e]'
+const reviewNoteClass =
+  'mx-0 my-[14px] grid min-w-[150px] gap-[6px] text-[11px] font-[650] text-subtle [&_input]:box-border [&_input]:min-h-11 [&_input]:w-full [&_input]:rounded-[7px] [&_input]:border [&_input]:border-line [&_input]:bg-white [&_input]:px-[10px] [&_input]:py-2 [&_input]:text-ink [&_textarea]:box-border [&_textarea]:min-h-[82px] [&_textarea]:w-full [&_textarea]:resize-y [&_textarea]:rounded-[7px] [&_textarea]:border [&_textarea]:border-line [&_textarea]:bg-white [&_textarea]:px-[10px] [&_textarea]:py-2 [&_textarea]:text-ink [&_input:focus-visible]:border-[#2877a8] [&_input:focus-visible]:outline-3 [&_input:focus-visible]:outline-offset-2 [&_input:focus-visible]:outline-[rgba(11,98,168,0.24)] [&_textarea:focus-visible]:border-[#2877a8] [&_textarea:focus-visible]:outline-3 [&_textarea:focus-visible]:outline-offset-2 [&_textarea:focus-visible]:outline-[rgba(11,98,168,0.24)]'
 
 export function AdminPayoutsPage() {
   const { user } = useAuth()
@@ -116,22 +150,22 @@ export function AdminPayoutsPage() {
 
       <DataState loading={summaryQuery.loading} error={summaryQuery.error} empty={!summaryQuery.data}>
         {summaryQuery.data && (
-          <section className="workspace-metrics workspace-metrics-compact" aria-label="Ringkasan settlement">
-            <article className="workspace-metric">
-              <span>Dana ditahan</span>
-              <strong>{formatCurrency(summaryQuery.data.heldAmount)}</strong>
-              <small>{summaryQuery.data.heldCount} pengajuan belum selesai</small>
+          <section className={metricsCompactClass} aria-label="Ringkasan settlement">
+            <article className={metricClass}>
+              <span className={metricLabelClass}>Dana ditahan</span>
+              <strong className={metricValueClass}>{formatCurrency(summaryQuery.data.heldAmount)}</strong>
+              <small className={metricLabelClass}>{summaryQuery.data.heldCount} pengajuan belum selesai</small>
             </article>
-            <article className="workspace-metric">
-              <span>Menunggu keputusan</span>
-              <strong>{formatCurrency(summaryQuery.data.pendingAmount)}</strong>
-              <small>{summaryQuery.data.pendingCount} pengajuan menunggu review</small>
+            <article className={metricClass}>
+              <span className={metricLabelClass}>Menunggu keputusan</span>
+              <strong className={metricValueClass}>{formatCurrency(summaryQuery.data.pendingAmount)}</strong>
+              <small className={metricLabelClass}>{summaryQuery.data.pendingCount} pengajuan menunggu review</small>
             </article>
           </section>
         )}
       </DataState>
 
-      <section className="workspace-panel">
+      <section className={panelClass}>
         <Toolbar>
           <label>
             Status
@@ -145,46 +179,57 @@ export function AdminPayoutsPage() {
             Cari kode
             <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="PAY-..." />
           </label>
-          <button className="workspace-button" type="button" onClick={() => { setQuery(search.trim()); setPage(1) }}>
+          <button className={buttonClass} type="button" onClick={() => { setQuery(search.trim()); setPage(1) }}>
             Terapkan
           </button>
         </Toolbar>
 
         <DataState loading={listQuery.loading} error={listQuery.error}>
-          <div className="workspace-table-wrap">
-            <table className="workspace-table">
+          <div className={tableWrapClass}>
+            <table className={tableClass}>
               <thead>
-                <tr><th>Kode</th><th>Organizer</th><th>Event</th><th>Jumlah</th><th>Order</th><th>Status</th><th>Diajukan</th><th>Aksi</th></tr>
+                <tr>
+                  <th className={thClass}>Kode</th>
+                  <th className={thClass}>Organizer</th>
+                  <th className={thClass}>Event</th>
+                  <th className={thClass}>Jumlah</th>
+                  <th className={thClass}>Order</th>
+                  <th className={thClass}>Status</th>
+                  <th className={thClass}>Diajukan</th>
+                  <th className={thClass}>Aksi</th>
+                </tr>
               </thead>
               <tbody>
                 {payouts.map((payout) => (
                   <tr key={payout.id}>
-                    <td>{payout.payoutCode}</td>
-                    <td>{payout.organizer?.name ?? '-'}</td>
-                    <td>{payout.event.title}</td>
-                    <td>{formatCurrency(payout.netAmount)}</td>
-                    <td>{payout._count?.allocations ?? 0}</td>
-                    <td><StatusPill status={payout.status} /></td>
-                    <td>{formatDate(payout.createdAt)}</td>
-                    <td>
-                      <button className="workspace-text-button" type="button" onClick={() => openPayout(payout.id)}>
+                    <td className={tdClass}>{payout.payoutCode}</td>
+                    <td className={tdClass}>{payout.organizer?.name ?? '-'}</td>
+                    <td className={tdClass}>{payout.event.title}</td>
+                    <td className={tdClass}>{formatCurrency(payout.netAmount)}</td>
+                    <td className={tdClass}>{payout._count?.allocations ?? 0}</td>
+                    <td className={tdClass}><StatusPill status={payout.status} /></td>
+                    <td className={tdClass}>{formatDate(payout.createdAt)}</td>
+                    <td className={tdClass}>
+                      <button className={textButtonClass} type="button" onClick={() => openPayout(payout.id)}>
                         Buka
                       </button>
                     </td>
                   </tr>
                 ))}
-                {payouts.length === 0 && <tr><td colSpan={8}>Tidak ada pencairan pada filter ini.</td></tr>}
+                {payouts.length === 0 && (
+                  <tr><td className={tdClass} colSpan={8}>Tidak ada pencairan pada filter ini.</td></tr>
+                )}
               </tbody>
             </table>
           </div>
 
           {pagination && pagination.totalPages > 1 && (
-            <div className="workspace-pagination">
-              <button className="workspace-text-button" type="button" disabled={page <= 1} onClick={() => setPage(page - 1)}>
+            <div className={paginationClass}>
+              <button className={textButtonClass} type="button" disabled={page <= 1} onClick={() => setPage(page - 1)}>
                 Sebelumnya
               </button>
               <span>Halaman {pagination.page} dari {pagination.totalPages}</span>
-              <button className="workspace-text-button" type="button" disabled={page >= pagination.totalPages} onClick={() => setPage(page + 1)}>
+              <button className={textButtonClass} type="button" disabled={page >= pagination.totalPages} onClick={() => setPage(page + 1)}>
                 Berikutnya
               </button>
             </div>
@@ -195,31 +240,33 @@ export function AdminPayoutsPage() {
       {selectedId && (
         <DataState loading={detailQuery.loading} error={detailQuery.error} empty={!detail}>
           {detail && (
-            <section className="workspace-panel">
-              <div className="workspace-section-heading">
+            <section className={panelClass}>
+              <div className={sectionHeadingClass}>
                 <div>
-                  <span className="workspace-eyebrow">DETAIL PENCAIRAN</span>
-                  <h2>{detail.payoutCode}</h2>
-                  <p>{detail.organizer?.name} · {detail.event.title}</p>
+                  <span>DETAIL PENCAIRAN</span>
+                  <h2 className={sectionTitleClass}>{detail.payoutCode}</h2>
+                  <p className={sectionTextClass}>{detail.organizer?.name} · {detail.event.title}</p>
                 </div>
                 <StatusPill status={detail.status} />
               </div>
 
               <DetailGrid>
-                <div><span>Penjualan</span><strong>{formatCurrency(detail.grossSales)}</strong></div>
-                <div><span>Komisi</span><strong>{formatCurrency(detail.commissionTotal)}</strong></div>
-                <div><span>Biaya gateway</span><strong>{formatCurrency(detail.gatewayFeeTotal)}</strong></div>
-                <div><span>Refund</span><strong>{formatCurrency(detail.refundTotal)}</strong></div>
-                <div><span>Jumlah transfer</span><strong>{formatCurrency(detail.netAmount)}</strong></div>
-                <div><span>Diajukan</span><strong>{formatDate(detail.createdAt)}</strong></div>
-                <div><span>Rekening</span><strong>{detail.bankAccount.bankName} {detail.bankAccount.accountNumber}</strong></div>
-                <div><span>Pemilik rekening</span><strong>{detail.bankAccount.accountHolderName ?? '-'}</strong></div>
-                <div><span>Referensi transfer</span><strong>{detail.providerRef ?? '-'}</strong></div>
+                <DetailItem label="Penjualan">{formatCurrency(detail.grossSales)}</DetailItem>
+                <DetailItem label="Komisi">{formatCurrency(detail.commissionTotal)}</DetailItem>
+                <DetailItem label="Biaya gateway">{formatCurrency(detail.gatewayFeeTotal)}</DetailItem>
+                <DetailItem label="Refund">{formatCurrency(detail.refundTotal)}</DetailItem>
+                <DetailItem label="Jumlah transfer">{formatCurrency(detail.netAmount)}</DetailItem>
+                <DetailItem label="Diajukan">{formatDate(detail.createdAt)}</DetailItem>
+                <DetailItem label="Rekening">
+                  {detail.bankAccount.bankName} {detail.bankAccount.accountNumber}
+                </DetailItem>
+                <DetailItem label="Pemilik rekening">{detail.bankAccount.accountHolderName ?? '-'}</DetailItem>
+                <DetailItem label="Referensi transfer">{detail.providerRef ?? '-'}</DetailItem>
               </DetailGrid>
 
               {detail.status === 'REQUESTED' || detail.status === 'UNDER_REVIEW' ? (
                 <>
-                  <label className="workspace-review-note">
+                  <label className={reviewNoteClass}>
                     Alasan penolakan
                     <textarea
                       value={reason}
@@ -230,12 +277,12 @@ export function AdminPayoutsPage() {
                       placeholder="Wajib diisi minimal 5 karakter bila menolak."
                     />
                   </label>
-                  <div className="workspace-row-actions">
-                    <button className="workspace-button workspace-button-primary" type="button" disabled={saving} onClick={() => void approve(detail)}>
+                  <div className={rowActionsClass}>
+                    <button className={primaryButtonClass} type="button" disabled={saving} onClick={() => void approve(detail)}>
                       Setujui pencairan
                     </button>
                     <button
-                      className="workspace-button workspace-danger-button"
+                      className={dangerButtonClass}
                       type="button"
                       disabled={saving || reason.trim().length < 5}
                       onClick={() => void reject(detail)}
@@ -246,11 +293,11 @@ export function AdminPayoutsPage() {
                 </>
               ) : detail.status === 'APPROVED' || detail.status === 'PROCESSING' ? (
                 <>
-                  <div className="workspace-message" role="status">
+                  <div className={messageClass} role="status">
                     Lakukan transfer manual dari Midtrans ke rekening terverifikasi Event Organizer. Form ini hanya
                     mencatat transfer yang sudah berhasil, bukan mengirim dana.
                   </div>
-                  <label className="workspace-review-note">
+                  <label className={reviewNoteClass}>
                     Referensi transfer Midtrans atau bank
                     <input
                       value={providerRef}
@@ -260,9 +307,9 @@ export function AdminPayoutsPage() {
                       placeholder="Masukkan referensi transfer yang berhasil"
                     />
                   </label>
-                  <div className="workspace-row-actions">
+                  <div className={rowActionsClass}>
                     <button
-                      className="workspace-button workspace-button-primary"
+                      className={primaryButtonClass}
                       type="button"
                       disabled={saving || providerRef.trim().length < 3}
                       onClick={() => void markPaid(detail)}
@@ -272,29 +319,39 @@ export function AdminPayoutsPage() {
                   </div>
                 </>
               ) : (
-                <p className="workspace-hint">Pencairan ini sudah selesai diproses.</p>
+                <p className={hintClass}>Pencairan ini sudah selesai diproses.</p>
               )}
 
-              <div className="workspace-section-heading">
+              <div className={sectionHeadingClass}>
                 <div>
-                  <span className="workspace-eyebrow">ALOKASI ORDER</span>
-                  <h3>Order yang dicairkan</h3>
+                  <span>ALOKASI ORDER</span>
+                  <h3 className="my-[1em] text-[1.17em] font-bold">Order yang dicairkan</h3>
                 </div>
               </div>
-              <div className="workspace-table-wrap">
-                <table className="workspace-table">
-                  <thead><tr><th>Kode order</th><th>Pembeli</th><th>Total order</th><th>Bagian organizer</th><th>Dialokasikan</th></tr></thead>
+              <div className={tableWrapClass}>
+                <table className={tableClass}>
+                  <thead>
+                    <tr>
+                      <th className={thClass}>Kode order</th>
+                      <th className={thClass}>Pembeli</th>
+                      <th className={thClass}>Total order</th>
+                      <th className={thClass}>Bagian organizer</th>
+                      <th className={thClass}>Dialokasikan</th>
+                    </tr>
+                  </thead>
                   <tbody>
                     {(detail.allocations ?? []).map((allocation) => (
                       <tr key={allocation.id}>
-                        <td>{allocation.order.orderCode}</td>
-                        <td>{allocation.order.buyerName}</td>
-                        <td>{formatCurrency(allocation.order.totalAmount)}</td>
-                        <td>{formatCurrency(allocation.order.organizerNetAmount ?? 0)}</td>
-                        <td>{formatCurrency(allocation.amount)}</td>
+                        <td className={tdClass}>{allocation.order.orderCode}</td>
+                        <td className={tdClass}>{allocation.order.buyerName}</td>
+                        <td className={tdClass}>{formatCurrency(allocation.order.totalAmount)}</td>
+                        <td className={tdClass}>{formatCurrency(allocation.order.organizerNetAmount ?? 0)}</td>
+                        <td className={tdClass}>{formatCurrency(allocation.amount)}</td>
                       </tr>
                     ))}
-                    {(detail.allocations ?? []).length === 0 && <tr><td colSpan={5}>Tidak ada alokasi.</td></tr>}
+                    {(detail.allocations ?? []).length === 0 && (
+                      <tr><td className={tdClass} colSpan={5}>Tidak ada alokasi.</td></tr>
+                    )}
                   </tbody>
                 </table>
               </div>

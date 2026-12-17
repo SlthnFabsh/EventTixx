@@ -6,7 +6,23 @@ import { hasPermission } from '../../../features/auth/auth-session'
 import type { FinanceSummary, PageResult } from '../../../features/workspace/types'
 import { useApiQuery } from '../../../features/workspace/use-api-query'
 import { formatCurrency, formatDate } from '../../../features/workspace/workspace-api'
+import { cn } from '../../../lib/cn'
 import type { ManagedEvent } from '../events/event-types'
+import {
+  emBtnOutline,
+  emCardClass,
+  emCardHeadClass,
+  emEmptyClass,
+  emFinanceListClass,
+  emStatAccentClass,
+  emStatClass,
+  emStatsFive,
+  emStatsThree,
+  emTableClass,
+  emTableWrapClass,
+  emTabsActiveClass,
+  emTabsClass,
+} from './shared'
 
 type ManagerOrder = {
   id: string
@@ -76,9 +92,9 @@ export function ManagerReportsPage() {
             : 'Ringkasan pendapatan kotor, komisi, biaya gateway, refund, dan saldo bersih.'
         }
         aside={
-          <div className="em-tabs" role="tablist" aria-label="Jenis laporan">
-            <button type="button" role="tab" aria-selected={mode === 'sales'} className={mode === 'sales' ? 'is-active' : ''} onClick={() => setMode('sales')}>Penjualan</button>
-            <button type="button" role="tab" aria-selected={mode === 'finance'} className={mode === 'finance' ? 'is-active' : ''} onClick={() => setMode('finance')}>Keuangan</button>
+          <div className={emTabsClass} role="tablist" aria-label="Jenis laporan">
+            <button type="button" role="tab" aria-selected={mode === 'sales'} className={cn(mode === 'sales' && emTabsActiveClass)} onClick={() => setMode('sales')}>Penjualan</button>
+            <button type="button" role="tab" aria-selected={mode === 'finance'} className={cn(mode === 'finance' && emTabsActiveClass)} onClick={() => setMode('finance')}>Keuangan</button>
           </div>
         }
       />
@@ -86,19 +102,19 @@ export function ManagerReportsPage() {
       <DataState loading={eventsQuery.loading || ordersQuery.loading || financeQuery.loading} error={eventsQuery.error || ordersQuery.error || financeQuery.error}>
         {mode === 'sales' ? (
           <>
-            <div className="em-stats em-stats-three">
-              <article className="em-stat"><span>Total event</span><strong>{events.length}</strong><small>Seluruh event organizer</small></article>
-              <article className="em-stat"><span>Order lunas</span><strong>{paidOrders.length}</strong><small>Dari data pemesanan terbaru</small></article>
-              <article className="em-stat"><span>Penjualan lunas</span><strong>{formatCurrency(grossSales)}</strong><small>Order berstatus PAID</small></article>
+            <div className={emStatsThree}>
+              <article className={emStatClass}><span>Total event</span><strong>{events.length}</strong><small>Seluruh event organizer</small></article>
+              <article className={emStatClass}><span>Order lunas</span><strong>{paidOrders.length}</strong><small>Dari data pemesanan terbaru</small></article>
+              <article className={emStatClass}><span>Penjualan lunas</span><strong>{formatCurrency(grossSales)}</strong><small>Order berstatus PAID</small></article>
             </div>
-            <section className="em-card">
-              <div className="em-card-head">
+            <section className={emCardClass}>
+              <div className={emCardHeadClass}>
                 <div><h2>Penjualan per order</h2><p>{orders.length} order tersedia pada laporan detail.</p></div>
-                <button type="button" className="em-btn em-btn-outline" onClick={downloadSales} disabled={orders.length === 0}>Unduh CSV</button>
+                <button type="button" className={emBtnOutline} onClick={downloadSales} disabled={orders.length === 0}>Unduh CSV</button>
               </div>
               {orders.length > 0 ? (
-                <div className="em-table-wrap">
-                  <table className="em-table">
+                <div className={emTableWrapClass}>
+                  <table className={emTableClass}>
                     <thead><tr><th>Order</th><th>Event</th><th>Pembeli</th><th>Nominal</th><th>Status</th><th>Waktu</th></tr></thead>
                     <tbody>
                       {orders.map((order) => (
@@ -114,21 +130,21 @@ export function ManagerReportsPage() {
                     </tbody>
                   </table>
                 </div>
-              ) : <p className="em-empty">Belum ada order pada event organizer.</p>}
+              ) : <p className={emEmptyClass}>Belum ada order pada event organizer.</p>}
             </section>
           </>
         ) : (
           <>
-            <div className="em-stats em-stats-five">
-              <article className="em-stat"><span>Penjualan kotor</span><strong>{formatCurrency(totals.SALE ?? 0)}</strong></article>
-              <article className="em-stat"><span>Komisi platform</span><strong>{formatCurrency(commission)}</strong></article>
-              <article className="em-stat"><span>Biaya gateway</span><strong>{formatCurrency(gatewayFee)}</strong></article>
-              <article className="em-stat"><span>Refund</span><strong>{formatCurrency(refunds)}</strong></article>
-              <article className="em-stat em-stat-accent"><span>Saldo tersedia</span><strong>{formatCurrency(finance?.balance ?? 0)}</strong></article>
+            <div className={emStatsFive}>
+              <article className={emStatClass}><span>Penjualan kotor</span><strong>{formatCurrency(totals.SALE ?? 0)}</strong></article>
+              <article className={emStatClass}><span>Komisi platform</span><strong>{formatCurrency(commission)}</strong></article>
+              <article className={emStatClass}><span>Biaya gateway</span><strong>{formatCurrency(gatewayFee)}</strong></article>
+              <article className={emStatClass}><span>Refund</span><strong>{formatCurrency(refunds)}</strong></article>
+              <article className={cn(emStatClass, emStatAccentClass)}><span>Saldo tersedia</span><strong>{formatCurrency(finance?.balance ?? 0)}</strong></article>
             </div>
-            <section className="em-card">
-              <div className="em-card-head"><div><h2>Rincian keuangan</h2><p>Nilai dihitung dari ledger organizer, bukan dari seluruh platform.</p></div></div>
-              <div className="em-finance-list">
+            <section className={emCardClass}>
+              <div className={emCardHeadClass}><div><h2>Rincian keuangan</h2><p>Nilai dihitung dari ledger organizer, bukan dari seluruh platform.</p></div></div>
+              <div className={emFinanceListClass}>
                 {[
                   ['Penjualan', totals.SALE ?? 0],
                   ['Komisi platform', commission],

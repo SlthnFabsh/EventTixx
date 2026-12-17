@@ -2,9 +2,11 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { apiClient, getErrorMessage, resolveAssetUrl } from '../../../api/client'
 import { Modal } from '../../../components/modal'
+import { StatusPill } from '../../../components/workspace-ui'
 import { useAuth } from '../../../features/auth/auth-hook'
 import { hasPermission } from '../../../features/auth/auth-session'
-import { formatDate, getData, statusLabel } from '../../../features/workspace/workspace-api'
+import { formatDate, getData } from '../../../features/workspace/workspace-api'
+import { cn } from '../../../lib/cn'
 import { EventWizardModal } from './event-wizard-modal'
 import {
   canEditEvent,
@@ -12,6 +14,15 @@ import {
 } from './event-types'
 import type { GateOfficer, ManagedEvent } from './event-types'
 import { GateOfficerModal } from './gate-officer-modal'
+import {
+  eventsConfirmActionsClass,
+  eventsModalIntroClass,
+  wsAlertError,
+  wsButtonDanger,
+  wsButtonPrimary,
+  wsButtonSecondary,
+  wsTextButton,
+} from './shared'
 
 type StatusTab = {
   value: string
@@ -39,6 +50,82 @@ const sortOptions: Array<{ value: SortValue; label: string }> = [
 ]
 
 const PAGE_SIZE = 8
+
+const pageClass = 'grid gap-[22px] [@media(max-width:680px)]:gap-[15px]'
+const headingClass =
+  'flex scroll-mt-[130px] items-center justify-between gap-6 [@media(max-width:760px)]:flex-col [@media(max-width:760px)]:items-stretch [@media(max-width:760px)]:gap-[14px] [@media(max-width:680px)]:block'
+const headingTitleClass =
+  'mt-[6px] mb-[6px] text-[clamp(22px,2.5vw,28px)] font-semibold tracking-[-0.02em] text-brand-navy'
+const headingTextClass = 'm-0 text-[13px] leading-[1.5] font-normal text-subtle'
+const createButtonClass = `${wsButtonPrimary} gap-2 whitespace-nowrap [&_svg]:h-[18px] [&_svg]:w-[18px] [&_svg]:flex-none [@media(max-width:760px)]:w-full`
+const metricsClass =
+  'grid grid-cols-5 gap-3 [@media(max-width:1024px)]:grid-cols-3 [@media(max-width:760px)]:grid-cols-2 [@media(max-width:760px)]:[&>article:last-child]:col-span-full'
+const metricClass =
+  'grid gap-[6px] rounded-[10px] border border-line bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] [&>span]:text-[11px] [&>span]:font-medium [&>span]:text-subtle [&>strong]:text-2xl [&>strong]:leading-[1.1] [&>strong]:font-[650] [&>strong]:tracking-[-0.02em] [&>strong]:text-brand-navy [&>small]:text-[10px] [&>small]:text-subtle'
+const panelClass =
+  'min-w-0 scroll-mt-[126px] overflow-hidden rounded-[8px] border border-line bg-white p-0 shadow-[0_1px_3px_rgba(0,0,0,0.03)]'
+const tabsClass = 'flex gap-1 overflow-x-auto border-b border-line px-5 pt-1 [@media(max-width:760px)]:px-3'
+const tabClass =
+  'inline-flex min-h-11 cursor-pointer items-center gap-[6px] border-0 border-b-2 border-transparent bg-transparent px-3 text-xs font-semibold whitespace-nowrap text-subtle hover:text-brand-navy focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[rgba(11,98,168,0.24)]'
+const tabActiveClass = 'border-b-brand-deep text-brand-deep'
+const tabCountClass =
+  'inline-flex min-w-5 items-center justify-center rounded-full bg-[#f1f5f9] px-[6px] py-px text-[10px] font-bold text-subtle'
+const tabCountActiveClass = 'bg-brand-light text-brand-deep'
+const toolbarClass =
+  'flex flex-wrap items-center justify-between gap-3 px-5 py-4 [@media(max-width:760px)]:px-4 [@media(max-width:760px)]:py-[14px]'
+const searchClass =
+  'relative max-w-[360px] flex-[1_1_260px] [@media(max-width:760px)]:max-w-none'
+const searchIconClass =
+  'pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-subtle'
+const searchInputClass =
+  'min-h-11 w-full rounded-[8px] border border-[#d6e0ec] bg-white py-0 pr-3 pl-9 text-xs text-ink focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[rgba(11,98,168,0.24)]'
+const toolbarRightClass = 'flex flex-wrap items-center gap-2 [@media(max-width:760px)]:w-full'
+const selectClass =
+  'min-h-11 rounded-[8px] border border-[#d6e0ec] bg-white px-[10px] py-0 text-xs text-ink focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[rgba(11,98,168,0.24)] [@media(max-width:760px)]:min-w-0 [@media(max-width:760px)]:flex-[1_1_120px]'
+const resetClass = `${wsTextButton} min-h-11`
+const iconButtonClass =
+  'inline-flex h-11 w-11 flex-none cursor-pointer items-center justify-center rounded-[8px] border border-[#d6e0ec] bg-white p-0 text-brand-navy hover:bg-[#f6f8fb] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[rgba(11,98,168,0.24)] [&_svg]:h-[18px] [&_svg]:w-[18px]'
+const panelAlertErrorClass =
+  'mx-5 mt-0 mb-[14px] rounded-[6px] border border-[#f1caca] bg-[#fff3f3] px-[14px] py-3 text-xs text-[#9c3438] [@media(max-width:760px)]:mx-4'
+const panelAlertSuccessClass =
+  'mx-5 mt-0 mb-[14px] rounded-[6px] border border-[#cce8d8] bg-[#effaf4] px-[14px] py-3 text-xs text-[#236942] [@media(max-width:760px)]:mx-4'
+const panelMessageClass =
+  'm-0 rounded-[6px] bg-[#edf5fd] px-5 pt-0 pb-[14px] text-xs leading-[1.5] text-[#345b7e] [@media(max-width:760px)]:px-4'
+const errorRowClass = 'flex flex-wrap items-center justify-between gap-[10px]'
+const emptyClass =
+  'grid justify-items-center gap-2 px-5 py-12 text-center [@media(max-width:760px)]:px-4 [@media(max-width:760px)]:py-9 [&_h2]:m-0 [&_h2]:text-base [&_h2]:font-semibold [&_h2]:text-brand-navy [&_p]:m-0 [&_p]:max-w-[420px] [&_p]:text-xs [&_p]:leading-[1.55] [&_p]:text-subtle'
+const tableWrapClass = 'w-full overflow-x-auto [@media(max-width:760px)]:hidden'
+const tableClass =
+  'w-full border-collapse text-left text-xs [&_th]:border-t [&_th]:border-b [&_th]:border-line-light [&_th]:bg-[#f8fafc] [&_th]:px-[14px] [&_th]:py-[11px] [&_th]:text-[10px] [&_th]:font-[750] [&_th]:tracking-[0.02em] [&_th]:uppercase [&_th]:whitespace-nowrap [&_th]:text-subtle [&_th:first-child]:pl-5 [&_td]:border-b [&_td]:border-[#edf1f5] [&_td]:px-[14px] [&_td]:py-3 [&_td]:align-middle [&_td]:text-secondary [&_td:first-child]:pl-5 [&_tbody_tr:last-child_td]:border-b-0 [&_tbody_tr:hover_td]:bg-[#fbfdff] [&_td_small]:mt-[3px] [&_td_small]:block [&_td_small]:text-[10px] [&_td_small]:text-subtle'
+const tableEventClass =
+  'flex min-w-[200px] items-center gap-[10px] [&>div]:min-w-0 [&>div>strong]:block [&>div>strong]:overflow-hidden [&>div>strong]:text-ellipsis [&>div>strong]:whitespace-nowrap [&>div>strong]:text-xs [&>div>strong]:font-semibold [&>div>strong]:text-brand-navy [&>div>small]:mt-[3px] [&>div>small]:block [&>div>small]:text-[10px] [&>div>small]:text-subtle'
+const thumbClass =
+  'h-14 w-11 flex-none rounded-[6px] border border-[#dce4ee] bg-[#eef2f6] object-cover'
+const thumbFallbackClass =
+  'grid place-items-center bg-brand-light text-[15px] font-bold text-brand-deep'
+const dateMainClass = 'block text-[11px] font-medium text-ink'
+const actionsCellClass = 'pr-5 text-right'
+const kebabClass =
+  'inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-[8px] border border-transparent bg-transparent p-0 text-subtle hover:bg-brand-light hover:text-brand-deep aria-expanded:bg-brand-light aria-expanded:text-brand-deep focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[rgba(11,98,168,0.24)] disabled:cursor-not-allowed disabled:opacity-55 [&_svg]:h-[18px] [&_svg]:w-[18px] [@media(max-width:760px)]:h-11 [@media(max-width:760px)]:w-11 [@media(max-width:760px)]:flex-none'
+const cardListClass =
+  'hidden [@media(max-width:760px)]:grid [@media(max-width:760px)]:gap-3 [@media(max-width:760px)]:px-4 [@media(max-width:760px)]:pb-4'
+const cardClass =
+  'grid gap-[10px] rounded-[10px] border border-line-light bg-white p-[14px]'
+const cardHeadClass = 'flex items-start gap-[10px]'
+const cardTitleClass =
+  'grid min-w-0 flex-1 gap-[2px] [&_strong]:text-xs [&_strong]:font-[650] [&_strong]:text-brand-navy [&_strong]:[overflow-wrap:anywhere] [&_span]:text-[11px] [&_span]:text-subtle'
+const cardMetaClass = 'flex flex-wrap items-center gap-2 text-[11px] text-secondary'
+const cardCountsClass = 'flex gap-3 text-[10px] text-subtle'
+const paginationClass =
+  'flex flex-wrap items-center justify-between gap-3 border-t border-line-light px-5 py-[14px] text-[11px] text-subtle [@media(max-width:760px)]:flex-col [@media(max-width:760px)]:items-start [@media(max-width:760px)]:px-4 [@media(max-width:760px)]:py-[14px]'
+const paginationActionsClass =
+  'flex items-center gap-2 [@media(max-width:760px)]:w-full [@media(max-width:760px)]:justify-between'
+const paginationButtonClass = `${wsButtonSecondary} min-h-[38px] text-[11px] [@media(max-width:760px)]:min-h-11`
+const actionMenuClass =
+  'fixed z-[400] flex max-h-[calc(100vh-16px)] flex-col overflow-y-auto rounded-[10px] border border-line bg-white p-[6px] shadow-[0_12px_32px_rgba(16,24,40,0.16)]'
+const menuItemClass =
+  'flex min-h-10 w-full cursor-pointer items-center rounded-[6px] border-0 bg-transparent px-[10px] text-left text-xs font-medium text-secondary no-underline hover:bg-[#f1f5f9] hover:text-ink focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[rgba(11,98,168,0.24)] disabled:cursor-not-allowed disabled:opacity-55 [@media(max-width:760px)]:min-h-11'
+const menuItemDangerClass = 'text-[#a63d42] hover:bg-[#fff3f3] hover:text-[#a63d42]'
 
 type WizardState = {
   mode: 'create' | 'edit'
@@ -285,10 +372,10 @@ export function EventWorkspacePage() {
     reloadEvents()
   }
 
-  const renderKebab = (event: ManagedEvent, className: string) => (
+  const renderKebab = (event: ManagedEvent) => (
     <button
       type="button"
-      className={className}
+      className={kebabClass}
       aria-label={`Aksi untuk ${event.title}`}
       aria-haspopup="menu"
       aria-expanded={menuState?.event.id === event.id}
@@ -305,14 +392,14 @@ export function EventWorkspacePage() {
 
   if (!canCreate) {
     return (
-      <div className="workspace-page">
-        <header className="workspace-page-heading">
+      <div className={pageClass}>
+        <header className={headingClass}>
           <div>
-            <span className="workspace-eyebrow">OPERASIONAL EVENT</span>
-            <h1>Event</h1>
+            <span>OPERASIONAL EVENT</span>
+            <h1 className={headingTitleClass}>Event</h1>
           </div>
         </header>
-        <div className="workspace-alert workspace-alert-error" role="alert">
+        <div className={wsAlertError} role="alert">
           Akun ini belum memiliki izin untuk mengelola event.
         </div>
       </div>
@@ -320,16 +407,16 @@ export function EventWorkspacePage() {
   }
 
   return (
-    <div className="workspace-page events-page">
-      <header className="workspace-page-heading events-heading">
+    <div className={pageClass}>
+      <header className={headingClass}>
         <div>
-          <span className="workspace-eyebrow">OPERASIONAL EVENT</span>
-          <h1>Event</h1>
-          <p>Pantau ringkasan dan kelola seluruh event organizer Anda dari satu halaman.</p>
+          <span>OPERASIONAL EVENT</span>
+          <h1 className={headingTitleClass}>Event</h1>
+          <p className={headingTextClass}>Pantau ringkasan dan kelola seluruh event organizer Anda dari satu halaman.</p>
         </div>
         <button
           type="button"
-          className="workspace-button workspace-button-primary events-create-button"
+          className={createButtonClass}
           onClick={() => openWizard({ mode: 'create', event: null })}
         >
           <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
@@ -339,57 +426,57 @@ export function EventWorkspacePage() {
         </button>
       </header>
 
-      <section className="events-metrics" aria-label="Ringkasan event">
-        <article className="events-metric">
+      <section className={metricsClass} aria-label="Ringkasan event">
+        <article className={metricClass}>
           <span>Total event</span>
           <strong>{summary.total}</strong>
           <small>Semua event yang dikelola</small>
         </article>
-        <article className="events-metric">
+        <article className={metricClass}>
           <span>Sedang berjalan</span>
           <strong>{summary.active}</strong>
           <small>Terbit dan berlangsung</small>
         </article>
-        <article className="events-metric">
+        <article className={metricClass}>
           <span>Menunggu review</span>
           <strong>{summary.pendingReview}</strong>
           <small>Dalam antrean admin</small>
         </article>
-        <article className="events-metric">
+        <article className={metricClass}>
           <span>Draf</span>
           <strong>{summary.draft}</strong>
           <small>Siap dilengkapi</small>
         </article>
-        <article className="events-metric">
+        <article className={metricClass}>
           <span>Voucher</span>
           <strong>{summary.vouchers}</strong>
           <small>Total voucher event</small>
         </article>
       </section>
 
-      <section className="workspace-panel events-panel">
-        <div className="events-tabs" role="tablist" aria-label="Filter status event">
+      <section className={panelClass}>
+        <div className={tabsClass} role="tablist" aria-label="Filter status event">
           {statusTabs.map((statusTab) => (
             <button
               key={statusTab.value}
               type="button"
               role="tab"
               aria-selected={tab === statusTab.value}
-              className={`events-tab${tab === statusTab.value ? ' is-active' : ''}`}
+              className={cn(tabClass, tab === statusTab.value && tabActiveClass)}
               onClick={() => {
                 setTab(statusTab.value)
                 setPage(1)
               }}
             >
               {statusTab.label}
-              <span className="events-tab-count">{tabCounts[statusTab.value] ?? 0}</span>
+              <span className={cn(tabCountClass, tab === statusTab.value && tabCountActiveClass)}>{tabCounts[statusTab.value] ?? 0}</span>
             </button>
           ))}
         </div>
 
-        <div className="events-toolbar">
-          <div className="events-search">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+        <div className={toolbarClass}>
+          <div className={searchClass}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className={searchIconClass}>
               <circle cx="11" cy="11" r="7" />
               <path d="m20 20-3.5-3.5" strokeLinecap="round" />
             </svg>
@@ -402,11 +489,12 @@ export function EventWorkspacePage() {
               }}
               placeholder="Cari event, venue, atau kota"
               aria-label="Cari event"
+              className={searchInputClass}
             />
           </div>
-          <div className="events-toolbar-right">
+          <div className={toolbarRightClass}>
             <select
-              className="events-select"
+              className={selectClass}
               value={sortBy}
               onChange={(changeEvent) => {
                 setSortBy(changeEvent.target.value as SortValue)
@@ -419,7 +507,7 @@ export function EventWorkspacePage() {
               ))}
             </select>
             <select
-              className="events-select"
+              className={selectClass}
               value={cityFilter}
               onChange={(changeEvent) => {
                 setCityFilter(changeEvent.target.value)
@@ -433,13 +521,13 @@ export function EventWorkspacePage() {
               ))}
             </select>
             {(search || cityFilter || tab !== 'ALL' || sortBy !== 'start-asc') && (
-              <button type="button" className="workspace-text-button events-reset" onClick={resetFilters}>
+              <button type="button" className={resetClass} onClick={resetFilters}>
                 Reset filter
               </button>
             )}
             <button
               type="button"
-              className="events-icon-button"
+              className={iconButtonClass}
               onClick={reloadEvents}
               aria-label="Muat ulang daftar event"
               title="Muat ulang"
@@ -452,24 +540,24 @@ export function EventWorkspacePage() {
           </div>
         </div>
 
-        {actionError && <div className="workspace-alert workspace-alert-error" role="alert">{actionError}</div>}
-        {notice && <div className="workspace-alert workspace-alert-success" role="status">{notice}</div>}
+        {actionError && <div className={panelAlertErrorClass} role="alert">{actionError}</div>}
+        {notice && <div className={panelAlertSuccessClass} role="status">{notice}</div>}
 
-        {initialLoading && <p className="workspace-message" role="status">Memuat daftar event...</p>}
+        {initialLoading && <p className={panelMessageClass} role="status">Memuat daftar event...</p>}
         {loading && events.length > 0 && (
-          <p className="workspace-message" role="status">Memuat ulang data event...</p>
+          <p className={panelMessageClass} role="status">Memuat ulang data event...</p>
         )}
         {error && (
-          <div className="workspace-alert workspace-alert-error events-error-row" role="alert">
+          <div className={`${panelAlertErrorClass} ${errorRowClass}`} role="alert">
             <span>{error}</span>
-            <button type="button" className="workspace-button workspace-button-secondary" onClick={reloadEvents}>
+            <button type="button" className={wsButtonSecondary} onClick={reloadEvents}>
               Coba lagi
             </button>
           </div>
         )}
 
         {!initialLoading && !error && filteredEvents.length === 0 && (
-          <div className="events-empty">
+          <div className={emptyClass}>
             <h2>{events.length === 0 ? 'Belum ada event' : 'Tidak ada event yang cocok'}</h2>
             <p>
               {events.length === 0
@@ -477,7 +565,7 @@ export function EventWorkspacePage() {
                 : 'Ubah kata kunci atau reset filter untuk melihat event lainnya.'}
             </p>
             {events.length > 0 && (
-              <button type="button" className="workspace-button workspace-button-secondary" onClick={resetFilters}>
+              <button type="button" className={wsButtonSecondary} onClick={resetFilters}>
                 Reset filter
               </button>
             )}
@@ -486,8 +574,8 @@ export function EventWorkspacePage() {
 
         {!initialLoading && !error && filteredEvents.length > 0 && (
           <>
-            <div className="events-table-wrap">
-              <table className="events-table">
+            <div className={tableWrapClass}>
+              <table className={tableClass}>
                 <thead>
                   <tr>
                     <th>Event</th>
@@ -496,17 +584,17 @@ export function EventWorkspacePage() {
                     <th>Status</th>
                     <th>Kategori</th>
                     <th>Voucher</th>
-                    <th className="events-actions-head"><span className="events-sr-only">Aksi</span></th>
+                    <th className={actionsCellClass}><span className="sr-only">Aksi</span></th>
                   </tr>
                 </thead>
                 <tbody>
                   {visibleEvents.map((event) => (
                     <tr key={event.id}>
                       <td>
-                        <div className="events-table-event">
+                        <div className={tableEventClass}>
                           {event.posterUrl ? (
                             <img
-                              className="events-thumb"
+                              className={thumbClass}
                               src={resolveAssetUrl(event.posterUrl) ?? undefined}
                               alt=""
                               width="44"
@@ -514,7 +602,7 @@ export function EventWorkspacePage() {
                               loading="lazy"
                             />
                           ) : (
-                            <span className="events-thumb events-thumb-fallback" aria-hidden="true">
+                            <span className={`${thumbClass} ${thumbFallbackClass}`} aria-hidden="true">
                               {event.title.charAt(0).toUpperCase()}
                             </span>
                           )}
@@ -525,22 +613,20 @@ export function EventWorkspacePage() {
                         </div>
                       </td>
                       <td>
-                        <span className="events-date-main">{formatDate(event.startAt)}</span>
+                        <span className={dateMainClass}>{formatDate(event.startAt)}</span>
                         {event.endAt && <small>{formatDate(event.endAt)}</small>}
                       </td>
                       <td>
-                        <span className="events-date-main">{event.venueName}</span>
+                        <span className={dateMainClass}>{event.venueName}</span>
                         <small>{event.city}</small>
                       </td>
                       <td>
-                        <span className={`workspace-status status-${event.status.toLowerCase()}`}>
-                          {statusLabel(event.status)}
-                        </span>
+                        <StatusPill status={event.status} />
                       </td>
                       <td>{event._count?.categories ?? 0}</td>
                       <td>{event._count?.vouchers ?? 0}</td>
-                      <td className="events-actions-cell">
-                        {renderKebab(event, 'events-kebab')}
+                      <td className={actionsCellClass}>
+                        {renderKebab(event)}
                       </td>
                     </tr>
                   ))}
@@ -548,13 +634,13 @@ export function EventWorkspacePage() {
               </table>
             </div>
 
-            <div className="events-card-list">
+            <div className={cardListClass}>
               {visibleEvents.map((event) => (
-                <article className="events-card" key={event.id}>
-                  <div className="events-card-head">
+                <article className={cardClass} key={event.id}>
+                  <div className={cardHeadClass}>
                     {event.posterUrl ? (
                       <img
-                        className="events-thumb"
+                        className={thumbClass}
                         src={resolveAssetUrl(event.posterUrl) ?? undefined}
                         alt=""
                         width="44"
@@ -562,23 +648,21 @@ export function EventWorkspacePage() {
                         loading="lazy"
                       />
                     ) : (
-                      <span className="events-thumb events-thumb-fallback" aria-hidden="true">
+                      <span className={`${thumbClass} ${thumbFallbackClass}`} aria-hidden="true">
                         {event.title.charAt(0).toUpperCase()}
                       </span>
                     )}
-                    <div className="events-card-title">
+                    <div className={cardTitleClass}>
                       <strong>{event.title}</strong>
                       <span>{event.venueName}, {event.city}</span>
                     </div>
-                    {renderKebab(event, 'events-kebab')}
+                    {renderKebab(event)}
                   </div>
-                  <div className="events-card-meta">
-                    <span className={`workspace-status status-${event.status.toLowerCase()}`}>
-                      {statusLabel(event.status)}
-                    </span>
+                  <div className={cardMetaClass}>
+                    <StatusPill status={event.status} />
                     <span>{formatDate(event.startAt)}</span>
                   </div>
-                  <div className="events-card-counts">
+                  <div className={cardCountsClass}>
                     <span>{event._count?.categories ?? 0} kategori</span>
                     <span>{event._count?.vouchers ?? 0} voucher</span>
                   </div>
@@ -586,15 +670,15 @@ export function EventWorkspacePage() {
               ))}
             </div>
 
-            <div className="events-pagination">
+            <div className={paginationClass}>
               <span>
                 Menampilkan {(safePage - 1) * PAGE_SIZE + 1}-{Math.min(safePage * PAGE_SIZE, filteredEvents.length)} dari {filteredEvents.length} event
               </span>
               {totalPages > 1 && (
-                <div className="events-pagination-actions">
+                <div className={paginationActionsClass}>
                   <button
                     type="button"
-                    className="workspace-button workspace-button-secondary"
+                    className={paginationButtonClass}
                     disabled={safePage <= 1}
                     onClick={() => setPage(safePage - 1)}
                   >
@@ -603,7 +687,7 @@ export function EventWorkspacePage() {
                   <span>Halaman {safePage} dari {totalPages}</span>
                   <button
                     type="button"
-                    className="workspace-button workspace-button-secondary"
+                    className={paginationButtonClass}
                     disabled={safePage >= totalPages}
                     onClick={() => setPage(safePage + 1)}
                   >
@@ -619,7 +703,7 @@ export function EventWorkspacePage() {
       {menuState && (
         <div
           ref={menuRef}
-          className="events-action-menu"
+          className={actionMenuClass}
           role="menu"
           style={{ top: menuState.top, left: menuState.left, width: 220 }}
         >
@@ -627,7 +711,7 @@ export function EventWorkspacePage() {
             <button
               type="button"
               role="menuitem"
-              className="events-menu-item"
+              className={menuItemClass}
               onClick={() => {
                 const target = menuState.event
                 setMenuState(null)
@@ -641,7 +725,7 @@ export function EventWorkspacePage() {
             <button
               type="button"
               role="menuitem"
-              className="events-menu-item"
+              className={menuItemClass}
               onClick={() => {
                 const target = menuState.event
                 setMenuState(null)
@@ -655,7 +739,7 @@ export function EventWorkspacePage() {
             <button
               type="button"
               role="menuitem"
-              className="events-menu-item"
+              className={menuItemClass}
               onClick={() => {
                 const target = menuState.event
                 setMenuState(null)
@@ -669,7 +753,7 @@ export function EventWorkspacePage() {
             <button
               type="button"
               role="menuitem"
-              className="events-menu-item"
+              className={menuItemClass}
               onClick={() => void submitForReview(menuState.event)}
             >
               Ajukan review
@@ -679,7 +763,7 @@ export function EventWorkspacePage() {
             <button
               type="button"
               role="menuitem"
-              className="events-menu-item"
+              className={menuItemClass}
               onClick={() => void changeStatus(menuState.event, 'ONGOING', 'Event ditandai sedang berlangsung.')}
             >
               Mulai event
@@ -689,7 +773,7 @@ export function EventWorkspacePage() {
             <button
               type="button"
               role="menuitem"
-              className="events-menu-item"
+              className={menuItemClass}
               onClick={() => void changeStatus(menuState.event, 'FINISHED', 'Event ditandai selesai.')}
             >
               Selesaikan event
@@ -699,7 +783,7 @@ export function EventWorkspacePage() {
             <button
               type="button"
               role="menuitem"
-              className="events-menu-item"
+              className={menuItemClass}
               onClick={() => {
                 const target = menuState.event
                 setMenuState(null)
@@ -712,7 +796,7 @@ export function EventWorkspacePage() {
           {['PUBLISHED', 'ONGOING'].includes(menuState.event.status) && (
             <a
               role="menuitem"
-              className="events-menu-item"
+              className={menuItemClass}
               href={`/events/${menuState.event.slug}`}
               target="_blank"
               rel="noreferrer"
@@ -725,7 +809,7 @@ export function EventWorkspacePage() {
             <button
               type="button"
               role="menuitem"
-              className="events-menu-item is-danger"
+              className={cn(menuItemClass, menuItemDangerClass)}
               onClick={() => {
                 const target = menuState.event
                 setMenuState(null)
@@ -774,7 +858,7 @@ export function EventWorkspacePage() {
             if (!cancelBusy) setCancelEvent(null)
           }}
         >
-          <div className="events-modal-intro">
+          <div className={eventsModalIntroClass}>
             <strong>{cancelEvent.title}</strong>
             <span>{formatDate(cancelEvent.startAt)} · {cancelEvent.venueName}, {cancelEvent.city}</span>
           </div>
@@ -782,11 +866,11 @@ export function EventWorkspacePage() {
             Event yang dibatalkan tidak dapat dipulihkan dan tidak tampil di katalog publik.
             Tindakan ini tidak dapat diurungkan.
           </p>
-          {cancelError && <div className="workspace-alert workspace-alert-error" role="alert">{cancelError}</div>}
-          <div className="events-confirm-actions">
+          {cancelError && <div className={wsAlertError} role="alert">{cancelError}</div>}
+          <div className={eventsConfirmActionsClass}>
             <button
               type="button"
-              className="workspace-button workspace-button-secondary"
+              className={wsButtonSecondary}
               onClick={() => setCancelEvent(null)}
               disabled={cancelBusy}
             >
@@ -794,7 +878,7 @@ export function EventWorkspacePage() {
             </button>
             <button
               type="button"
-              className="workspace-button events-danger-solid"
+              className={wsButtonDanger}
               onClick={() => void confirmCancel()}
               disabled={cancelBusy}
             >
