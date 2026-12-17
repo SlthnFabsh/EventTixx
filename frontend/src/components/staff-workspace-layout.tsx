@@ -190,6 +190,12 @@ export function StaffWorkspaceLayout() {
   if (user.role === 'CUSTOMER') {
     return <Navigate to="/" replace />
   }
+  if (
+    user.role === 'EVENT_ORGANIZER' &&
+    (!user.organizer || user.organizer.status !== 'VERIFIED')
+  ) {
+    return <Navigate to="/daftar-organizer" replace />
+  }
 
   const links = (navigation[user.role] ?? []).filter((item) =>
     !item.permissions || item.permissions.every((permission) => hasPermission(user, permission)),

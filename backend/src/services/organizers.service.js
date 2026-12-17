@@ -72,8 +72,8 @@ export const organizersService = {
                 : 'Akun ini sudah terhubung dengan organizer';
             throw new AppError('ORGANIZER_ALREADY_EXISTS', message, 409);
         }
-        if (actor.role !== RoleName.CUSTOMER) {
-            throw new AppError('ROLE_NOT_ALLOWED', 'Hanya akun customer yang dapat mendaftar sebagai organizer', 403);
+        if (actor.role !== RoleName.EVENT_ORGANIZER) {
+            throw new AppError('ROLE_NOT_ALLOWED', 'Gunakan akun Event Organizer untuk mengajukan organisasi', 403);
         }
         const slugBase = organizerSlugify(input.name);
         let organizer;

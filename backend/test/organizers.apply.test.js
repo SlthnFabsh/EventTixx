@@ -6,12 +6,12 @@ import { organizersService } from '../src/services/organizers.service.js';
 import { AppError } from '../src/utils/app-error.js';
 import { applyOrganizerSchema, reviewOrganizerSchema } from '../src/modules/organizers/organizers.schemas.js';
 
-const customer = {
-    id: 'customer-id',
-    roleId: 4,
-    role: RoleName.CUSTOMER,
-    email: 'customer@example.com',
-    name: 'Customer',
+const organizerAccount = {
+    id: 'organizer-user-id',
+    roleId: 2,
+    role: RoleName.EVENT_ORGANIZER,
+    email: 'organizer@example.com',
+    name: 'Organizer',
     phone: '08123456789',
     status: UserStatus.ACTIVE,
     pointBalance: 0,
@@ -56,7 +56,7 @@ test('apply rejects a user who already has a pending organizer application', asy
     }));
     try {
         await assert.rejects(
-            organizersService.apply(customer, { name: 'Org Baru', acceptedTerms: true }),
+            organizersService.apply(organizerAccount, { name: 'Org Baru', acceptedTerms: true }),
             (error) => error instanceof AppError
                 && error.code === 'ORGANIZER_ALREADY_EXISTS'
                 && error.message === 'Pengajuan organizer Anda sedang ditinjau admin',
@@ -67,11 +67,11 @@ test('apply rejects a user who already has a pending organizer application', asy
     }
 });
 
-test('apply only allows customer accounts', async () => {
+test('apply rejects customer accounts', async () => {
     const restore = replaceMethod(prisma.organizerMember, 'findFirst', async () => null);
     try {
         await assert.rejects(
-            organizersService.apply({ ...customer, role: RoleName.SUPER_ADMIN }, { name: 'Org Baru', acceptedTerms: true }),
+            organizersService.apply({ ...organizerAccount, role: RoleName.CUSTOMER }, { name: 'Org Baru', acceptedTerms: true }),
             (error) => error instanceof AppError && error.code === 'ROLE_NOT_ALLOWED',
         );
     }
@@ -104,9 +104,9 @@ test('admin verify promotes customer owners to EVENT_ORGANIZER', async () => {
         members: [
             {
                 user: {
-                    id: customer.id,
-                    name: customer.name,
-                    email: customer.email,
+                    id: 'legacy-customer-id',
+                    name: 'Legacy Customer',
+                    email: 'legacy-customer@example.com',
                     role: { name: RoleName.CUSTOMER },
                 },
             },
@@ -117,7 +117,7 @@ test('admin verify promotes customer owners to EVENT_ORGANIZER', async () => {
         const updated = await organizersService.adminVerify({ id: 'admin-id', role: RoleName.SUPER_ADMIN }, 'org-id');
         assert.equal(updated.status, OrganizerStatus.VERIFIED);
         assert.deepEqual(promoted, {
-            where: { id: { in: [customer.id] } },
+            where: { id: { in: ['legacy-customer-id'] } },
             data: { roleId: 2 },
         });
     }

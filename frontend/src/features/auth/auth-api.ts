@@ -8,6 +8,7 @@ type LoginInput = {
 
 export type CompleteRegistrationInput = {
   registrationToken: string
+  accountType: 'CUSTOMER' | 'EVENT_ORGANIZER'
   name: string
   phone?: string
   password: string

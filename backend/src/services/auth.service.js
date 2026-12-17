@@ -94,11 +94,15 @@ export const authService = {
         if (existing) {
             throw new AppError('EMAIL_TAKEN', 'Email sudah terdaftar', 409);
         }
-        const customerRole = await prisma.role.findUnique({
-            where: { name: RoleName.CUSTOMER },
+        const accountRole = await prisma.role.findUnique({
+            where: {
+                name: input.accountType === RoleName.EVENT_ORGANIZER
+                    ? RoleName.EVENT_ORGANIZER
+                    : RoleName.CUSTOMER,
+            },
         });
-        if (!customerRole) {
-            throw new AppError('SERVER_ERROR', 'Role CUSTOMER belum ter-seed', 500);
+        if (!accountRole) {
+            throw new AppError('SERVER_ERROR', 'Role akun belum ter-seed', 500);
         }
         const passwordHash = await bcrypt.hash(input.password, 12);
         const { token: refreshToken, tokenHash: refreshTokenHash, expiresAt } = generateRefreshToken();
@@ -109,15 +113,17 @@ export const authService = {
                     email,
                     phone: input.phone,
                     passwordHash,
-                    roleId: customerRole.id,
+                    roleId: accountRole.id,
                     emailVerifiedAt: now,
                 },
                 include: { role: true },
             });
-            await tx.order.updateMany({
-                where: { userId: null, buyerEmail: email },
-                data: { userId: created.id },
-            });
+            if (input.accountType !== RoleName.EVENT_ORGANIZER) {
+                await tx.order.updateMany({
+                    where: { userId: null, buyerEmail: email },
+                    data: { userId: created.id },
+                });
+            }
             await tx.registrationOtp.deleteMany({ where: { id: record.id } });
             await tx.refreshToken.create({
                 data: {
