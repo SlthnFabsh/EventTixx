@@ -16,6 +16,7 @@ const navigation: Record<string, NavItem[]> = {
     { group: 'Operasional', label: 'Dashboard', href: '/workspace', permissions: ['report.view_all'] },
     { label: 'User Management', href: '/workspace/users', permissions: ['user.manage'] },
     { label: 'Event Management', href: '/workspace/events', permissions: ['event.approve'] },
+    { label: 'Verifikasi Organizer', href: '/workspace/admin/organizers', permissions: ['organizer.view_all'] },
     { group: 'Keuangan', label: 'Transaction', href: '/workspace/transactions', permissions: ['order.view_all'] },
     { label: 'Payment Management', href: '/workspace/payments', permissions: ['order.view_all'] },
     { label: 'Settlement', href: '/workspace/settlements', permissions: ['payout.approve'] },
@@ -50,7 +51,6 @@ const legacyAliasTargets: Record<string, string> = {
   '/workspace/admin/events': '/workspace/events',
   '/workspace/admin/payouts': '/workspace/settlements',
   '/workspace/admin/refunds': '/workspace/refunds',
-  '/workspace/admin/organizers': '/workspace/events',
 }
 
 const legacyPageTitles: Record<string, string> = {

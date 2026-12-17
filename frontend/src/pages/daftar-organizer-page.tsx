@@ -27,7 +27,7 @@ function TermsContent() {
             Setiap event baru tayang setelah melewati peninjauan admin.
           </li>
           <li>
-            EventTixx memungut komisi 5% dari harga tiket setelah diskon voucher. Pembeli tidak
+            EventTixx memungut komisi 3% dari harga tiket setelah diskon voucher. Pembeli tidak
             dikenakan biaya tambahan di luar harga tiket.
           </li>
           <li>
@@ -236,7 +236,7 @@ export function DaftarOrganizerPage() {
             <li>Akun ini khusus Event Organizer dan terpisah dari akun Customer.</li>
             <li>Dashboard organizer terbuka setelah pengajuan disetujui.</li>
             <li>Kabar verifikasi dikirim ke email {user.email}.</li>
-            <li>Komisi platform 5% dari harga tiket, pembeli tidak dikenakan biaya tambahan.</li>
+            <li>Komisi platform 3% dari harga tiket, pembeli tidak dikenakan biaya tambahan.</li>
           </ul>
           <Link to="/kerjasama" className="apply-aside-link">
             Pelajari skema kerjasama

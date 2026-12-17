@@ -27,6 +27,8 @@ test('activation webhook applies a paid invoice once when Midtrans retries', asy
         organizerId: 'organizer-id',
         providerOrderId: 'EA-activation-payment-id',
         grossAmount: 75000,
+        gateActivationFee: 65000,
+        additionalGateFee: 10000,
         kind: 'INITIAL',
     };
     const notification = {
@@ -39,6 +41,7 @@ test('activation webhook applies a paid invoice once when Midtrans retries', asy
     };
     const webhooks = new Map();
     let activationUpdates = 0;
+    let activationData;
     let paymentStatus;
     const restoreInvoice = replaceMethod(prisma.eventActivationPayment, 'findUnique', async () => invoice);
     const restoreTransaction = replaceMethod(prisma, '$transaction', async (callback) => callback({
@@ -60,8 +63,9 @@ test('activation webhook applies a paid invoice once when Midtrans retries', asy
             },
         },
         eventActivation: {
-            upsert: async ({ update }) => {
+            upsert: async ({ create, update }) => {
                 activationUpdates += 1;
+                activationData = { create, update };
                 return { paidAmount: update.paidAmount.increment };
             },
         },
@@ -77,6 +81,8 @@ test('activation webhook applies a paid invoice once when Midtrans retries', asy
         assert.equal(retry.status, ActivationPaymentStatus.PAID);
         assert.equal(retry.duplicate, true);
         assert.equal(activationUpdates, 1);
+        assert.equal(activationData.create.gatePaidAmount, 75000);
+        assert.deepEqual(activationData.update.gatePaidAmount, { set: 75000 });
         assert.equal(paymentStatus, ActivationPaymentStatus.PAID);
     }
     finally {

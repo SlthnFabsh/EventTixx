@@ -110,7 +110,7 @@ export function OrganizerFinancePage() {
               <article className="workspace-metric">
                 <span>Komisi platform</span>
                 <strong>{formatCurrency(-(totals.COMMISSION ?? 0))}</strong>
-                <small>5% dari harga tiket setelah voucher</small>
+                <small>3% dari harga tiket setelah voucher</small>
               </article>
               <article className="workspace-metric">
                 <span>Biaya gateway</span>

@@ -35,6 +35,7 @@ type ActivationInvoice = {
   ticketQuota: number
   categoryCount: number
   gateAccountCount: number
+  pricingSnapshot: { model?: string }
   redirectUrl: string | null
   paidAt: string | null
   createdAt: string
@@ -61,6 +62,7 @@ export function EventActivationPage() {
 
   const quote = quoteQuery.data
   const invoice = invoiceQuery.data
+  const isGateOnlyInvoice = invoice?.pricingSnapshot.model === 'GATE_ONLY'
 
   const createInvoice = async () => {
     if (!eventId) return
@@ -141,7 +143,7 @@ export function EventActivationPage() {
         <WorkspaceHeading
           eyebrow="AKTIVASI EVENT"
           title="Rincian pembayaran aktivasi"
-          description="Biaya dihitung dari total kuota kategori aktif dan jumlah akun Gate event."
+          description="Biaya aktivasi Gate dan akun Gate tambahan. Jumlah tiket tidak memengaruhi biaya."
           aside={<Link to="/workspace/my-events" className="workspace-button workspace-button-secondary">Kembali ke event</Link>}
         />
         <DataState loading={quoteQuery.loading} error={quoteQuery.error} empty={!quote}>
@@ -150,19 +152,19 @@ export function EventActivationPage() {
               <div className="workspace-panel-heading">
                 <div>
                   <h2>{quote.event.title}</h2>
-                  <p>Rincian untuk biaya penerbitan tiket dan aktivasi Gate.</p>
+                  <p>Bayar aktivasi Gate dan akun tambahan, bukan kuota tiket.</p>
                 </div>
               </div>
               <DetailGrid>
-                <DetailItem label="Total kuota tiket">{quote.ticketQuota.toLocaleString('id-ID')} tiket</DetailItem>
+                <DetailItem label="Kuota tiket (bebas biaya)">{quote.ticketQuota.toLocaleString('id-ID')} tiket</DetailItem>
                 <DetailItem label="Kategori tiket">{quote.categoryCount} kategori aktif</DetailItem>
                 <DetailItem label="Akun Gate">{quote.gateAccountCount} akun</DetailItem>
               </DetailGrid>
               <dl className="event-activation-costs">
-                <div><dt>Biaya penerbitan tiket</dt><dd>{formatCurrency(quote.ticketFee)}</dd></div>
+                {quote.ticketFee > 0 && <div><dt>Biaya penerbitan tiket</dt><dd>{formatCurrency(quote.ticketFee)}</dd></div>}
                 <div><dt>Aktivasi Gate System</dt><dd>{formatCurrency(quote.gateActivationFee)}</dd></div>
                 <div><dt>Tambahan akun Gate ({quote.additionalGateAccountCount})</dt><dd>{formatCurrency(quote.additionalGateFee)}</dd></div>
-                {quote.activationPaid && <div><dt>Biaya aktivasi yang telah dibayar</dt><dd>-{formatCurrency(quote.paidAmount)}</dd></div>}
+                {quote.activationPaid && <div><dt>Biaya Gate yang telah dibayar</dt><dd>-{formatCurrency(quote.paidAmount)}</dd></div>}
                 <div className="event-activation-total">
                   <dt>{quote.activationPaid ? 'Tambahan yang perlu dibayar' : 'Total pembayaran'}</dt>
                   <dd>{formatCurrency(quote.dueAmount)}</dd>
@@ -174,7 +176,7 @@ export function EventActivationPage() {
                 </div>
               ) : (
                 <p className="workspace-message">
-                  Pembayaran ini terpisah dari transaksi pembelian tiket. Invoice akan dibuat menggunakan harga yang berlaku saat ini.
+                  Invoice aktivasi Gate terpisah dari pembelian tiket. Jumlah tiket yang disediakan tidak mengubah biaya ini.
                 </p>
               )}
               {actionError && <div className="workspace-alert workspace-alert-error" role="alert">{actionError}</div>}
@@ -230,22 +232,31 @@ export function EventActivationPage() {
               <StatusPill status={invoice.status} />
             </div>
             <DetailGrid>
-              <DetailItem label="Total kuota">{invoice.ticketQuota.toLocaleString('id-ID')} tiket</DetailItem>
+              <DetailItem label={isGateOnlyInvoice ? 'Kuota tiket (bebas biaya)' : 'Kuota tiket invoice'}>
+                {invoice.ticketQuota.toLocaleString('id-ID')} tiket
+              </DetailItem>
               <DetailItem label="Jumlah kategori">{invoice.categoryCount}</DetailItem>
               <DetailItem label="Akun Gate">{invoice.gateAccountCount}</DetailItem>
-              <DetailItem label="Jenis invoice">{invoice.kind === 'INITIAL' ? 'Aktivasi awal' : 'Tambahan perubahan kuota'}</DetailItem>
+              <DetailItem label="Jenis invoice">
+                {invoice.kind === 'INITIAL' ? 'Aktivasi awal' : isGateOnlyInvoice ? 'Penambahan akun Gate' : 'Perubahan aktivasi lama'}
+              </DetailItem>
             </DetailGrid>
             {invoice.previousPaidAmount > 0 && (
               <p className="workspace-message">
-                Komponen di bawah menunjukkan biaya pada kuota baru. Tagihan tambahan hanya mencakup selisih setelah pembayaran sebelumnya.
+                {isGateOnlyInvoice
+                  ? 'Tagihan tambahan akun Gate hanya mencakup biaya yang belum dibayar. Kuota tiket tidak menambah biaya aktivasi.'
+                  : 'Invoice ini mengikuti rincian harga yang berlaku saat invoice dibuat.'}
               </p>
             )}
             <dl className="event-activation-costs">
-              <div><dt>Biaya penerbitan tiket</dt><dd>{formatCurrency(invoice.ticketFee)}</dd></div>
+              {invoice.ticketFee > 0 && <div><dt>Biaya penerbitan tiket</dt><dd>{formatCurrency(invoice.ticketFee)}</dd></div>}
               <div><dt>Aktivasi Gate System</dt><dd>{formatCurrency(invoice.gateActivationFee)}</dd></div>
               <div><dt>Tambahan akun Gate</dt><dd>{formatCurrency(invoice.additionalGateFee)}</dd></div>
               {invoice.previousPaidAmount > 0 && (
-                <div><dt>Biaya aktivasi sebelumnya</dt><dd>{formatCurrency(invoice.previousPaidAmount)}</dd></div>
+                <div>
+                  <dt>{isGateOnlyInvoice ? 'Biaya Gate sebelumnya' : 'Pembayaran aktivasi sebelumnya'}</dt>
+                  <dd>{formatCurrency(invoice.previousPaidAmount)}</dd>
+                </div>
               )}
               <div className="event-activation-total">
                 <dt>{invoice.previousPaidAmount > 0 ? 'Tagihan tambahan' : 'Total invoice'}</dt>

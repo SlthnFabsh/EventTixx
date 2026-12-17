@@ -684,7 +684,7 @@ function SuperAdminWorkspace({
             <div>
               <span className="workspace-eyebrow">BIAYA PLATFORM</span>
               <h2>Komisi marketplace</h2>
-              <p>Komisi 5% diambil dari harga tiket setelah voucher. Pembeli tidak dikenakan biaya tambahan.</p>
+              <p>Komisi 3% diambil dari harga tiket setelah voucher. Pembeli tidak dikenakan biaya tambahan.</p>
             </div>
           </section>}
     </>

@@ -297,7 +297,7 @@ export function EventWizardModal({
                 }
                 required
               />
-              <small>Biaya mencakup aktivasi Gate System dan hingga lima akun.</small>
+              <small>Biaya aktivasi Gate tidak bergantung jumlah tiket. Akun Gate tambahan dapat dikenakan biaya.</small>
             </label>
             <label>
               Venue

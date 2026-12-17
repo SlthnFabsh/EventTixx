@@ -209,7 +209,7 @@ test('approve falls back to the default rate when no rule matches', async () => 
     const restoreTransaction = replaceMethod(prisma, '$transaction', async (...args) => args[0](fakeTransaction));
     try {
         await eventsService.approve(admin, eventId);
-        assert.equal(updateData.commissionRateBps, 500);
+        assert.equal(updateData.commissionRateBps, 300);
     }
     finally {
         restoreTransaction();

@@ -48,14 +48,11 @@ const invoiceData = (invoice) => ({
 });
 
 const getSettings = async (client) => {
-    const [settings, packages] = await Promise.all([
-        client.eventActivationSetting.findUnique({ where: { id: 1 } }),
-        client.eventPricingPackage.findMany({ orderBy: { sortOrder: 'asc' } }),
-    ]);
-    if (!settings || packages.length !== 6) {
+    const settings = await client.eventActivationSetting.findUnique({ where: { id: 1 } });
+    if (!settings) {
         throw new AppError('ACTIVATION_PRICING_NOT_CONFIGURED', 'Konfigurasi harga aktivasi event belum lengkap', 503);
     }
-    return { settings, packages };
+    return { settings };
 };
 
 const findManagedEvent = async (client, actor, eventId, lock = false) => {
@@ -77,7 +74,7 @@ const findManagedEvent = async (client, actor, eventId, lock = false) => {
             organizer: { select: { id: true, name: true, contactEmail: true, contactPhone: true } },
             categories: { orderBy: { createdAt: 'asc' } },
             staff: { select: { userId: true } },
-            activation: { select: { id: true, paidAmount: true } },
+            activation: { select: { id: true, paidAmount: true, gatePaidAmount: true } },
         },
     });
     if (!event) {
@@ -87,20 +84,19 @@ const findManagedEvent = async (client, actor, eventId, lock = false) => {
 };
 
 const getCurrentCalculation = async (client, event) => {
-    const { settings, packages } = await getSettings(client);
+    const { settings } = await getSettings(client);
     const calculation = calculateActivationPrice({
         categories: event.categories,
         gateAccountCount: event.gateAccountCount,
-        packages,
         settings,
     });
     if (event.staff.length > event.gateAccountCount) {
-        throw new AppError('GATE_ASSIGNMENTS_EXCEED_LIMIT', 'Jumlah Gate Officer yang ditugaskan melebihi jumlah akun Gate pada paket aktivasi', 409);
+        throw new AppError('GATE_ASSIGNMENTS_EXCEED_LIMIT', 'Jumlah Gate Officer yang ditugaskan melebihi jumlah akun Gate event', 409);
     }
-    return { settings, packages, calculation };
+    return { settings, calculation };
 };
 
-const createInvoice = async (tx, event, kind, calculation, dueAmount, paidAmount, detailsSnapshot, settings, packages) => {
+const createInvoice = async (tx, event, kind, calculation, dueAmount, paidAmount, detailsSnapshot, settings) => {
     const id = crypto.randomUUID();
     const suffix = crypto.randomBytes(4).toString('hex').toUpperCase();
     const date = new Date().toISOString().slice(0, 10).replace(/-/g, '');
@@ -121,9 +117,7 @@ const createInvoice = async (tx, event, kind, calculation, dueAmount, paidAmount
             categoryCount: calculation.categoryCount,
             gateAccountCount: calculation.gateAccountCount,
             pricingSnapshot: {
-                packages: packages.map(({ id: packageId, name, minQuota, maxQuota, price }) => ({
-                    id: packageId, name, minQuota, maxQuota, price,
-                })),
+                model: 'GATE_ONLY',
                 settings: {
                     gateActivationFee: settings.gateActivationFee,
                     freeGateAccounts: settings.freeGateAccounts,
@@ -212,8 +206,8 @@ export const eventActivationService = {
     async quote(actor, eventId) {
         const event = await findManagedEvent(prisma, actor, eventId);
         const { calculation } = await getCurrentCalculation(prisma, event);
-        const paidAmount = event.activation?.paidAmount ?? 0;
-        const activationPaid = paidAmount > 0;
+        const paidAmount = event.activation?.gatePaidAmount ?? 0;
+        const activationPaid = (event.activation?.paidAmount ?? 0) > 0;
         return {
             event: { id: event.id, title: event.title, status: event.status },
             ...calculation,
@@ -240,7 +234,7 @@ export const eventActivationService = {
                 });
                 return invoiceData(invoice);
             }
-            const { settings, packages, calculation } = await getCurrentCalculation(tx, event);
+            const { settings, calculation } = await getCurrentCalculation(tx, event);
             const paidAmount = event.activation?.paidAmount ?? 0;
             if (event.activation || paidAmount > 0) {
                 throw new AppError('ACTIVATION_ALREADY_PAID', 'Biaya aktivasi event sudah lunas');
@@ -255,7 +249,6 @@ export const eventActivationService = {
                 paidAmount,
                 { categories: eventSnapshot(event).categories, gateAccountCount: event.gateAccountCount },
                 settings,
-                packages,
             );
         });
     },
@@ -266,8 +259,12 @@ export const eventActivationService = {
             if ([EventStatus.PENDING_REVIEW, EventStatus.FINISHED, EventStatus.CANCELLED].includes(event.status)) {
                 throw new AppError('EVENT_QUOTA_CHANGE_LOCKED', 'Kuota dan akun Gate tidak dapat diubah pada status event ini', 409);
             }
+            const gateAccountCount = input.gateAccountCount ?? event.gateAccountCount;
             const pending = await findPendingInvoice(tx, eventId);
-            if (pending) {
+            if (pending && (
+                pending.kind === ActivationPaymentKind.QUOTA_CHANGE ||
+                gateAccountCount !== event.gateAccountCount
+            )) {
                 throw new AppError('ACTIVATION_PAYMENT_PENDING', 'Selesaikan atau tunggu status invoice aktivasi yang masih pending sebelum mengubah kuota', 409, {
                     paymentId: pending.id,
                 });
@@ -294,25 +291,17 @@ export const eventActivationService = {
                 newCategory = input.newCategory;
                 proposedCategories = [...proposedCategories, { ...newCategory, isActive: true }];
             }
-            const gateAccountCount = input.gateAccountCount ?? event.gateAccountCount;
             if (event.staff.length > gateAccountCount) {
                 throw new AppError('GATE_ASSIGNMENTS_EXCEED_LIMIT', 'Jumlah akun Gate tidak boleh lebih kecil dari jumlah petugas yang sudah ditugaskan', 400);
             }
-            const { settings, packages, calculation } = await getSettings(tx).then(({ settings, packages }) => ({
+            const { settings } = await getSettings(tx);
+            const calculation = calculateActivationPrice({
+                categories: proposedCategories,
+                gateAccountCount,
                 settings,
-                packages,
-                calculation: calculateActivationPrice({
-                    categories: proposedCategories,
-                    gateAccountCount,
-                    packages,
-                    settings,
-                }),
-            }));
-            const changesBillable = calculation.ticketQuota !== beforeSnapshot.categories
-                .filter((category) => category.isActive)
-                .reduce((total, category) => total + category.quota, 0) ||
-                gateAccountCount !== event.gateAccountCount;
-            const paidAmount = event.activation?.paidAmount ?? 0;
+            });
+            const changesBillable = gateAccountCount !== event.gateAccountCount;
+            const paidAmount = event.activation?.gatePaidAmount ?? 0;
             const dueAmount = event.activation && changesBillable
                 ? getActivationDue(calculation.totalAmount, paidAmount)
                 : 0;
@@ -341,7 +330,6 @@ export const eventActivationService = {
                     paidAmount,
                     afterSnapshot,
                     settings,
-                    packages,
                 );
                 const change = await tx.eventQuotaChange.create({
                     data: {
@@ -537,8 +525,12 @@ export const eventActivationService = {
                             eventId: current.eventId,
                             organizerId: current.organizerId,
                             paidAmount: current.grossAmount,
+                            gatePaidAmount: current.gateActivationFee + current.additionalGateFee,
                         },
-                        update: { paidAmount: { increment: current.grossAmount } },
+                        update: {
+                            paidAmount: { increment: current.grossAmount },
+                            gatePaidAmount: { set: current.gateActivationFee + current.additionalGateFee },
+                        },
                     });
                     if (current.kind === ActivationPaymentKind.QUOTA_CHANGE) {
                         const change = await tx.eventQuotaChange.findUnique({
@@ -592,18 +584,13 @@ export const eventActivationService = {
     },
 
     async getAdminPricing() {
-        const { settings, packages } = await getSettings(prisma);
-        return { ...settings, ticketPackages: packages };
+        const { settings } = await getSettings(prisma);
+        return settings;
     },
 
     async updateAdminPricing(actorId, input) {
         return prisma.$transaction(async (tx) => {
             const previous = await getSettings(tx);
-            const existingIds = previous.packages.map((item) => item.id).sort();
-            const inputIds = input.ticketPackages.map((item) => item.id).sort();
-            if (existingIds.length !== inputIds.length || existingIds.some((id, index) => id !== inputIds[index])) {
-                throw new AppError('ACTIVATION_PACKAGE_MISMATCH', 'Semua paket kuota harus diperbarui dengan ID paket yang tersedia', 400);
-            }
             const updated = await tx.eventActivationSetting.update({
                 where: { id: 1 },
                 data: {
@@ -612,13 +599,6 @@ export const eventActivationService = {
                     additionalGateFee: input.additionalGateFee,
                 },
             });
-            for (const item of input.ticketPackages) {
-                await tx.eventPricingPackage.update({
-                    where: { id: item.id },
-                    data: { price: item.price },
-                });
-            }
-            const packages = await tx.eventPricingPackage.findMany({ orderBy: { sortOrder: 'asc' } });
             await tx.auditLog.create({
                 data: {
                     actorId,
@@ -628,11 +608,10 @@ export const eventActivationService = {
                     metadata: {
                         before: {
                             settings: {
-                                gateActivationFee: previous.settings.gateActivationFee,
-                                freeGateAccounts: previous.settings.freeGateAccounts,
-                                additionalGateFee: previous.settings.additionalGateFee,
+                                gateActivationFee: previous.gateActivationFee,
+                                freeGateAccounts: previous.freeGateAccounts,
+                                additionalGateFee: previous.additionalGateFee,
                             },
-                            packages: previous.packages.map(({ id, price }) => ({ id, price })),
                         },
                         after: {
                             settings: {
@@ -640,12 +619,11 @@ export const eventActivationService = {
                                 freeGateAccounts: updated.freeGateAccounts,
                                 additionalGateFee: updated.additionalGateFee,
                             },
-                            packages: packages.map(({ id, price }) => ({ id, price })),
                         },
                     },
                 },
             });
-            return { ...updated, ticketPackages: packages };
+            return updated;
         });
     },
 
