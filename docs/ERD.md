@@ -45,7 +45,7 @@ erDiagram
 
     ROLES {
         int id PK
-        enum name UK "SUPER_ADMIN|EVENT_MANAGER|GATE_OFFICER|CUSTOMER"
+        enum name UK "SUPER_ADMIN|EVENT_ORGANIZER|GATE_OFFICER|CUSTOMER"
         string description
     }
     PERMISSIONS {
@@ -255,7 +255,7 @@ Index penting sudah ada di schema (`@@index`). Untuk monitoring, query sering me
 
 ## 4. Seed Data Wajib
 
-**Roles:** `SUPER_ADMIN`, `EVENT_MANAGER`, `GATE_OFFICER`, `CUSTOMER`
+**Roles:** `SUPER_ADMIN`, `EVENT_ORGANIZER`, `GATE_OFFICER`, `CUSTOMER`
 
 **Permissions** (lihat matriks di PRD §3):
 ```
@@ -267,7 +267,7 @@ user.manage, role.manage, permission.manage,
 report.view_all, report.view_event, audit_log.view
 ```
 
-**User awal:** 1 Super Admin (`admin@eventtixx.com`, password dari env `SEED_ADMIN_PASSWORD`), serta data demo: 1 Event Manager, 1 Gate Officer, 1 Customer, 2 event dengan 3 kategori tiket.
+**User awal:** 1 Super Admin (`admin@eventtixx.com`, password dari env `SEED_ADMIN_PASSWORD`), serta data demo: 1 Event Organizer, 1 Gate Officer, 1 Customer, 2 event dengan 3 kategori tiket.
 
 ---
 
@@ -288,7 +288,7 @@ datasource db {
 // ───────────── ENUMS ─────────────
 enum RoleName {
   SUPER_ADMIN
-  EVENT_MANAGER
+  EVENT_ORGANIZER
   GATE_OFFICER
   CUSTOMER
 }
@@ -1179,7 +1179,7 @@ Unique index untuk `commission_transactions.orderId`, `payout_allocations.orderI
 ### 6.6 Backfill & urutan migrasi
 
 1. Buat tabel/enum baru (migration 1). `events.organizerId` dan `orders.organizerId` masih **nullable**.
-2. Buat satu `organizers` demo dari user `EVENT_MANAGER` yang ada; jadikan user itu `OWNER` di `organizer_members`; buat satu rekening demo berstatus `PENDING`.
+2. Buat satu `organizers` demo dari user `EVENT_ORGANIZER` yang ada; jadikan user itu `OWNER` di `organizer_members`; buat satu rekening demo berstatus `PENDING`.
 3. Isi `events.organizerId` dari organizer demo; isi `orders.organizerId` dari `events.organizerId`.
 4. Set `NOT NULL` untuk kedua kolom (migration 2).
 5. Buat `commission_rules` global 5% (`500 bps`) yang aktif.

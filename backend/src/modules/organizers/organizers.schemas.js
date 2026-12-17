@@ -77,7 +77,7 @@ export const adminOrganizersQuerySchema = z.object({
     q: z.string().trim().min(1).max(100).optional(),
 });
 export const applyOrganizerSchema = z.object({
-    name: z.string().trim().min(2, 'Nama organizer minimal 2 karakter').max(150),
+    name: z.string().trim().min(2, 'Nama perusahaan atau organisasi minimal 2 karakter').max(150),
     phone: phone.optional(),
     acceptedTerms: z.literal(true, {
         message: 'Anda harus menyetujui Syarat & Ketentuan dan Kebijakan Privasi',

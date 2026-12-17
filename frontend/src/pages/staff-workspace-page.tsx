@@ -198,7 +198,7 @@ const toDateTimeLocal = (value: string) => {
 
 const roleLabels: Record<string, string> = {
   SUPER_ADMIN: 'Super Admin',
-  EVENT_MANAGER: 'Event Manager',
+  EVENT_ORGANIZER: 'Event Organizer',
   GATE_OFFICER: 'Gate Officer',
   CUSTOMER: 'Customer',
 }
@@ -254,7 +254,7 @@ export function StaffWorkspacePage() {
               role.permissions.map(({ permission }) => permission.code),
             ])))
           }
-        } else if (user.role === 'EVENT_MANAGER') {
+        } else if (user.role === 'EVENT_ORGANIZER') {
           if (active) setLoading(false)
         } else if (user.role === 'GATE_OFFICER') {
           const events = await getData<GateEvent[]>('/gate/events')
@@ -311,7 +311,7 @@ export function StaffWorkspacePage() {
           onReload={reload}
         />
         {managerData && (
-          <EventManagerWorkspace
+          <EventOrganizerWorkspace
             data={managerData}
             loading={loading}
             error={error}
@@ -320,7 +320,7 @@ export function StaffWorkspacePage() {
         )}
         </>
       )}
-      {user.role === 'EVENT_MANAGER' && <EventWorkspacePage />}
+      {user.role === 'EVENT_ORGANIZER' && <EventWorkspacePage />}
       {user.role === 'GATE_OFFICER' && (
         <GateWorkspace
           events={gateEvents}
@@ -369,7 +369,7 @@ function SuperAdminWorkspace({
   const [staffEmail, setStaffEmail] = useState('')
   const [staffPhone, setStaffPhone] = useState('')
   const [staffPassword, setStaffPassword] = useState('')
-  const [staffRole, setStaffRole] = useState<'EVENT_MANAGER' | 'GATE_OFFICER'>('EVENT_MANAGER')
+  const [staffRole, setStaffRole] = useState<'EVENT_ORGANIZER' | 'GATE_OFFICER'>('EVENT_ORGANIZER')
   const [saving, setSaving] = useState(false)
   const [actionError, setActionError] = useState('')
 
@@ -504,7 +504,7 @@ function SuperAdminWorkspace({
               <div>
                 <span className="workspace-eyebrow">AKSES SISTEM</span>
                 <h2>Pengguna dan akun staff</h2>
-                <p>Akun Event Manager dan Gate Officer dibuat oleh Super Admin.</p>
+                <p>Akun Event Organizer dan Gate Officer dibuat oleh Super Admin.</p>
               </div>
             </div>
             <form className="workspace-form-grid" onSubmit={createStaff}>
@@ -527,7 +527,7 @@ function SuperAdminWorkspace({
               <label>
                 Role
                 <select value={staffRole} onChange={(event) => setStaffRole(event.target.value as typeof staffRole)}>
-                  <option value="EVENT_MANAGER">Event Manager</option>
+                  <option value="EVENT_ORGANIZER">Event Organizer</option>
                   <option value="GATE_OFFICER">Gate Officer</option>
                 </select>
               </label>
@@ -691,14 +691,14 @@ function SuperAdminWorkspace({
   )
 }
 
-type EventManagerWorkspaceProps = {
+type EventOrganizerWorkspaceProps = {
   data: ManagerData | null
   loading: boolean
   error: string
   onReload: () => void
 }
 
-function EventManagerWorkspace({ data, loading, error, onReload }: EventManagerWorkspaceProps) {
+function EventOrganizerWorkspace({ data, loading, error, onReload }: EventOrganizerWorkspaceProps) {
   const { user } = useAuth()
   const [title, setTitle] = useState('')
   const [venueName, setVenueName] = useState('')
@@ -1197,7 +1197,7 @@ function EventManagerWorkspace({ data, loading, error, onReload }: EventManagerW
             : <h1>Kelola event Anda</h1>}
           <p>{user?.role === 'SUPER_ADMIN'
             ? 'Kelola event dan voucher di seluruh sistem.'
-            : 'Event Manager mengelola event milik organizer tempat akunnya terdaftar.'}</p>
+            : 'Event Organizer mengelola event milik organisasi tempat akunnya terdaftar.'}</p>
         </div>
       </header>
       {loading && <p className="workspace-message" role="status">Memuat event dan voucher...</p>}
@@ -1588,7 +1588,7 @@ function EventManagerWorkspace({ data, loading, error, onReload }: EventManagerW
               <div>
                 <span className="workspace-eyebrow">PROMOSI</span>
                 <h2>Voucher event</h2>
-                <p>{user?.role === 'EVENT_MANAGER'
+                <p>{user?.role === 'EVENT_ORGANIZER'
                   ? 'Voucher hanya dapat dipakai pada event yang dikelola akun ini.'
                   : 'Pilih event yang terkait dengan voucher.'}</p>
               </div>
@@ -1811,7 +1811,7 @@ function GateWorkspace({
       {!loading && events.length === 0 && (
         <div className="workspace-empty-panel">
           <h2>Belum ada event yang ditugaskan</h2>
-          <p>Minta Event Manager menambahkan akun ini ke event yang akan dijaga.</p>
+          <p>Minta Event Organizer menambahkan akun ini ke event yang akan dijaga.</p>
         </div>
       )}
       {events.length > 0 && (

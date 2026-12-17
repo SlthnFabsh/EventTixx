@@ -32,7 +32,7 @@ Pembelian tiket konser sering terhambat karena **wajib registrasi**, proses konf
 | # | Role | Punya akun? | Platform | Deskripsi |
 |---|------|-------------|----------|-----------|
 | 1 | **Super Admin** | Ya (seed) | Web | Mengelola seluruh user, role, permission, dan memonitor semua transaksi/sistem. **Tidak** meng-approve pembayaran. |
-| 2 | **Event Manager** | Ya | Web | Membuat, mengubah, menghapus (soft), dan mengelola event serta kategori tiket & voucher. |
+| 2 | **Event Organizer** | Ya | Web | Membuat, mengubah, menghapus (soft), dan mengelola event serta kategori tiket & voucher. |
 | 3 | **Gate Officer** | Ya | Mobile (Expo) | Scan QR tiket & validasi saat masuk konser. |
 | 4a | **Member** (Customer berakun) | Ya | Web + Mobile | Melihat event, beli tiket, riwayat transaksi, tiket digital, poin, redeem diskon. |
 | 4b | **Guest** (Customer tanpa akun) | Tidak | Web | Beli tiket cukup isi nama, email, telepon. Tiket diterima via email & link. |
@@ -46,7 +46,7 @@ Pembelian tiket konser sering terhambat karena **wajib registrasi**, proses konf
 
 Legenda: ✅ boleh · ❌ tidak · 🔸 terbatas (hanya miliknya / event yang ditugaskan)
 
-| Permission code | Super Admin | Event Manager | Gate Officer | Member | Guest |
+| Permission code | Super Admin | Event Organizer | Gate Officer | Member | Guest |
 |---|:--:|:--:|:--:|:--:|:--:|
 | `event.view_public` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `event.create` | ✅ | ✅ | ❌ | ❌ | ❌ |
@@ -68,7 +68,7 @@ Legenda: ✅ boleh · ❌ tidak · 🔸 terbatas (hanya miliknya / event yang di
 | `report.view_event` | ✅ | 🔸 | ❌ | ❌ | ❌ |
 | `audit_log.view` | ✅ | ❌ | ❌ | ❌ | ❌ |
 
-**Aturan 🔸 untuk Event Manager:** hanya event yang `createdById`-nya dirinya sendiri (Super Admin bebas).
+**Aturan 🔸 untuk Event Organizer:** hanya event yang `createdById`-nya dirinya sendiri (Super Admin bebas).
 **Aturan 🔸 untuk Gate Officer:** hanya event yang ada di tabel `event_staff` untuknya.
 
 ---
@@ -101,14 +101,14 @@ Legenda: ✅ boleh · ❌ tidak · 🔸 terbatas (hanya miliknya / event yang di
 - **AUTH-3** Refresh token & logout (revoke).
 - **AUTH-4** Lupa/reset password via email.
 - **AUTH-5** Verifikasi email (dibutuhkan untuk klaim order guest).
-- **AUTH-6** Akun staff (Event Manager, Gate Officer) **dibuat oleh Super Admin**, bukan registrasi publik.
+- **AUTH-6** Akun staff (Event Organizer, Gate Officer) **dibuat oleh Super Admin**, bukan registrasi publik.
 
 ### 5.2 Katalog Event (EVT) — publik
 - **EVT-1** Daftar event berstatus `PUBLISHED`, dengan pencarian (judul), filter (kota, tanggal), dan pagination.
 - **EVT-2** Detail event: poster, deskripsi, venue, jadwal, daftar kategori tiket + harga + sisa kuota.
 - **EVT-3** Status kategori: tersedia / hampir habis / sold out / belum dibuka / ditutup.
 
-### 5.3 Manajemen Event (EMG) — Event Manager / Super Admin
+### 5.3 Manajemen Event (EMG) — Event Organizer / Super Admin
 - **EMG-1** CRUD event (draft → published → finished/cancelled). Hapus = **soft delete**; event yang sudah punya order `PAID` **tidak boleh dihapus**, hanya `CANCELLED`.
 - **EMG-2** CRUD kategori tiket (nama, harga, kuota, periode jual, maks per order). Kuota tidak boleh diturunkan di bawah `sold + reserved`.
 - **EMG-3** Upload poster (MVP: URL gambar atau upload ke storage lokal/cloud).
@@ -196,7 +196,7 @@ Legenda: ✅ boleh · ❌ tidak · 🔸 terbatas (hanya miliknya / event yang di
 ### Web (Vite)
 **Publik:** Beranda · Daftar Event · Detail Event · Checkout (guest/member) · Pembayaran (Snap) · Status Order · Tiket Digital (via token) · Cek Pesanan (kode + email) · Login · Register · Lupa Password
 **Member:** Profil · Riwayat Transaksi · Detail Order · Tiket Saya · Poin & Voucher
-**Event Manager:** Dashboard · Daftar Event · Form Event · Kelola Kategori Tiket · Voucher · Penjualan Event · Assign Gate Officer
+**Event Organizer:** Dashboard · Daftar Event · Form Event · Kelola Kategori Tiket · Voucher · Penjualan Event · Assign Gate Officer
 **Super Admin:** Dashboard · Users · Roles & Permissions · Monitoring Transaksi · Detail Transaksi · Email Logs · Audit Log
 
 ### Mobile (Expo)
@@ -212,7 +212,7 @@ Legenda: ✅ boleh · ❌ tidak · 🔸 terbatas (hanya miliknya / event yang di
 - **Performa:** daftar event dengan pagination & index; scan < 1 detik.
 - **Keandalan:** webhook idempotent, cron job expire order, email dengan retry (maks 3x) + log.
 - **Observability:** log terstruktur, audit log aksi penting.
-- **Privasi:** data pribadi (email/telepon) hanya terlihat oleh Super Admin & Event Manager event terkait; masking di log.
+- **Privasi:** data pribadi (email/telepon) hanya terlihat oleh Super Admin & Event Organizer event terkait; masking di log.
 - **Responsif:** web mobile-first.
 
 ---

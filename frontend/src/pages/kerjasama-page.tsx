@@ -91,7 +91,7 @@ export function KerjasamaPage() {
               <div>
                 <h3>Kirim pengajuan organizer</h3>
                 <p>
-                  Isi nama organizer dan nomor telepon, lalu setujui Syarat &amp; Ketentuan serta
+                  Isi nama perusahaan atau organisasi dan nomor telepon, lalu setujui Syarat &amp; Ketentuan serta
                   Kebijakan Privasi. Pengajuan masuk ke antrean review admin.
                 </p>
               </div>

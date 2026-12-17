@@ -10,7 +10,7 @@ datasource db {
 // ───────────── ENUMS ─────────────
 enum RoleName {
   SUPER_ADMIN
-  EVENT_MANAGER
+  EVENT_ORGANIZER
   GATE_OFFICER
   CUSTOMER
 }

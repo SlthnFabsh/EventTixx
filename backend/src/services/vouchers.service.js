@@ -25,8 +25,8 @@ const assertEventAccess = async (tx, actor, eventId) => {
     return event;
 };
 const assertManagerVoucherScope = (actor, eventId) => {
-    if (actor.role === RoleName.EVENT_MANAGER && !eventId) {
-        throw new AppError('EVENT_REQUIRED', 'Event Manager harus mengaitkan voucher dengan event miliknya', 400);
+    if (actor.role === RoleName.EVENT_ORGANIZER && !eventId) {
+        throw new AppError('EVENT_REQUIRED', 'Event Organizer harus mengaitkan voucher dengan event miliknya', 400);
     }
 };
 const assertVoucherExists = (voucher) => {

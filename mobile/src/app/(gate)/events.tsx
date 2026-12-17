@@ -144,7 +144,7 @@ export default function GateEventsScreen() {
             <Text style={styles.emptyTitle}>Belum ada event aktif</Text>
             <Text style={styles.emptyText}>
               Event yang ditugaskan dan masih aktif akan muncul di sini.
-              Hubungi Event Manager jika event Anda belum ditugaskan.
+              Hubungi Event Organizer jika event Anda belum ditugaskan.
             </Text>
           </View>
         ) : (

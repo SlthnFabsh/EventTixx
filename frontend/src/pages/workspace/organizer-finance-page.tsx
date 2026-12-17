@@ -55,7 +55,7 @@ export function OrganizerFinancePage() {
       ? 'Pencairan hanya untuk event yang sudah selesai.'
       : eventFinance?.activePayout
         ? `Masih ada pencairan ${eventFinance.activePayout.payoutCode} yang berjalan.`
-        : (eventFinance?.balance ?? 0) <= 0
+        : (eventFinance?.availableBalance ?? 0) <= 0
           ? 'Saldo event belum positif.'
           : !verifiedPrimary
             ? 'Belum ada rekening utama yang terverifikasi admin.'
@@ -94,8 +94,13 @@ export function OrganizerFinancePage() {
             <section className="workspace-metrics">
               <article className="workspace-metric">
                 <span>Saldo tersedia</span>
-                <strong>{formatCurrency(summary.balance)}</strong>
-                <small>Penjualan dikurangi komisi, refund, dan pencairan</small>
+                <strong>{formatCurrency(summary.availableBalance)}</strong>
+                <small>Saldo yang belum dialokasikan ke pengajuan pencairan</small>
+              </article>
+              <article className="workspace-metric">
+                <span>Dana ditahan</span>
+                <strong>{formatCurrency(summary.heldBalance)}</strong>
+                <small>Menunggu keputusan atau transfer Super Admin</small>
               </article>
               <article className="workspace-metric">
                 <span>Penjualan</span>
@@ -166,8 +171,12 @@ export function OrganizerFinancePage() {
                       <strong>{formatCurrency(eventFinance?.refundTotal ?? 0)}</strong>
                     </div>
                     <div>
-                      <span>Saldo event</span>
-                      <strong>{formatCurrency(eventFinance?.balance ?? 0)}</strong>
+                      <span>Saldo tersedia event</span>
+                      <strong>{formatCurrency(eventFinance?.availableBalance ?? 0)}</strong>
+                    </div>
+                    <div>
+                      <span>Dana ditahan event</span>
+                      <strong>{formatCurrency(eventFinance?.heldBalance ?? 0)}</strong>
                     </div>
                     <div>
                       <span>Pencairan aktif</span>
@@ -190,7 +199,7 @@ export function OrganizerFinancePage() {
                     </button>
                     <span className="workspace-hint">
                       {hasPermission(user, 'payout.request')
-                        ? blockReason || `Saldo yang diajukan ${formatCurrency(eventFinance?.balance ?? 0)}.`
+                        ? blockReason || `Saldo yang diajukan ${formatCurrency(eventFinance?.availableBalance ?? 0)}.`
                         : 'Peran Anda tidak dapat mengajukan pencairan.'}
                     </span>
                   </div>

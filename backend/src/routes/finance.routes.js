@@ -12,6 +12,7 @@ financeManagementRouter.get('/payouts', authorize('finance.view_own'), asyncHand
 financeManagementRouter.post('/payouts', authorize('payout.request'), validate({ body: requestPayoutSchema }), asyncHandler(financeController.requestPayout));
 export const adminPayoutsRouter = Router();
 adminPayoutsRouter.use(authenticate, requireSuperAdmin);
+adminPayoutsRouter.get('/summary', authorize('payout.approve'), asyncHandler(financeController.adminPayoutSummary));
 adminPayoutsRouter.get('/', authorize('payout.approve'), validate({ query: adminPayoutsQuerySchema }), asyncHandler(financeController.adminListPayouts));
 adminPayoutsRouter.get('/:payoutId', authorize('payout.approve'), validate({ params: payoutIdParamsSchema }), asyncHandler(financeController.adminGetPayout));
 adminPayoutsRouter.post('/:payoutId/approve', authorize('payout.approve'), validate({ params: payoutIdParamsSchema }), asyncHandler(financeController.adminApprovePayout));

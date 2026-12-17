@@ -5,7 +5,7 @@ import { hasPermission } from '../features/auth/auth-session'
 
 const roleTitles: Record<string, string> = {
   SUPER_ADMIN: 'Super Admin',
-  EVENT_MANAGER: 'Event Manager',
+  EVENT_ORGANIZER: 'Event Organizer',
   GATE_OFFICER: 'Gate Officer',
 }
 
@@ -25,7 +25,7 @@ const navigation: Record<string, NavItem[]> = {
     { group: 'Sistem', label: 'Settings', href: '/workspace/settings', permissions: ['report.view_all'] },
     { label: 'Audit Logs', href: '/workspace/audit-logs', permissions: ['audit_log.view'] },
   ],
-  EVENT_MANAGER: [
+  EVENT_ORGANIZER: [
     { group: 'Operasional', label: 'Dashboard', href: '/workspace', permissions: ['event.create'] },
     { label: 'My Events', href: '/workspace/my-events', permissions: ['event.create'] },
     { label: 'Create Event', href: '/workspace/my-events?create=1', permissions: ['event.create'] },

@@ -193,7 +193,7 @@ export function DaftarOrganizerPage() {
 
           <form className="auth-form-body" onSubmit={handleSubmit}>
             <div className="auth-input-group">
-              <label htmlFor="apply-org-name">Nama organizer</label>
+              <label htmlFor="apply-org-name">Nama perusahaan / organisasi</label>
               <div className="auth-input-wrapper">
                 <input
                   id="apply-org-name"
@@ -201,7 +201,7 @@ export function DaftarOrganizerPage() {
                   autoComplete="organization"
                   minLength={2}
                   maxLength={150}
-                  placeholder="Nama badan usaha atau komunitas"
+                  placeholder="Contoh: Pestapora"
                   value={organizerName}
                   onChange={(event) => setOrganizerName(event.target.value)}
                   required

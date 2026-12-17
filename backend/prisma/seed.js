@@ -66,7 +66,7 @@ const rolePermissions = {
         'refund.approve',
         'bank_account.verify',
     ],
-    [RoleName.EVENT_MANAGER]: [
+    [RoleName.EVENT_ORGANIZER]: [
         'event.view_public',
         'event.create',
         'event.update',
@@ -103,7 +103,7 @@ const rolePermissions = {
 };
 const roleDescriptions = {
     [RoleName.SUPER_ADMIN]: 'Mengelola user, role, permission, dan memonitor seluruh sistem',
-    [RoleName.EVENT_MANAGER]: 'Mengelola event, kategori tiket, dan voucher miliknya',
+    [RoleName.EVENT_ORGANIZER]: 'Mengelola event, kategori tiket, dan voucher miliknya',
     [RoleName.GATE_OFFICER]: 'Scan QR dan validasi tiket pada event yang ditugaskan',
     [RoleName.CUSTOMER]: 'Member yang membeli tiket dan mengumpulkan poin',
 };
@@ -176,18 +176,18 @@ const main = async () => {
     const manager = await prisma.user.upsert({
         where: { email: 'manager@eventtixx.com' },
         update: {
-            name: 'Event Manager Demo',
-            roleId: roles.get(RoleName.EVENT_MANAGER).id,
+            name: 'Event Organizer Demo',
+            roleId: roles.get(RoleName.EVENT_ORGANIZER).id,
             passwordHash: demoHash,
             status: 'ACTIVE',
             emailVerifiedAt: now,
         },
         create: {
-            name: 'Event Manager Demo',
+            name: 'Event Organizer Demo',
             email: 'manager@eventtixx.com',
             phone: '081100000002',
             passwordHash: demoHash,
-            roleId: roles.get(RoleName.EVENT_MANAGER).id,
+            roleId: roles.get(RoleName.EVENT_ORGANIZER).id,
             status: 'ACTIVE',
             emailVerifiedAt: now,
         },

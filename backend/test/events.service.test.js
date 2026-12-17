@@ -7,7 +7,7 @@ import { AppError } from '../src/utils/app-error.js';
 const manager = {
     id: 'manager-id',
     roleId: 2,
-    role: RoleName.EVENT_MANAGER,
+    role: RoleName.EVENT_ORGANIZER,
     email: 'manager@example.com',
     name: 'Manager',
     phone: null,
@@ -38,7 +38,7 @@ const replaceMethod = (target, name, value) => {
             Reflect.deleteProperty(target, name);
     };
 };
-test('event manager only queries events from organizers they manage', async () => {
+test('event organizer only queries events from organizers they manage', async () => {
     let query;
     const restoreMembership = replaceMethod(prisma.organizerMember, 'findMany', async () => [
         { organizerId: 'org-a' },
@@ -60,7 +60,7 @@ test('event manager only queries events from organizers they manage', async () =
         restoreMembership();
     }
 });
-test('event manager without organizer membership sees no events', async () => {
+test('event organizer without organizer membership sees no events', async () => {
     let query;
     const restoreMembership = replaceMethod(prisma.organizerMember, 'findMany', async () => []);
     const restoreEvent = replaceMethod(prisma.event, 'findFirst', async (...args) => {

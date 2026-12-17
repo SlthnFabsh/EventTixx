@@ -9,15 +9,15 @@ export const createStaffSchema = z.object({
         .regex(/^[0-9+]{8,20}$/, 'Nomor telepon tidak valid')
         .optional(),
     password: z.string().min(8, 'Password minimal 8 karakter').max(100),
-    role: z.enum([RoleName.EVENT_MANAGER, RoleName.GATE_OFFICER], {
-        message: 'Role staff harus EVENT_MANAGER atau GATE_OFFICER',
+    role: z.enum([RoleName.EVENT_ORGANIZER, RoleName.GATE_OFFICER], {
+        message: 'Role staff harus EVENT_ORGANIZER atau GATE_OFFICER',
     }),
 });
 export const listUsersQuerySchema = z.object({
     role: z
         .enum([
         RoleName.SUPER_ADMIN,
-        RoleName.EVENT_MANAGER,
+        RoleName.EVENT_ORGANIZER,
         RoleName.GATE_OFFICER,
         RoleName.CUSTOMER,
     ])

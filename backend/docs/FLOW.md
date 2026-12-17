@@ -9,7 +9,7 @@ Semua diagram memakai Mermaid. Render di GitHub / VS Code / https://mermaid.live
 ```mermaid
 flowchart LR
     subgraph Client
-        WEB[Web - Vite TS<br/>Guest, Member, Event Manager, Super Admin]
+        WEB[Web - Vite TS<br/>Guest, Member, Event Organizer, Super Admin]
         MOB[Mobile - Expo<br/>Gate Officer, Member]
     end
     subgraph Server
@@ -247,7 +247,7 @@ flowchart LR
         M2[Tiket Saya]
         M3[Poin & Redeem]
     end
-    subgraph EventManager[Event Manager]
+    subgraph EventOrganizer[Event Organizer]
         E1[CRUD Event]
         E2[CRUD Kategori Tiket]
         E3[Voucher]

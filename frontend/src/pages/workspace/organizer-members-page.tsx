@@ -140,7 +140,7 @@ export function OrganizerMembersPage() {
                 <span className="workspace-eyebrow">TAMBAH AKSES</span>
                 <h2>Undang anggota</h2>
                 <p>
-                  Peran Manager dan Finance memerlukan akun Event Manager, sedangkan Gate officer
+                  Peran Manager dan Finance memerlukan akun Event Organizer, sedangkan Gate Officer
                   memerlukan akun Gate Officer.
                 </p>
               </div>

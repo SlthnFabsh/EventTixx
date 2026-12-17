@@ -61,7 +61,7 @@ Pembeli bisa membeli **tanpa login (Guest)** atau **dengan akun (Member)**. Sete
 | Role | Platform utama | Ringkasan |
 |------|----------------|-----------|
 | `SUPER_ADMIN`   | Web  | Kelola user, role, permission, monitoring semua transaksi & sistem |
-| `EVENT_MANAGER` | Web  | CRUD event, kategori tiket, voucher; lihat penjualan event miliknya |
+| `EVENT_ORGANIZER` | Web  | CRUD event, kategori tiket, voucher; lihat penjualan event miliknya |
 | `GATE_OFFICER`  | Mobile (Expo) | Scan QR & validasi tiket di event yang ditugaskan |
 | `CUSTOMER` (Member) | Web + Mobile | Beli tiket, riwayat, tiket digital, poin, voucher |
 | Guest (bukan role/akun) | Web | Beli tiket tanpa akun, lihat tiket via link di email |

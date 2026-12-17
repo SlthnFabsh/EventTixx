@@ -22,7 +22,7 @@ EventTixx adalah platform untuk menemukan event dan membeli tiket. Pengguna utam
 
 - **Pembeli/guest:** menemukan event, memilih kategori dan jumlah tiket, mengisi identitas, membayar, lalu menerima tiket dengan QR.
 - **Member:** selain membeli tiket, dapat mengakses pesanan/tiket serta fitur akun, poin, dan voucher sesuai API yang tersedia.
-- **Event manager:** mengelola event, kategori tiket, staf, voucher, serta laporan penjualan.
+- **Event organizer:** mengelola event, kategori tiket, staf, voucher, serta laporan penjualan.
 - **Gate officer:** melihat event yang ditugaskan, memindai QR atau memasukkan kode tiket, dan melihat statistik check-in.
 - **Super admin:** memantau dashboard, order/pembayaran, pengguna, role/permission, email log, dan audit log.
 
@@ -42,7 +42,7 @@ Utamakan pengalaman pembeli yang sederhana dan tepercaya. Dashboard operasional 
 ### Modul operasional/member
 
 - **Member:** profil, riwayat order/tiket, poin, dan voucher sesuai endpoint yang benar-benar tersedia.
-- **Event manager:** daftar dan pengelolaan event/kategori, staf, voucher, dan laporan penjualan.
+- **Event organizer:** daftar dan pengelolaan event/kategori, staf, voucher, dan laporan penjualan.
 - **Gate officer:** pemilihan event yang ditugaskan, layar pemindai QR, input kode tiket manual, hasil scan valid/ditolak/sudah digunakan, dan statistik.
 - **Super admin:** ringkasan dashboard, order/pembayaran, pengguna, role/permission, email log, serta audit log.
 

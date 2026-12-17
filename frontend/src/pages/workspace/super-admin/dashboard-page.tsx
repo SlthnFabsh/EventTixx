@@ -3,7 +3,7 @@ import { Link, Navigate } from 'react-router-dom'
 import { DataState, StatusPill, WorkspaceHeading, WorkspacePage } from '../../../components/workspace-ui'
 import { useAuth } from '../../../features/auth/auth-hook'
 import { hasPermission } from '../../../features/auth/auth-session'
-import type { AdminDashboard } from '../../../features/workspace/types'
+import type { AdminDashboard, AdminPayoutSummary } from '../../../features/workspace/types'
 import { useApiQuery } from '../../../features/workspace/use-api-query'
 import { formatCurrency, formatDate, statusLabel } from '../../../features/workspace/workspace-api'
 import { SaCard, SaCardHead, SaStatCard, SaTrendChart, type SaTrendPoint } from './shared'
@@ -19,6 +19,9 @@ export function SuperAdminDashboardPage() {
   const { user } = useAuth()
   const [chartMode, setChartMode] = useState<'revenue' | 'orders'>('revenue')
   const dashboardQuery = useApiQuery<AdminDashboard>('/admin/dashboard')
+  const payoutSummaryQuery = useApiQuery<AdminPayoutSummary>(
+    hasPermission(user, 'payout.approve') ? '/admin/payouts/summary' : null,
+  )
 
   if (!hasPermission(user, 'report.view_all')) {
     return <Navigate to="/workspace" replace />
@@ -204,7 +207,14 @@ export function SuperAdminDashboardPage() {
                     <Link to="/workspace/settlements" className="sa-priority-row">
                       <span>
                         <strong>Settlement</strong>
-                        <small>{dashboard.pendingPayouts} pengajuan pencairan</small>
+                        <small>
+                          {dashboard.pendingPayouts} menunggu review
+                          {payoutSummaryQuery.error
+                            ? ` · Dana ditahan gagal dimuat: ${payoutSummaryQuery.error}`
+                            : payoutSummaryQuery.data
+                              ? ` · ${formatCurrency(payoutSummaryQuery.data.heldAmount)} dana ditahan`
+                              : ''}
+                        </small>
                       </span>
                       <b className={dashboard.pendingPayouts > 0 ? 'has-items' : ''}>
                         {dashboard.pendingPayouts}

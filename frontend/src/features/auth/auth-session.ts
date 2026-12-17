@@ -88,7 +88,7 @@ const defaultRolePermissions: Record<string, string[]> = {
     'commission.manage', 'finance.view_all', 'payout.approve', 'refund.approve',
     'bank_account.verify',
   ],
-  EVENT_MANAGER: [
+  EVENT_ORGANIZER: [
     'event.view_public', 'event.create', 'event.update', 'event.delete',
     'ticket_category.manage', 'voucher.manage', 'order.create', 'order.view_own',
     'order.view_event', 'ticket.view_own', 'report.view_event',
