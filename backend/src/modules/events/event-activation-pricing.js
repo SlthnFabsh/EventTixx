@@ -3,7 +3,7 @@ import { AppError } from '../../utils/app-error.js';
 export const calculateActivationPrice = ({ categories, gateAccountCount, settings }) => {
     const activeCategories = categories.filter((category) => category.isActive);
     if (activeCategories.length === 0) {
-        throw new AppError('ACTIVE_CATEGORY_REQUIRED', 'Tambahkan minimal satu kategori tiket aktif sebelum menghitung biaya aktivasi', 400);
+        throw new AppError('ACTIVE_CATEGORY_REQUIRED', 'Minimal harus ada satu kategori tiket aktif', 400);
     }
     if (!Number.isInteger(gateAccountCount) || gateAccountCount < 0) {
         throw new AppError('INVALID_GATE_ACCOUNT_COUNT', 'Jumlah akun Gate tidak valid', 400);
@@ -17,7 +17,8 @@ export const calculateActivationPrice = ({ categories, gateAccountCount, setting
     const gateActivationFee = settings.gateActivationFee;
     const additionalGateFee = additionalAccounts * settings.additionalGateFee;
     const totalAmount = gateActivationFee + additionalGateFee;
-    if (![ticketFee, gateActivationFee, additionalGateFee, totalAmount].every(Number.isSafeInteger)) {
+    if (![ticketFee, gateActivationFee, additionalGateFee, totalAmount].every(Number.isSafeInteger) ||
+        totalAmount > 2_147_483_647) {
         throw new AppError('ACTIVATION_AMOUNT_INVALID', 'Biaya aktivasi melebihi batas transaksi yang didukung', 400);
     }
     return {

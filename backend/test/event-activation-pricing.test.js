@@ -42,7 +42,7 @@ test('ticket quotas above previous package limits do not add fees or block activ
     }
 });
 
-test('activation calculation ignores inactive categories and computes top-up deltas without refunds', () => {
+test('activation calculation ignores inactive categories and computes gate-fee top-up deltas', () => {
     const quote = calculateActivationPrice({
         categories: [
             { quota: 500, isActive: true },
@@ -54,7 +54,7 @@ test('activation calculation ignores inactive categories and computes top-up del
     assert.equal(quote.ticketQuota, 500);
     assert.equal(quote.ticketFee, 0);
     assert.equal(quote.totalAmount, 150000);
-    assert.equal(getActivationDue(250000, 150000), 100000);
+    assert.equal(getActivationDue(225000, 150000), 75000);
     assert.equal(getActivationDue(150000, 250000), 0);
 });
 
@@ -64,4 +64,16 @@ test('activation still requires one active ticket category', () => {
         gateAccountCount: 0,
         settings,
     }), (error) => error instanceof AppError && error.code === 'ACTIVE_CATEGORY_REQUIRED');
+});
+
+test('activation price rejects amounts that do not fit database integer fields', () => {
+    assert.throws(() => calculateActivationPrice({
+        categories: [{ quota: 100, isActive: true }],
+        gateAccountCount: 1000,
+        settings: {
+            gateActivationFee: 150000,
+            freeGateAccounts: 0,
+            additionalGateFee: 100000000,
+        },
+    }), (error) => error instanceof AppError && error.code === 'ACTIVATION_AMOUNT_INVALID');
 });

@@ -158,9 +158,9 @@ const assertEventIsManageableInTransaction = async (tx, actor, eventId) => {
         throw new AppError('EVENT_NOT_FOUND', 'Event tidak ditemukan', 404);
     }
 };
-const assertNoPendingActivationPayment = async (tx, eventId) => {
+const assertNoPendingActivationPayment = async (tx, eventId, kind) => {
     const pending = await tx.eventActivationPayment.findFirst({
-        where: { eventId, status: 'PENDING' },
+        where: { eventId, status: 'PENDING', ...(kind ? { kind } : {}) },
         select: { id: true },
     });
     if (pending) {
@@ -725,7 +725,7 @@ export const eventsService = {
         return prisma.$transaction(async (tx) => {
             await lockEventForActivationChange(tx, eventId);
             await assertEventIsManageableInTransaction(tx, actor, eventId);
-            await assertNoPendingActivationPayment(tx, eventId);
+            await assertNoPendingActivationPayment(tx, eventId, 'QUOTA_CHANGE');
             if (await tx.eventActivation.findUnique({ where: { eventId } })) {
                 throw new AppError('ACTIVATION_QUOTA_CHANGE_REQUIRED', 'Tambahkan kategori melalui alur perubahan kuota aktivasi event', 409);
             }
@@ -752,12 +752,12 @@ export const eventsService = {
             if (!current) {
                 throw new AppError('TICKET_CATEGORY_NOT_FOUND', 'Kategori tiket tidak ditemukan', 404);
             }
-            await assertNoPendingActivationPayment(tx, eventId);
+            await assertNoPendingActivationPayment(tx, eventId, 'QUOTA_CHANGE');
             const activation = await tx.eventActivation.findUnique({ where: { eventId } });
             if (activation &&
                 ((input.quota !== undefined && input.quota > current.quota) ||
                     (input.isActive === true && !current.isActive))) {
-                throw new AppError('ACTIVATION_QUOTA_CHANGE_REQUIRED', 'Gunakan alur perubahan kuota aktivasi untuk menambah kuota tiket', 409);
+                throw new AppError('ACTIVATION_QUOTA_CHANGE_REQUIRED', 'Gunakan alur perubahan kategori untuk event yang sudah diaktivasi', 409);
             }
             const quota = input.quota ?? current.quota;
             if (quota < current.sold + current.reserved) {
@@ -800,11 +800,11 @@ export const eventsService = {
             if (!current) {
                 throw new AppError('TICKET_CATEGORY_NOT_FOUND', 'Kategori tiket tidak ditemukan', 404);
             }
-            await assertNoPendingActivationPayment(tx, eventId);
+            await assertNoPendingActivationPayment(tx, eventId, 'QUOTA_CHANGE');
             if (current.isActive) {
                 const activation = await tx.eventActivation.findUnique({ where: { eventId } });
                 if (activation) {
-                    throw new AppError('ACTIVATION_QUOTA_CHANGE_REQUIRED', 'Ubah kategori melalui alur perubahan kuota aktivasi event', 409);
+                    throw new AppError('ACTIVATION_QUOTA_CHANGE_REQUIRED', 'Ubah kategori melalui alur perubahan event yang sudah diaktivasi', 409);
                 }
                 await tx.ticketCategory.update({
                     where: { id: categoryId },

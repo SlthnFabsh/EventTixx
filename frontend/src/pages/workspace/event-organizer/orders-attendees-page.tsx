@@ -6,7 +6,22 @@ import { hasPermission } from '../../../features/auth/auth-session'
 import type { PageResult } from '../../../features/workspace/types'
 import { useApiQuery } from '../../../features/workspace/use-api-query'
 import { formatCurrency, formatDate } from '../../../features/workspace/workspace-api'
+import { cn } from '../../../lib/cn'
 import type { ManagedEvent } from '../events/event-types'
+import {
+  emBtnPrimary,
+  emBtnQuiet,
+  emCardClass,
+  emCardHeadClass,
+  emFilterActionsClass,
+  emFilterGrowClass,
+  emFiltersClass,
+  emPaginationClass,
+  emTableClass,
+  emTableWrapClass,
+  emTabsActiveClass,
+  emTabsClass,
+} from './shared'
 
 type ManagerOrder = {
   id: string
@@ -95,25 +110,25 @@ export function ManagerOrdersAttendeesPage() {
             : 'Daftar customer yang terdaftar sebagai pengunjung pada event Anda.'
         }
         aside={
-          <div className="em-tabs" role="tablist" aria-label="Tipe daftar">
-            <button type="button" role="tab" aria-selected={mode === 'orders'} className={mode === 'orders' ? 'is-active' : ''} onClick={() => changeMode('orders')}>
+          <div className={emTabsClass} role="tablist" aria-label="Tipe daftar">
+            <button type="button" role="tab" aria-selected={mode === 'orders'} className={cn(mode === 'orders' && emTabsActiveClass)} onClick={() => changeMode('orders')}>
               Pemesanan
             </button>
-            <button type="button" role="tab" aria-selected={mode === 'attendees'} className={mode === 'attendees' ? 'is-active' : ''} onClick={() => changeMode('attendees')}>
+            <button type="button" role="tab" aria-selected={mode === 'attendees'} className={cn(mode === 'attendees' && emTabsActiveClass)} onClick={() => changeMode('attendees')}>
               Attendee
             </button>
           </div>
         }
       />
 
-      <section className="em-card">
-        <div className="em-card-head">
+      <section className={emCardClass}>
+        <div className={emCardHeadClass}>
           <div>
             <h2>{mode === 'orders' ? 'Daftar pemesanan' : 'Daftar pengunjung'}</h2>
             <p>{data ? `${data.pagination.total} data ditemukan.` : 'Memuat data event Anda.'}</p>
           </div>
         </div>
-        <form className="em-filters" onSubmit={applyFilters}>
+        <form className={emFiltersClass} onSubmit={applyFilters}>
           <label>
             Event
             <select value={eventId} onChange={(event) => { setEventId(event.target.value); setPage(1) }}>
@@ -135,14 +150,14 @@ export function ManagerOrdersAttendeesPage() {
               </select>
             </label>
           )}
-          <label className="em-filter-grow">
+          <label className={emFilterGrowClass}>
             Cari
             <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={mode === 'orders' ? 'Kode, nama, atau email' : 'Nama attendee'} />
           </label>
-          <div className="em-filter-actions">
-            <button type="submit" className="em-btn em-btn-primary">Terapkan</button>
+          <div className={emFilterActionsClass}>
+            <button type="submit" className={emBtnPrimary}>Terapkan</button>
             {(eventId || status || query || search) && (
-              <button type="button" className="em-btn em-btn-quiet" onClick={() => { setEventId(''); setStatus(''); setSearch(''); setQuery(''); setPage(1) }}>
+              <button type="button" className={emBtnQuiet} onClick={() => { setEventId(''); setStatus(''); setSearch(''); setQuery(''); setPage(1) }}>
                 Reset
               </button>
             )}
@@ -151,8 +166,8 @@ export function ManagerOrdersAttendeesPage() {
 
         <DataState loading={activeQuery.loading} error={activeQuery.error} empty={!data || data.items.length === 0} emptyText="Belum ada data pada filter ini.">
           {mode === 'orders' ? (
-            <div className="em-table-wrap">
-              <table className="em-table">
+            <div className={emTableWrapClass}>
+              <table className={emTableClass}>
                 <thead><tr><th>Order</th><th>Event</th><th>Pembeli</th><th>Tiket</th><th>Nominal</th><th>Status</th><th>Waktu</th></tr></thead>
                 <tbody>
                   {(ordersQuery.data?.items ?? []).map((order) => (
@@ -170,8 +185,8 @@ export function ManagerOrdersAttendeesPage() {
               </table>
             </div>
           ) : (
-            <div className="em-table-wrap">
-              <table className="em-table">
+            <div className={emTableWrapClass}>
+              <table className={emTableClass}>
                 <thead><tr><th>Nama</th><th>Event</th><th>Kategori</th><th>Order</th><th>Kode tiket</th><th>Status</th><th>Tanggal lahir</th></tr></thead>
                 <tbody>
                   {(attendeesQuery.data?.items ?? []).map((attendee) => (
@@ -190,11 +205,11 @@ export function ManagerOrdersAttendeesPage() {
             </div>
           )}
           {data && data.pagination.totalPages > 1 && (
-            <div className="em-pagination">
+            <div className={emPaginationClass}>
               <span>Halaman {data.pagination.page} dari {data.pagination.totalPages}</span>
               <div>
-                <button type="button" className="em-btn em-btn-quiet" disabled={page <= 1} onClick={() => setPage(page - 1)}>Sebelumnya</button>
-                <button type="button" className="em-btn em-btn-quiet" disabled={page >= data.pagination.totalPages} onClick={() => setPage(page + 1)}>Berikutnya</button>
+                <button type="button" className={emBtnQuiet} disabled={page <= 1} onClick={() => setPage(page - 1)}>Sebelumnya</button>
+                <button type="button" className={emBtnQuiet} disabled={page >= data.pagination.totalPages} onClick={() => setPage(page + 1)}>Berikutnya</button>
               </div>
             </div>
           )}
