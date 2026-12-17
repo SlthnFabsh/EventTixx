@@ -3,6 +3,18 @@ import { apiClient, getErrorMessage } from '../../../api/client'
 import { Modal } from '../../../components/modal'
 import { getData } from '../../../features/workspace/workspace-api'
 import type { EventStaff, GateOfficer, ManagedEvent } from './event-types'
+import {
+  eventsModalIntroClass,
+  eventsStaffFormClass,
+  eventsStaffListClass,
+  eventsStaffRowClass,
+  wsAlertError,
+  wsAlertSuccess,
+  wsButtonPrimary,
+  wsDangerTextButton,
+  wsEmpty,
+  wsMessage,
+} from './shared'
 
 type GateOfficerModalProps = {
   event: ManagedEvent
@@ -66,20 +78,20 @@ export function GateOfficerModal({ event, gateOfficers, onClose, onChanged }: Ga
 
   return (
     <Modal titleId="gate-officer-modal-title" title="Atur Gate Officer" onClose={onClose}>
-      <div className="events-modal-intro">
+      <div className={eventsModalIntroClass}>
         <strong>{event.title}</strong>
         <span>{event.venueName}, {event.city}</span>
       </div>
 
-      {error && <div className="workspace-alert workspace-alert-error" role="alert">{error}</div>}
-      {notice && <div className="workspace-alert workspace-alert-success" role="status">{notice}</div>}
+      {error && <div className={wsAlertError} role="alert">{error}</div>}
+      {notice && <div className={wsAlertSuccess} role="status">{notice}</div>}
 
-      <div className="events-staff-list">
+      <div className={eventsStaffListClass}>
         {staff.length === 0 && (
-          <p className="workspace-empty">Belum ada Gate Officer yang ditugaskan ke event ini.</p>
+          <p className={wsEmpty}>Belum ada Gate Officer yang ditugaskan ke event ini.</p>
         )}
         {staff.map((assignment) => (
-          <div className="events-staff-row" key={assignment.userId}>
+          <div className={eventsStaffRowClass} key={assignment.userId}>
             <div>
               <strong>{assignment.user.name}</strong>
               <small>
@@ -89,7 +101,7 @@ export function GateOfficerModal({ event, gateOfficers, onClose, onChanged }: Ga
             </div>
             <button
               type="button"
-              className="workspace-text-button workspace-danger-button"
+              className={wsDangerTextButton}
               onClick={() => void unassignOfficer(assignment.userId)}
               disabled={busy}
             >
@@ -100,7 +112,7 @@ export function GateOfficerModal({ event, gateOfficers, onClose, onChanged }: Ga
       </div>
 
       {availableOfficers.length > 0 ? (
-        <form className="events-staff-form" onSubmit={(formEvent) => void assignOfficer(formEvent)}>
+        <form className={eventsStaffFormClass} onSubmit={(formEvent) => void assignOfficer(formEvent)}>
           <label htmlFor="gate-officer-select">Gate Officer</label>
           <select
             id="gate-officer-select"
@@ -115,12 +127,12 @@ export function GateOfficerModal({ event, gateOfficers, onClose, onChanged }: Ga
               </option>
             ))}
           </select>
-          <button type="submit" className="workspace-button workspace-button-primary" disabled={busy}>
+          <button type="submit" className={wsButtonPrimary} disabled={busy}>
             {busy ? 'Memproses...' : 'Tugaskan'}
           </button>
         </form>
       ) : (
-        <p className="workspace-hint">
+        <p className={wsMessage}>
           {gateOfficers.length === 0
             ? 'Belum ada akun Gate Officer aktif. Minta Super Admin membuat akun staff dengan role Gate Officer.'
             : 'Semua akun Gate Officer aktif sudah ditugaskan ke event ini.'}

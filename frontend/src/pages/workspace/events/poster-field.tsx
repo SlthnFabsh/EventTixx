@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ChangeEvent } from 'react'
 import { resolveAssetUrl } from '../../../api/client'
 import { POSTER_ACCEPT, validatePosterFile } from './event-types'
+import { wsButtonSecondary } from './shared'
 
 type PosterFieldProps = {
   id: string
@@ -55,14 +56,20 @@ export function PosterField({
   }
 
   return (
-    <div className="events-poster-field">
-      <label htmlFor={id}>{label}</label>
+    <div className="grid gap-2">
+      <label htmlFor={id} className="text-[11px] font-[650] text-brand-navy">{label}</label>
       {currentPreview ? (
-        <div className="events-poster-preview">
-          <img src={currentPreview} alt="Pratinjau poster event" width="120" height="160" />
+        <div className="flex items-start gap-3">
+          <img
+            src={currentPreview}
+            alt="Pratinjau poster event"
+            width="120"
+            height="160"
+            className="h-[160px] w-[120px] flex-none rounded-[8px] border border-[#dce4ee] bg-[#eef2f6] object-cover"
+          />
           <button
             type="button"
-            className="workspace-button workspace-button-secondary events-poster-remove"
+            className={`${wsButtonSecondary} min-h-11`}
             onClick={handleRemove}
             disabled={disabled}
           >
@@ -70,7 +77,7 @@ export function PosterField({
           </button>
         </div>
       ) : (
-        <p className="events-poster-empty">Belum ada poster untuk event ini.</p>
+        <p className="m-0 text-[11px] font-medium text-subtle">Belum ada poster untuk event ini.</p>
       )}
       <input
         key={inputKey}
@@ -79,8 +86,9 @@ export function PosterField({
         accept={POSTER_ACCEPT}
         onChange={handleChange}
         disabled={disabled}
+        className="min-h-11 cursor-pointer p-2"
       />
-      <small>
+      <small className="text-[10px] font-medium text-subtle">
         {removed && !file ? 'Poster akan dihapus setelah perubahan disimpan. ' : ''}
         Format JPG, PNG, atau WebP. Ukuran maksimal 2 MB.
       </small>

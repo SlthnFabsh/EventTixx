@@ -60,6 +60,31 @@ const formatCountdown = (seconds: number) => {
   return `${String(minutes).padStart(2, '0')}:${String(remaining).padStart(2, '0')}`
 }
 
+const shellClass =
+  'mx-auto w-[min(1180px,calc(100%_-_64px))] [@media(max-width:900px)]:w-[min(100%_-_44px,700px)] [@media(max-width:640px)]:w-[calc(100%_-_36px)]'
+const flowPageClass =
+  'min-h-[65vh] pb-20 pt-[30px] [@media(max-width:640px)]:pb-12 [@media(max-width:640px)]:pt-[18px]'
+const noticeClass =
+  'mt-[26px] rounded-[10px] border border-line bg-white px-6 py-[22px] text-[13px] text-muted'
+const noticeErrorBaseClass =
+  'rounded-[10px] border border-[#f2d6d6] bg-[#fffafa] px-6 py-[22px] text-[13px] text-[#9b4545]'
+const textLinkClass = 'text-[11px] font-bold text-ink hover:text-brand-deep'
+const panelClass =
+  'min-w-0 rounded-[10px] border border-line bg-white p-[22px] [@media(max-width:640px)]:px-[15px] [@media(max-width:640px)]:py-[18px]'
+const panelKickerClass = 'text-[10px] font-extrabold tracking-[0.08em] text-brand-deep'
+const panelHeadingClass = 'mb-[18px] flex items-center justify-between gap-[14px]'
+const panelTitleClass =
+  'mb-0 mt-[5px] text-[19px] font-[750] leading-[1.35] tracking-[-0.3px] text-ink'
+const fieldGridClass =
+  'grid grid-cols-2 gap-[14px] [@media(max-width:640px)]:grid-cols-1'
+const fieldLabelClass = 'grid content-start gap-[7px] text-xs font-bold text-ink'
+const fieldInputClass =
+  'min-h-11 w-full min-w-0 rounded-[7px] border border-line-strong bg-white px-3 py-[10px] text-[13px] text-ink hover:enabled:border-brand-border'
+const requiredMarkClass = 'text-[#b42318]'
+const summaryLineStrongClass = 'flex-none text-right text-[11px] font-[650] text-ink'
+const payButtonClass =
+  'inline-flex min-h-[46px] w-full items-center justify-center rounded-[7px] border-0 bg-brand-deep px-[14px] text-[13px] font-[750] text-white hover:enabled:bg-brand-deep-hover active:enabled:translate-y-px disabled:cursor-not-allowed disabled:opacity-60'
+
 export function CheckoutPage() {
   const { slug = '' } = useParams()
   const [searchParams] = useSearchParams()
@@ -257,55 +282,73 @@ export function CheckoutPage() {
   }
 
   if (loading) {
-    return <div className="shell flow-page"><div className="notice-card">Memuat informasi checkout...</div></div>
+    return (
+      <div className={`${shellClass} ${flowPageClass}`}>
+        <div className={noticeClass}>Memuat informasi checkout...</div>
+      </div>
+    )
   }
   if (!event) {
     return (
-      <div className="shell flow-page">
-        <div className="notice-card notice-error" role="alert">
+      <div className={`${shellClass} ${flowPageClass}`}>
+        <div className={`mt-[26px] ${noticeErrorBaseClass}`} role="alert">
           {error || 'Informasi checkout belum tersedia.'}
         </div>
-        <Link className="text-link" to="/events">Kembali ke daftar event</Link>
+        <Link className={textLinkClass} to="/events">Kembali ke daftar event</Link>
       </div>
     )
   }
 
   const eventDate = new Date(event.startAt)
   return (
-    <section className="shell flow-page checkout-page">
-      <Link className="text-link checkout-back-link" to={`/events/${event.slug}`}>← Kembali ke event</Link>
-      <div className="checkout-step-line">Langkah 2 dari 3 <span aria-hidden="true">·</span> Detail pesanan</div>
-      <h1 className="checkout-event-title">{event.title}</h1>
-      <p className="checkout-event-meta">
+    <section className={`${shellClass} ${flowPageClass}`}>
+      <Link className={`${textLinkClass} inline-flex min-h-11 items-center`} to={`/events/${event.slug}`}>
+        ← Kembali ke event
+      </Link>
+      <div className="mt-4 text-xs text-muted">
+        Langkah 2 dari 3 <span className="px-[5px] text-brand-deep" aria-hidden="true">·</span> Detail pesanan
+      </div>
+      <h1 className="mb-1 mt-2 font-[800] text-[clamp(26px,3vw,36px)] leading-[1.2] tracking-[-0.8px]">
+        {event.title}
+      </h1>
+      <p className="mb-[22px] mt-0 text-[13px] leading-[1.65] text-muted [@media(max-width:640px)]:mb-[17px]">
         {dateFormatter.format(eventDate)} WIB · {event.venueName}, {event.city}
         {event.venueAddress ? ` · ${event.venueAddress}` : ''}
       </p>
 
-      {error && <div className="notice-card notice-error checkout-page-error" role="alert">{error}</div>}
+      {error && (
+        <div className={`mb-[18px] mt-0 ${noticeErrorBaseClass}`} role="alert">
+          {error}
+        </div>
+      )}
 
-      <form className="checkout-layout" onSubmit={handleCreateOrder}>
-        <div className="checkout-main">
+      <form
+        className="grid grid-cols-[minmax(0,1fr)_330px] items-start gap-6 [@media(max-width:900px)]:grid-cols-1"
+        onSubmit={handleCreateOrder}
+      >
+        <div className="grid min-w-0 gap-4">
           {!order ? (
             <>
               {availableCategories.length === 0 ? (
-                <div className="notice-card">Belum ada kategori tiket yang tersedia untuk dijual.</div>
+                <div className={noticeClass}>Belum ada kategori tiket yang tersedia untuk dijual.</div>
               ) : (
                 <>
-                  <section className="checkout-panel checkout-ticket-panel">
-                    <div className="checkout-panel-heading">
+                  <section className={panelClass}>
+                    <div className={panelHeadingClass}>
                       <div>
-                        <span className="checkout-panel-kicker">TIKET</span>
-                        <h2>Pilih tiket</h2>
+                        <span className={panelKickerClass}>TIKET</span>
+                        <h2 className={panelTitleClass}>Pilih tiket</h2>
                       </div>
                     </div>
-                    <div className="checkout-ticket-controls">
-                      <label>
+                    <div className={fieldGridClass}>
+                      <label className={fieldLabelClass}>
                         Kategori tiket
                         <select
                           value={categoryId}
                           onChange={(eventChange) => changeCategory(eventChange.target.value)}
                           disabled={validatingVoucher}
                           required
+                          className={fieldInputClass}
                         >
                           {availableCategories.map((category: TicketCategory) => (
                             <option key={category.id} value={category.id}>
@@ -314,7 +357,7 @@ export function CheckoutPage() {
                           ))}
                         </select>
                       </label>
-                      <label>
+                      <label className={fieldLabelClass}>
                         Jumlah tiket
                         <input
                           type="number"
@@ -327,28 +370,34 @@ export function CheckoutPage() {
                             changeQuantity(Number.isFinite(next) ? next : 1)
                           }}
                           required
+                          className={fieldInputClass}
                         />
                       </label>
                     </div>
                   </section>
 
-                  <section className="checkout-panel checkout-attendees-panel">
-                    <div className="checkout-panel-heading">
+                  <section className={`${panelClass} grid gap-4`}>
+                    <div className={panelHeadingClass}>
                       <div>
-                        <span className="checkout-panel-kicker">DATA PENGUNJUNG</span>
-                        <h2>Siapa yang akan hadir?</h2>
+                        <span className={panelKickerClass}>DATA PENGUNJUNG</span>
+                        <h2 className={panelTitleClass}>Siapa yang akan hadir?</h2>
                       </div>
-                      <span className="checkout-ticket-count">{quantity} tiket</span>
+                      <span className="text-xs text-muted">{quantity} tiket</span>
                     </div>
 
-                    <div className="checkout-attendees-list">
+                    <div className="grid gap-[14px]">
                       {attendees.map((attendee, index) => (
-                        <fieldset className="checkout-attendee-card" key={`${categoryId}-${index}`}>
-                          <legend>Pengunjung {index + 1}</legend>
-                          <div className="checkout-attendee-category">{selectedCategory?.name}</div>
-                          <div className="checkout-field-grid">
-                            <label>
-                              Nama lengkap <span aria-hidden="true">*</span>
+                        <fieldset
+                          className="m-0 min-w-0 rounded-[8px] border border-line p-4 [@media(max-width:640px)]:px-[11px] [@media(max-width:640px)]:py-[13px]"
+                          key={`${categoryId}-${index}`}
+                        >
+                          <legend className="px-[5px] text-[14px] font-[750] text-ink">
+                            Pengunjung {index + 1}
+                          </legend>
+                          <div className="mb-[14px] mt-[-4px] text-xs text-muted">{selectedCategory?.name}</div>
+                          <div className={fieldGridClass}>
+                            <label className={fieldLabelClass}>
+                              Nama lengkap <span className={requiredMarkClass} aria-hidden="true">*</span>
                               <input
                                 type="text"
                                 value={attendee.fullName}
@@ -357,21 +406,25 @@ export function CheckoutPage() {
                                 maxLength={100}
                                 autoComplete={index === 0 ? 'name' : 'off'}
                                 required
+                                className={fieldInputClass}
                               />
                             </label>
-                            <label>
-                              Tanggal lahir <span aria-hidden="true">*</span>
+                            <label className={fieldLabelClass}>
+                              Tanggal lahir <span className={requiredMarkClass} aria-hidden="true">*</span>
                               <input
                                 type="date"
                                 value={attendee.dateOfBirth}
                                 max={today}
                                 onChange={(eventChange) => updateAttendee(index, 'dateOfBirth', eventChange.target.value)}
                                 required
+                                className={fieldInputClass}
                               />
                             </label>
-                            <fieldset className="checkout-gender-fieldset">
-                              <legend>Jenis kelamin <span aria-hidden="true">*</span></legend>
-                              <label>
+                            <fieldset className="m-0 grid grid-cols-2 content-start gap-[9px] border-0 p-0">
+                              <legend className="col-span-full mb-px text-xs font-bold text-ink">
+                                Jenis kelamin <span className={requiredMarkClass} aria-hidden="true">*</span>
+                              </legend>
+                              <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-xs font-medium text-secondary hover:text-brand-deep">
                                 <input
                                   type="radio"
                                   name={`attendee-gender-${index}`}
@@ -379,10 +432,11 @@ export function CheckoutPage() {
                                   checked={attendee.gender === 'MALE'}
                                   onChange={(eventChange) => updateAttendee(index, 'gender', eventChange.target.value)}
                                   required
+                                  className="h-[18px] w-[18px] accent-[var(--brand-deep)]"
                                 />
                                 Laki-laki
                               </label>
-                              <label>
+                              <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-xs font-medium text-secondary hover:text-brand-deep">
                                 <input
                                   type="radio"
                                   name={`attendee-gender-${index}`}
@@ -390,6 +444,7 @@ export function CheckoutPage() {
                                   checked={attendee.gender === 'FEMALE'}
                                   onChange={(eventChange) => updateAttendee(index, 'gender', eventChange.target.value)}
                                   required
+                                  className="h-[18px] w-[18px] accent-[var(--brand-deep)]"
                                 />
                                 Perempuan
                               </label>
@@ -399,24 +454,27 @@ export function CheckoutPage() {
                       ))}
                     </div>
 
-                    <div className="checkout-buyer-contact">
-                      <div className="checkout-contact-heading">
-                        <h3>Kontak pemesan</h3>
-                        <p>E-tiket dan pembaruan order dikirim ke alamat ini.</p>
+                    <div className="grid gap-[14px] border-t border-line pt-4">
+                      <div>
+                        <h3 className="m-0 text-[15px] text-ink">Kontak pemesan</h3>
+                        <p className="mb-0 mt-1 text-xs leading-[1.55] text-muted">
+                          E-tiket dan pembaruan order dikirim ke alamat ini.
+                        </p>
                       </div>
-                      <div className="checkout-field-grid">
-                        <label>
-                          Email <span aria-hidden="true">*</span>
+                      <div className={fieldGridClass}>
+                        <label className={fieldLabelClass}>
+                          Email <span className={requiredMarkClass} aria-hidden="true">*</span>
                           <input
                             type="email"
                             value={email}
                             onChange={(eventChange) => setEmail(eventChange.target.value)}
                             autoComplete="email"
                             required
+                            className={fieldInputClass}
                           />
                         </label>
-                        <label>
-                          Nomor telepon <span aria-hidden="true">*</span>
+                        <label className={fieldLabelClass}>
+                          Nomor telepon <span className={requiredMarkClass} aria-hidden="true">*</span>
                           <input
                             type="tel"
                             value={phone}
@@ -426,68 +484,85 @@ export function CheckoutPage() {
                             title="Gunakan nomor Indonesia, contoh 081234567890."
                             autoComplete="tel"
                             required
+                            className={fieldInputClass}
                           />
                         </label>
                       </div>
                     </div>
                   </section>
 
-                  <section className="checkout-panel checkout-payment-panel">
-                    <span className="checkout-panel-kicker">PEMBAYARAN</span>
-                    <h2>Pilih metode pembayaran di Midtrans</h2>
-                    <p>Metode yang tersedia akan ditampilkan oleh halaman pembayaran Midtrans setelah order dibuat.</p>
-                    <div className="checkout-midtrans-note">Pembayaran diproses melalui Midtrans.</div>
+                  <section className={panelClass}>
+                    <span className={panelKickerClass}>PEMBAYARAN</span>
+                    <h2 className={panelTitleClass}>Pilih metode pembayaran di Midtrans</h2>
+                    <p className="mb-0 mt-[10px] text-[13px] leading-[1.65] text-muted">
+                      Metode yang tersedia akan ditampilkan oleh halaman pembayaran Midtrans setelah order dibuat.
+                    </p>
+                    <div className="mt-4 rounded-[7px] bg-brand-light px-[15px] py-[13px] text-xs font-[650] text-brand-navy">
+                      Pembayaran diproses melalui Midtrans.
+                    </div>
                   </section>
                 </>
               )}
             </>
           ) : (
-            <section className="checkout-panel checkout-created-panel" aria-live="polite">
-              <span className="checkout-panel-kicker">ORDER DIBUAT</span>
-              <h2>Pesanan Anda siap dibayar</h2>
-              <p>Kode order <strong>{order.orderCode}</strong></p>
-              <p>Setelah pembayaran dikonfirmasi, status dan tiket QR dapat dilihat di halaman order.</p>
+            <section className={panelClass} aria-live="polite">
+              <span className={panelKickerClass}>ORDER DIBUAT</span>
+              <h2 className={panelTitleClass}>Pesanan Anda siap dibayar</h2>
+              <p className="mb-0 mt-[10px] text-[13px] leading-[1.65] text-muted">
+                Kode order <strong>{order.orderCode}</strong>
+              </p>
+              <p className="mb-0 mt-[10px] text-[13px] leading-[1.65] text-muted">
+                Setelah pembayaran dikonfirmasi, status dan tiket QR dapat dilihat di halaman order.
+              </p>
             </section>
           )}
         </div>
 
-        <aside className="checkout-summary" aria-label="Ringkasan pesanan">
-          <div className="checkout-summary-header">
+        <aside
+          className="sticky top-24 overflow-hidden rounded-[10px] border border-line bg-white [@media(max-width:900px)]:static [@media(max-width:640px)]:rounded-[8px]"
+          aria-label="Ringkasan pesanan"
+        >
+          <div className="flex min-h-12 items-center justify-between gap-3 bg-brand-navy px-4 py-3 text-white">
             {order ? (
               <>
-                <strong>{remainingSeconds > 0 ? formatCountdown(remainingSeconds) : '00:00'}</strong>
-                <span>Waktu pembayaran tersisa</span>
+                <strong className="text-[15px]">{remainingSeconds > 0 ? formatCountdown(remainingSeconds) : '00:00'}</strong>
+                <span className="text-[11px] text-white/[0.82]">Waktu pembayaran tersisa</span>
               </>
             ) : (
               <>
-                <strong>Ringkasan</strong>
-                <span>{quantity} tiket</span>
+                <strong className="text-[15px]">Ringkasan</strong>
+                <span className="text-[11px] text-white/[0.82]">{quantity} tiket</span>
               </>
             )}
           </div>
-          <div className="checkout-summary-body">
-            <div className="checkout-summary-ticket">
-              <div>
+          <div className="grid gap-4 px-4 py-[17px]">
+            <div className="flex justify-between gap-3 border-b border-line pb-[14px] text-xs">
+              <div className="grid min-w-0 gap-[5px]">
                 <strong>{selectedCategory?.name ?? 'Tiket'}</strong>
-                <span>{quantity} × {rupiah.format(selectedCategory?.price ?? 0)}</span>
+                <span className="text-[11px] text-muted">{quantity} × {rupiah.format(selectedCategory?.price ?? 0)}</span>
               </div>
-              <strong>{rupiah.format(order?.subtotal ?? subtotal)}</strong>
+              <strong className="flex-none text-ink">{rupiah.format(order?.subtotal ?? subtotal)}</strong>
             </div>
 
-            <div className="checkout-summary-lines">
-              <div><span>Subtotal tiket</span><strong>{rupiah.format(order?.subtotal ?? subtotal)}</strong></div>
+            <div className="grid gap-3">
+              <div className="flex justify-between gap-[10px] text-[11px] text-muted">
+                <span>Subtotal tiket</span>
+                <strong className={summaryLineStrongClass}>{rupiah.format(order?.subtotal ?? subtotal)}</strong>
+              </div>
               {(order?.discountAmount ?? discountAmount) > 0 && (
-                <div className="checkout-discount-line">
+                <div className="flex justify-between gap-[10px] text-[11px] text-[#147d52]">
                   <span>Voucher</span>
-                  <strong>-{rupiah.format(order?.discountAmount ?? discountAmount)}</strong>
+                  <strong className="flex-none text-right text-[11px] font-[650] text-[#147d52]">
+                    -{rupiah.format(order?.discountAmount ?? discountAmount)}
+                  </strong>
                 </div>
               )}
             </div>
 
             {!order && (
-              <div className="checkout-promo">
-                <label htmlFor="voucher-code">Kode promo</label>
-                <div className="checkout-promo-control">
+              <div className="grid gap-[7px] border-y border-line py-[13px]">
+                <label htmlFor="voucher-code" className="text-xs font-bold text-ink">Kode promo</label>
+                <div className="flex gap-2">
                   <input
                     id="voucher-code"
                     type="text"
@@ -500,41 +575,46 @@ export function CheckoutPage() {
                     maxLength={32}
                     autoComplete="off"
                     disabled={validatingVoucher || !selectedCategory}
+                    className="min-h-[42px] min-w-0 flex-1 rounded-[6px] border border-line-strong px-[10px] text-xs hover:enabled:border-brand-border"
                   />
                   <button
                     type="button"
                     onClick={handleApplyVoucher}
                     disabled={validatingVoucher || !selectedCategory || !voucherCode.trim()}
+                    className="min-h-[42px] min-w-[58px] rounded-[6px] border border-brand-border bg-brand-light px-[10px] text-xs font-bold text-brand-navy hover:enabled:bg-brand-border active:enabled:translate-y-px disabled:opacity-60"
                   >
                     {validatingVoucher ? 'Memeriksa...' : 'Pakai'}
                   </button>
                 </div>
                 {voucherMessage && (
-                  <p className={voucherQuote ? 'is-success' : 'is-error'} role={voucherQuote ? 'status' : 'alert'}>
+                  <p
+                    className={`m-0 text-[11px] leading-[1.45] ${voucherQuote ? 'text-[#147d52]' : 'text-[#b42318]'}`}
+                    role={voucherQuote ? 'status' : 'alert'}
+                  >
                     {voucherMessage}
                   </p>
                 )}
               </div>
             )}
 
-            <div className="checkout-grand-total">
+            <div className="flex items-baseline justify-between gap-3 border-t border-line pt-[14px] text-[13px] font-bold text-ink">
               <span>Total pembayaran</span>
-              <strong>{rupiah.format(order?.totalAmount ?? previewTotal)}</strong>
+              <strong className="text-right text-base">{rupiah.format(order?.totalAmount ?? previewTotal)}</strong>
             </div>
 
             {order ? (
               <>
                 {remainingSeconds > 0 ? (
-                  <button className="checkout-pay-button" type="button" onClick={handleCreatePayment} disabled={startingPayment}>
+                  <button className={payButtonClass} type="button" onClick={handleCreatePayment} disabled={startingPayment}>
                     {startingPayment ? 'Menghubungkan ke Midtrans...' : 'Bayar sekarang'}
                   </button>
                 ) : (
-                  <div className="checkout-expired-message" role="status">
+                  <div className="rounded-[6px] bg-[#fff7ed] p-3 text-xs leading-[1.5] text-[#9a3412]" role="status">
                     Waktu pembayaran berakhir. Buat order baru dari halaman event.
                   </div>
                 )}
                 <Link
-                  className="checkout-order-status-link"
+                  className="inline-flex min-h-11 items-center justify-center text-xs font-bold text-brand-deep"
                   to={`/orders/${encodeURIComponent(order.orderCode)}?token=${encodeURIComponent(order.accessToken)}`}
                 >
                   Cek status order
@@ -542,7 +622,7 @@ export function CheckoutPage() {
               </>
             ) : (
               <button
-                className="checkout-pay-button"
+                className={payButtonClass}
                 type="submit"
                 disabled={!selectedCategory || maxQuantity < 1 || submitting || validatingVoucher}
               >
@@ -550,7 +630,7 @@ export function CheckoutPage() {
               </button>
             )}
             {!order && (
-              <p className="checkout-summary-footnote">
+              <p className="mb-0 mt-[-5px] text-[10px] leading-[1.5] text-muted">
                 Order dibuat setelah data pengunjung lengkap. Harga akhir dikonfirmasi server sebelum pembayaran.
               </p>
             )}
@@ -559,7 +639,9 @@ export function CheckoutPage() {
       </form>
 
       {event.endAt && (
-        <p className="checkout-event-end-date">Acara berakhir {dateOnly.format(new Date(event.endAt))}.</p>
+        <p className="mb-0 mt-[14px] text-[11px] text-muted">
+          Acara berakhir {dateOnly.format(new Date(event.endAt))}.
+        </p>
       )}
     </section>
   )

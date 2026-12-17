@@ -11,6 +11,7 @@ import {
   isOrganizerActive,
   type AuthUser,
 } from '../features/auth/auth-session'
+import { cn } from '../lib/cn'
 
 type AuthLocationState = {
   from?: string
@@ -251,19 +252,19 @@ export function AuthPage({ initialMode }: AuthPageProps) {
           : 'Lengkapi data diri untuk menyelesaikan pendaftaran'
 
   return (
-    <div className="auth-stage">
-      <div className={`auth-card-frame ${isRegister ? 'is-register' : 'is-login'}`}>
-        <div className="auth-panel-visual">
-          <div className="auth-mascot-wrap">
+    <div className="flex min-h-[calc(100vh-120px)] overflow-hidden bg-white">
+      <div className="relative flex min-h-full w-full border-0 bg-white [@media(max-width:768px)]:flex-col">
+        <div className={cn('absolute top-0 bottom-0 left-0 z-10 flex w-1/2 flex-col items-center justify-center bg-[#f4f8fc] px-12 py-[60px] transition-transform duration-[600ms] [transition-timing-function:cubic-bezier(0.65,0,0.35,1)] will-change-transform [@media(max-width:768px)]:static [@media(max-width:768px)]:order-1 [@media(max-width:768px)]:w-full [@media(max-width:768px)]:px-6 [@media(max-width:768px)]:pt-9 [@media(max-width:768px)]:pb-6', isRegister && 'translate-x-full [@media(max-width:768px)]:translate-x-0')}>
+          <div className="flex h-[280px] w-[280px] items-center justify-center [@media(max-width:768px)]:h-[170px] [@media(max-width:768px)]:w-[170px]">
             <img
               src="/kucing-laptop.webp"
               alt="Mascot EventTixx"
-              className="auth-mascot-img"
+              className={cn('h-full w-full object-contain transition-transform duration-[600ms] [transition-timing-function:cubic-bezier(0.65,0,0.35,1)]', isRegister && 'scale-x-[-1]')}
             />
           </div>
-          <div className="auth-visual-caption">
-            <span className="auth-visual-tag">EventTixx</span>
-            <p>
+          <div className="mt-5 text-center">
+            <span className="inline-block rounded bg-[#e3effc] px-[10px] py-[3px] text-[11px] font-semibold tracking-[0.04em] text-brand-deep uppercase">EventTixx</span>
+            <p className="mt-[6px] mb-0 text-[13px] leading-[1.5] text-muted">
               {isRegister
                 ? isOrganizerRegistration
                   ? 'Akun organizer mandiri untuk mengelola organisasi dan event.'
@@ -273,32 +274,32 @@ export function AuthPage({ initialMode }: AuthPageProps) {
           </div>
         </div>
 
-        <div className="auth-panel-form">
+        <div className={cn('absolute top-0 right-0 bottom-0 flex w-1/2 flex-col items-center justify-center overflow-y-auto bg-white px-12 py-[60px] transition-transform duration-[600ms] [transition-timing-function:cubic-bezier(0.65,0,0.35,1)] will-change-transform [@media(max-width:768px)]:static [@media(max-width:768px)]:order-2 [@media(max-width:768px)]:w-full [@media(max-width:768px)]:px-6 [@media(max-width:768px)]:pt-7 [@media(max-width:768px)]:pb-11', isRegister && '-translate-x-full [@media(max-width:768px)]:translate-x-0')}>
           {locationState?.message && (
-            <div className="auth-notice notice-error" role="alert">
+            <div className="mb-4 rounded-[6px] border border-[#f1caca] bg-[#fff3f3] px-3 py-[10px] text-xs text-[#9c3438]" role="alert">
               {locationState.message}
             </div>
           )}
           {isRegister ? (
-            <div className="auth-form-content">
-              <div className="auth-form-header">
-                <h1 className="auth-title">
+            <div className="w-full max-w-[400px] animate-[authFadeIn_.4s_ease-out]">
+              <div className="mb-6">
+                <h1 className="m-0 text-[28px] font-[650] tracking-[-0.02em] text-ink">
                   {isOrganizerRegistration ? 'Daftar Akun Event Organizer' : 'Daftar Akun Customer'}
                 </h1>
-                <p className="auth-subtitle">{registerSubtitle}</p>
-                <p className="auth-step-indicator">
+                <p className="mt-[6px] mb-0 text-[13.5px] leading-[1.5] font-normal text-muted">{registerSubtitle}</p>
+                <p className="mt-[10px] inline-flex rounded-[6px] bg-brand-light px-[9px] py-[3px] text-[11px] font-semibold text-brand-deep">
                   Langkah {registrationStepNumber} dari {registrationStepCount}
                 </p>
               </div>
 
-              {regError && <div className="auth-notice notice-error" role="alert">{regError}</div>}
+              {regError && <div className="mb-4 rounded-[6px] border border-[#f1caca] bg-[#fff3f3] px-3 py-[10px] text-xs text-[#9c3438]" role="alert">{regError}</div>}
 
               {regStep === 'details' && (
-                <form className="auth-form-body" onSubmit={handleRequestOtp}>
-                  <div className="auth-input-group">
-                    <label htmlFor="reg-email">Email</label>
-                    <div className="auth-input-wrapper">
-                      <input
+                <form className="flex flex-col gap-[15px]" onSubmit={handleRequestOtp}>
+                  <div className="flex flex-col gap-[5px]">
+                    <label className="text-xs font-medium text-primary" htmlFor="reg-email">Email</label>
+                    <div className="relative flex items-center">
+                      <input className="min-h-[42px] w-full rounded-[6px] border border-line-strong bg-white px-3 py-[9px] text-[13px] text-ink outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-[#8c939c] focus:border-brand-deep focus:shadow-[0_0_0_3px_rgba(11,98,168,0.12)]"
                         id="reg-email"
                         type="email"
                         autoComplete="email"
@@ -311,10 +312,10 @@ export function AuthPage({ initialMode }: AuthPageProps) {
                   </div>
                   {!isOrganizerRegistration && (
                     <>
-                      <div className="auth-input-group">
-                        <label htmlFor="reg-name">Username (nama tampilan)</label>
-                        <div className="auth-input-wrapper">
-                          <input
+                      <div className="flex flex-col gap-[5px]">
+                        <label className="text-xs font-medium text-primary" htmlFor="reg-name">Username (nama tampilan)</label>
+                        <div className="relative flex items-center">
+                          <input className="min-h-[42px] w-full rounded-[6px] border border-line-strong bg-white px-3 py-[9px] text-[13px] text-ink outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-[#8c939c] focus:border-brand-deep focus:shadow-[0_0_0_3px_rgba(11,98,168,0.12)]"
                             id="reg-name"
                             type="text"
                             autoComplete="name"
@@ -327,10 +328,10 @@ export function AuthPage({ initialMode }: AuthPageProps) {
                           />
                         </div>
                       </div>
-                      <div className="auth-input-group">
-                        <label htmlFor="reg-phone">Nomor telepon</label>
-                        <div className="auth-input-wrapper">
-                          <input
+                      <div className="flex flex-col gap-[5px]">
+                        <label className="text-xs font-medium text-primary" htmlFor="reg-phone">Nomor telepon</label>
+                        <div className="relative flex items-center">
+                          <input className="min-h-[42px] w-full rounded-[6px] border border-line-strong bg-white px-3 py-[9px] text-[13px] text-ink outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-[#8c939c] focus:border-brand-deep focus:shadow-[0_0_0_3px_rgba(11,98,168,0.12)]"
                             id="reg-phone"
                             type="tel"
                             inputMode="tel"
@@ -344,10 +345,10 @@ export function AuthPage({ initialMode }: AuthPageProps) {
                           />
                         </div>
                       </div>
-                      <div className="auth-input-group">
-                        <label htmlFor="reg-password">Password</label>
-                        <div className="auth-input-wrapper auth-input-wrapper-password">
-                          <input
+                      <div className="flex flex-col gap-[5px]">
+                        <label className="text-xs font-medium text-primary" htmlFor="reg-password">Password</label>
+                        <div className="relative flex items-center">
+                          <input className="min-h-[42px] w-full rounded-[6px] border border-line-strong bg-white px-3 py-[9px] text-[13px] text-ink outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-[#8c939c] focus:border-brand-deep focus:shadow-[0_0_0_3px_rgba(11,98,168,0.12)] pr-12"
                             id="reg-password"
                             type={showRegPassword ? 'text' : 'password'}
                             autoComplete="new-password"
@@ -360,7 +361,7 @@ export function AuthPage({ initialMode }: AuthPageProps) {
                           />
                           <button
                             type="button"
-                            className="auth-pw-toggle"
+                            className="absolute right-0 flex min-h-11 w-11 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-subtle transition-colors duration-150 hover:text-ink"
                             onClick={() => setShowRegPassword((prev) => !prev)}
                             aria-label={showRegPassword ? 'Sembunyikan password' : 'Lihat password'}
                           >
@@ -382,7 +383,7 @@ export function AuthPage({ initialMode }: AuthPageProps) {
                       </div>
                     </>
                   )}
-                  <button className="auth-submit-btn" type="submit" disabled={otpSubmitting}>
+                  <button className="mt-[6px] inline-flex min-h-[42px] cursor-pointer items-center justify-center rounded-[6px] border border-transparent bg-brand-deep px-[18px] text-[13px] font-semibold text-white transition-colors duration-150 hover:enabled:bg-brand-deep-hover disabled:cursor-not-allowed disabled:opacity-60" type="submit" disabled={otpSubmitting}>
                     {otpSubmitting
                       ? 'Mengirim kode...'
                       : isOrganizerRegistration
@@ -394,13 +395,13 @@ export function AuthPage({ initialMode }: AuthPageProps) {
 
               {regStep === 'otp' && (
                 <>
-                  {otpNotice && <div className="auth-notice status-success" role="status">{otpNotice}</div>}
-                  {otpError && <div className="auth-notice notice-error" role="alert">{otpError}</div>}
-                  <form className="auth-form-body" onSubmit={handleVerifyOtp}>
-                    <div className="auth-input-group">
-                      <label htmlFor="reg-otp">Kode OTP</label>
-                      <div className="auth-input-wrapper">
-                        <input
+                  {otpNotice && <div className="mb-4 rounded-[6px] border border-[#cce8d8] bg-[#effaf4] px-3 py-[10px] text-xs text-[#236942]" role="status">{otpNotice}</div>}
+                  {otpError && <div className="mb-4 rounded-[6px] border border-[#f1caca] bg-[#fff3f3] px-3 py-[10px] text-xs text-[#9c3438]" role="alert">{otpError}</div>}
+                  <form className="flex flex-col gap-[15px]" onSubmit={handleVerifyOtp}>
+                    <div className="flex flex-col gap-[5px]">
+                      <label className="text-xs font-medium text-primary" htmlFor="reg-otp">Kode OTP</label>
+                      <div className="relative flex items-center">
+                        <input className="min-h-[42px] w-full rounded-[6px] border border-line-strong bg-white px-3 py-[9px] text-[13px] text-ink outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-[#8c939c] focus:border-brand-deep focus:shadow-[0_0_0_3px_rgba(11,98,168,0.12)]"
                           id="reg-otp"
                           type="text"
                           inputMode="numeric"
@@ -417,7 +418,7 @@ export function AuthPage({ initialMode }: AuthPageProps) {
                     </div>
                     {registrationToken && !isOrganizerRegistration ? (
                       <button
-                        className="auth-submit-btn"
+                        className="mt-[6px] inline-flex min-h-[42px] cursor-pointer items-center justify-center rounded-[6px] border border-transparent bg-brand-deep px-[18px] text-[13px] font-semibold text-white transition-colors duration-150 hover:enabled:bg-brand-deep-hover disabled:cursor-not-allowed disabled:opacity-60"
                         type="button"
                         disabled={regSubmitting}
                         onClick={() => completeRegistrationWithToken(registrationToken)}
@@ -425,7 +426,7 @@ export function AuthPage({ initialMode }: AuthPageProps) {
                         {regSubmitting ? 'Membuat akun...' : 'Coba buat akun lagi'}
                       </button>
                     ) : (
-                      <button className="auth-submit-btn" type="submit" disabled={otpSubmitting}>
+                      <button className="mt-[6px] inline-flex min-h-[42px] cursor-pointer items-center justify-center rounded-[6px] border border-transparent bg-brand-deep px-[18px] text-[13px] font-semibold text-white transition-colors duration-150 hover:enabled:bg-brand-deep-hover disabled:cursor-not-allowed disabled:opacity-60" type="submit" disabled={otpSubmitting}>
                         {otpSubmitting
                           ? 'Memeriksa kode...'
                           : isOrganizerRegistration
@@ -433,11 +434,11 @@ export function AuthPage({ initialMode }: AuthPageProps) {
                             : 'Verifikasi dan Buat Akun'}
                       </button>
                     )}
-                    <div className="auth-otp-actions">
+                    <div className="mt-[2px] flex flex-wrap items-center justify-between gap-x-[14px] gap-y-2">
                       {(!registrationToken || isOrganizerRegistration) && (
                         <button
                           type="button"
-                          className="auth-inline-link"
+                          className="inline min-h-11 cursor-pointer border-0 bg-transparent px-[2px] py-0 text-xs font-[550] text-brand-deep hover:underline disabled:cursor-not-allowed disabled:text-subtle disabled:no-underline"
                           onClick={handleResendOtp}
                           disabled={resending || resendCooldown > 0}
                         >
@@ -450,7 +451,7 @@ export function AuthPage({ initialMode }: AuthPageProps) {
                       )}
                       <button
                         type="button"
-                        className="auth-inline-link"
+                        className="inline min-h-11 cursor-pointer border-0 bg-transparent px-[2px] py-0 text-xs font-[550] text-brand-deep hover:underline disabled:cursor-not-allowed disabled:text-subtle disabled:no-underline"
                         onClick={handleEditRegistrationDetails}
                       >
                         {isOrganizerRegistration ? 'Ganti email' : 'Ubah data akun'}
@@ -461,13 +462,13 @@ export function AuthPage({ initialMode }: AuthPageProps) {
               )}
 
               {regStep === 'profile' && (
-                <form className="auth-form-body" onSubmit={handleCompleteRegistration}>
-                  <div className="auth-input-group">
-                    <label htmlFor="reg-name">
+                <form className="flex flex-col gap-[15px]" onSubmit={handleCompleteRegistration}>
+                  <div className="flex flex-col gap-[5px]">
+                    <label className="text-xs font-medium text-primary" htmlFor="reg-name">
                       {isOrganizerRegistration ? 'Nama perusahaan / organisasi' : 'Nama lengkap'}
                     </label>
-                    <div className="auth-input-wrapper">
-                      <input
+                    <div className="relative flex items-center">
+                      <input className="min-h-[42px] w-full rounded-[6px] border border-line-strong bg-white px-3 py-[9px] text-[13px] text-ink outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-[#8c939c] focus:border-brand-deep focus:shadow-[0_0_0_3px_rgba(11,98,168,0.12)]"
                         id="reg-name"
                         type="text"
                         autoComplete={isOrganizerRegistration ? 'organization' : 'name'}
@@ -483,12 +484,12 @@ export function AuthPage({ initialMode }: AuthPageProps) {
                     </div>
                   </div>
 
-                  <div className="auth-input-group">
-                    <label htmlFor="reg-phone">
-                      Nomor telepon <span className="auth-label-opt">(opsional)</span>
+                  <div className="flex flex-col gap-[5px]">
+                    <label className="text-xs font-medium text-primary" htmlFor="reg-phone">
+                      Nomor telepon <span className="font-normal text-subtle">(opsional)</span>
                     </label>
-                    <div className="auth-input-wrapper">
-                      <input
+                    <div className="relative flex items-center">
+                      <input className="min-h-[42px] w-full rounded-[6px] border border-line-strong bg-white px-3 py-[9px] text-[13px] text-ink outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-[#8c939c] focus:border-brand-deep focus:shadow-[0_0_0_3px_rgba(11,98,168,0.12)]"
                         id="reg-phone"
                         type="tel"
                         autoComplete="tel"
@@ -501,10 +502,10 @@ export function AuthPage({ initialMode }: AuthPageProps) {
                     </div>
                   </div>
 
-                  <div className="auth-input-group">
-                    <label htmlFor="reg-password">Password</label>
-                    <div className="auth-input-wrapper auth-input-wrapper-password">
-                      <input
+                  <div className="flex flex-col gap-[5px]">
+                    <label className="text-xs font-medium text-primary" htmlFor="reg-password">Password</label>
+                    <div className="relative flex items-center">
+                      <input className="min-h-[42px] w-full rounded-[6px] border border-line-strong bg-white px-3 py-[9px] text-[13px] text-ink outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-[#8c939c] focus:border-brand-deep focus:shadow-[0_0_0_3px_rgba(11,98,168,0.12)] pr-12"
                         id="reg-password"
                         type={showRegPassword ? 'text' : 'password'}
                         autoComplete="new-password"
@@ -517,7 +518,7 @@ export function AuthPage({ initialMode }: AuthPageProps) {
                       />
                       <button
                         type="button"
-                        className="auth-pw-toggle"
+                        className="absolute right-0 flex min-h-11 w-11 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-subtle transition-colors duration-150 hover:text-ink"
                         onClick={() => setShowRegPassword((prev) => !prev)}
                         aria-label={showRegPassword ? 'Sembunyikan password' : 'Lihat password'}
                       >
@@ -538,10 +539,10 @@ export function AuthPage({ initialMode }: AuthPageProps) {
                     </div>
                   </div>
 
-                  <div className="auth-input-group">
-                    <label htmlFor="reg-password-confirmation">Konfirmasi password</label>
-                    <div className="auth-input-wrapper">
-                      <input
+                  <div className="flex flex-col gap-[5px]">
+                    <label className="text-xs font-medium text-primary" htmlFor="reg-password-confirmation">Konfirmasi password</label>
+                    <div className="relative flex items-center">
+                      <input className="min-h-[42px] w-full rounded-[6px] border border-line-strong bg-white px-3 py-[9px] text-[13px] text-ink outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-[#8c939c] focus:border-brand-deep focus:shadow-[0_0_0_3px_rgba(11,98,168,0.12)]"
                         id="reg-password-confirmation"
                         type={showRegPassword ? 'text' : 'password'}
                         autoComplete="new-password"
@@ -555,57 +556,57 @@ export function AuthPage({ initialMode }: AuthPageProps) {
                     </div>
                   </div>
 
-                  <button className="auth-submit-btn" type="submit" disabled={regSubmitting}>
+                  <button className="mt-[6px] inline-flex min-h-[42px] cursor-pointer items-center justify-center rounded-[6px] border border-transparent bg-brand-deep px-[18px] text-[13px] font-semibold text-white transition-colors duration-150 hover:enabled:bg-brand-deep-hover disabled:cursor-not-allowed disabled:opacity-60" type="submit" disabled={regSubmitting}>
                     {regSubmitting ? 'Membuat akun...' : 'Buat Akun'}
                   </button>
                 </form>
               )}
 
-              <div className="auth-footer-links">
-                <p className="auth-account-type-switch">
+              <div className="mt-[18px] flex flex-col gap-[6px] text-center">
+                <p className="mt-1 mb-0 border-t border-line pt-2 text-xs text-secondary">
                   {isOrganizerRegistration ? 'Ingin membeli tiket?' : 'Mau menyelenggarakan event?'}{' '}
                   <Link
-                    className="auth-account-type-link"
+                    className="inline-flex min-h-11 items-center font-semibold text-brand-deep hover:underline"
                     to={isOrganizerRegistration ? '/register' : '/register/organizer'}
                     state={isOrganizerRegistration ? undefined : { from: '/daftar-organizer' }}
                   >
                     {isOrganizerRegistration ? 'Daftar sebagai Customer' : 'Daftar sebagai Event Organizer'}
                   </Link>
                 </p>
-                <p className="auth-switch-link">
+                <p className="m-0 text-xs text-secondary">
                   Sudah punya akun?{' '}
-                  <button type="button" className="auth-inline-link" onClick={switchToLogin}>
+                  <button type="button" className="inline cursor-pointer border-0 bg-transparent p-0 text-xs font-[550] text-brand-deep hover:underline disabled:cursor-not-allowed disabled:text-subtle disabled:no-underline" onClick={switchToLogin}>
                     Masuk di sini
                   </button>
                 </p>
-                <p className="auth-guest-link">
-                  <Link to={from}>Kembali dan lanjut sebagai tamu</Link>
+                <p className="m-0 text-xs">
+                  <Link className="text-subtle hover:text-ink hover:underline" to={from}>Kembali dan lanjut sebagai tamu</Link>
                 </p>
               </div>
             </div>
           ) : (
-            <div className="auth-form-content">
-              <div className="auth-form-header">
-                <h1 className="auth-title">Login</h1>
-                <p className="auth-subtitle">Masuk untuk mengelola tiket dan transaksi Anda</p>
+            <div className="w-full max-w-[400px] animate-[authFadeIn_.4s_ease-out]">
+              <div className="mb-6">
+                <h1 className="m-0 text-[28px] font-[650] tracking-[-0.02em] text-ink">Login</h1>
+                <p className="mt-[6px] mb-0 text-[13.5px] leading-[1.5] font-normal text-muted">Masuk untuk mengelola tiket dan transaksi Anda</p>
               </div>
 
               {locationState?.message && (
-                <div className="auth-notice notice-error" role="status">
+                <div className="mb-4 rounded-[6px] border border-[#f1caca] bg-[#fff3f3] px-3 py-[10px] text-xs text-[#9c3438]" role="status">
                   {locationState.message}
                 </div>
               )}
               {loginError && (
-                <div className="auth-notice notice-error" role="alert">
+                <div className="mb-4 rounded-[6px] border border-[#f1caca] bg-[#fff3f3] px-3 py-[10px] text-xs text-[#9c3438]" role="alert">
                   {loginError}
                 </div>
               )}
 
-              <form className="auth-form-body" onSubmit={handleLoginSubmit}>
-                <div className="auth-input-group">
-                  <label htmlFor="login-email">Email</label>
-                  <div className="auth-input-wrapper">
-                    <input
+              <form className="flex flex-col gap-[15px]" onSubmit={handleLoginSubmit}>
+                <div className="flex flex-col gap-[5px]">
+                  <label className="text-xs font-medium text-primary" htmlFor="login-email">Email</label>
+                  <div className="relative flex items-center">
+                    <input className="min-h-[42px] w-full rounded-[6px] border border-line-strong bg-white px-3 py-[9px] text-[13px] text-ink outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-[#8c939c] focus:border-brand-deep focus:shadow-[0_0_0_3px_rgba(11,98,168,0.12)]"
                       id="login-email"
                       type="email"
                       autoComplete="email"
@@ -617,10 +618,10 @@ export function AuthPage({ initialMode }: AuthPageProps) {
                   </div>
                 </div>
 
-                <div className="auth-input-group">
-                  <label htmlFor="login-password">Password</label>
-                  <div className="auth-input-wrapper auth-input-wrapper-password">
-                    <input
+                <div className="flex flex-col gap-[5px]">
+                  <label className="text-xs font-medium text-primary" htmlFor="login-password">Password</label>
+                  <div className="relative flex items-center">
+                    <input className="min-h-[42px] w-full rounded-[6px] border border-line-strong bg-white px-3 py-[9px] text-[13px] text-ink outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-[#8c939c] focus:border-brand-deep focus:shadow-[0_0_0_3px_rgba(11,98,168,0.12)] pr-12"
                       id="login-password"
                       type={showLoginPassword ? 'text' : 'password'}
                       autoComplete="current-password"
@@ -631,7 +632,7 @@ export function AuthPage({ initialMode }: AuthPageProps) {
                     />
                     <button
                       type="button"
-                      className="auth-pw-toggle"
+                      className="absolute right-0 flex min-h-11 w-11 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-subtle transition-colors duration-150 hover:text-ink"
                       onClick={() => setShowLoginPassword((prev) => !prev)}
                       aria-label={showLoginPassword ? 'Sembunyikan password' : 'Lihat password'}
                     >
@@ -653,7 +654,7 @@ export function AuthPage({ initialMode }: AuthPageProps) {
                 </div>
 
                 <button
-                  className="auth-submit-btn"
+                  className="mt-[6px] inline-flex min-h-[42px] cursor-pointer items-center justify-center rounded-[6px] border border-transparent bg-brand-deep px-[18px] text-[13px] font-semibold text-white transition-colors duration-150 hover:enabled:bg-brand-deep-hover disabled:cursor-not-allowed disabled:opacity-60"
                   type="submit"
                   disabled={loginSubmitting}
                 >
@@ -661,15 +662,15 @@ export function AuthPage({ initialMode }: AuthPageProps) {
                 </button>
               </form>
 
-              <div className="auth-footer-links">
-                <p className="auth-switch-link">
+              <div className="mt-[18px] flex flex-col gap-[6px] text-center">
+                <p className="m-0 text-xs text-secondary">
                   Belum punya akun?{' '}
-                  <button type="button" className="auth-inline-link" onClick={switchToRegister}>
+                  <button type="button" className="inline cursor-pointer border-0 bg-transparent p-0 text-xs font-[550] text-brand-deep hover:underline disabled:cursor-not-allowed disabled:text-subtle disabled:no-underline" onClick={switchToRegister}>
                     Daftar sekarang
                   </button>
                 </p>
-                <p className="auth-guest-link">
-                  <Link to={from}>Kembali dan lanjut sebagai tamu</Link>
+                <p className="m-0 text-xs">
+                  <Link className="text-subtle hover:text-ink hover:underline" to={from}>Kembali dan lanjut sebagai tamu</Link>
                 </p>
               </div>
             </div>

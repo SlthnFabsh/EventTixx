@@ -6,6 +6,26 @@ import type { FinanceSummary, PayoutSummary } from '../../../features/workspace/
 import { useApiQuery } from '../../../features/workspace/use-api-query'
 import { formatCurrency, formatDate } from '../../../features/workspace/workspace-api'
 import type { ManagedEvent } from '../events/event-types'
+import {
+  emBtnPrimary,
+  emCardClass,
+  emCardHeadClass,
+  emDashboardGridClass,
+  emDonutClass,
+  emDotClass,
+  emEmptyClass,
+  emEventCardClass,
+  emEventDateClass,
+  emEventGridClass,
+  emSalesBodyClass,
+  emSalesLegendClass,
+  emSimpleTableClass,
+  emStatClass,
+  emStatsFive,
+  emTextLink,
+  emUpcomingListClass,
+  emUpcomingRowClass,
+} from './shared'
 
 export function EventOrganizerDashboardPage() {
   const { user } = useAuth()
@@ -44,7 +64,7 @@ export function EventOrganizerDashboardPage() {
         title="Dashboard"
         description="Ringkasan event, penjualan, keuangan, dan pencairan organizer."
         aside={
-          <Link to="/workspace/my-events?create=1" className="em-btn em-btn-primary">
+          <Link to="/workspace/my-events?create=1" className={emBtnPrimary}>
             Buat event
           </Link>
         }
@@ -56,70 +76,70 @@ export function EventOrganizerDashboardPage() {
         empty={!eventsQuery.data && !financeQuery.data}
         emptyText="Data dashboard belum tersedia."
       >
-        <div className="em-stats em-stats-five">
-          <article className="em-stat">
+        <div className={emStatsFive}>
+          <article className={emStatClass}>
             <span>Total event</span>
             <strong>{events.length}</strong>
             <small>{activeEvents.length} event aktif</small>
           </article>
-          <article className="em-stat">
+          <article className={emStatClass}>
             <span>Penjualan kotor</span>
             <strong>{formatCurrency(grossSales)}</strong>
             <small>{pendingEvents.length} menunggu review</small>
           </article>
-          <article className="em-stat">
+          <article className={emStatClass}>
             <span>Pendapatan bersih</span>
             <strong>{formatCurrency(netRevenue)}</strong>
             <small>Setelah komisi dan biaya</small>
           </article>
-          <article className="em-stat">
+          <article className={emStatClass}>
             <span>Saldo tersedia</span>
             <strong>{formatCurrency(finance?.availableBalance ?? 0)}</strong>
             <small>{activePayout ? `Pencairan ${activePayout.status}` : 'Dapat diajukan saat memenuhi syarat'}</small>
           </article>
-          <article className="em-stat">
+          <article className={emStatClass}>
             <span>Dana ditahan</span>
             <strong>{formatCurrency(finance?.heldBalance ?? 0)}</strong>
             <small>Dialokasikan ke pengajuan pencairan yang belum selesai</small>
           </article>
         </div>
 
-        <div className="em-dashboard-grid">
-          <section className="em-card em-sales-card">
-            <div className="em-card-head">
+        <div className={emDashboardGridClass}>
+          <section className={emCardClass}>
+            <div className={emCardHeadClass}>
               <div>
                 <h2>Ringkasan penjualan</h2>
                 <p>Komposisi pendapatan dari seluruh event organizer.</p>
               </div>
-              <Link to="/workspace/reports" className="em-text-link">Lihat laporan</Link>
+              <Link to="/workspace/reports" className={emTextLink}>Lihat laporan</Link>
             </div>
-            <div className="em-sales-body">
-              <div className="em-donut" aria-label={`Pendapatan bersih ${formatCurrency(netRevenue)}`}>
+            <div className={emSalesBodyClass}>
+              <div className={emDonutClass} aria-label={`Pendapatan bersih ${formatCurrency(netRevenue)}`}>
                 <div>
                   <span>Pendapatan bersih</span>
                   <strong>{formatCurrency(netRevenue)}</strong>
                 </div>
               </div>
-              <div className="em-sales-legend">
-                <div><span className="em-dot em-dot-sales" /><span>Penjualan kotor</span><strong>{formatCurrency(grossSales)}</strong></div>
-                <div><span className="em-dot em-dot-fee" /><span>Komisi platform</span><strong>{formatCurrency(commission)}</strong></div>
-                <div><span className="em-dot em-dot-gateway" /><span>Biaya gateway</span><strong>{formatCurrency(gatewayFee)}</strong></div>
-                <div><span className="em-dot em-dot-refund" /><span>Refund</span><strong>{formatCurrency(refund)}</strong></div>
+              <div className={emSalesLegendClass}>
+                <div><span className={`${emDotClass} bg-[#2877a8]`} /><span>Penjualan kotor</span><strong>{formatCurrency(grossSales)}</strong></div>
+                <div><span className={`${emDotClass} bg-[#b98230]`} /><span>Komisi platform</span><strong>{formatCurrency(commission)}</strong></div>
+                <div><span className={`${emDotClass} bg-[#64748b]`} /><span>Biaya gateway</span><strong>{formatCurrency(gatewayFee)}</strong></div>
+                <div><span className={`${emDotClass} bg-[#ef8b6d]`} /><span>Refund</span><strong>{formatCurrency(refund)}</strong></div>
               </div>
             </div>
           </section>
 
-          <aside className="em-card em-upcoming">
-            <div className="em-card-head">
+          <aside className={emCardClass}>
+            <div className={emCardHeadClass}>
               <div>
                 <h2>Event mendatang</h2>
                 <p>Agenda terdekat organizer.</p>
               </div>
             </div>
             {upcoming.length > 0 ? (
-              <div className="em-upcoming-list">
+              <div className={emUpcomingListClass}>
                 {upcoming.map((event) => (
-                  <Link to="/workspace/my-events" key={event.id} className="em-upcoming-row">
+                  <Link to="/workspace/my-events" key={event.id} className={emUpcomingRowClass}>
                     <time dateTime={event.startAt}>
                       <strong>{new Intl.DateTimeFormat('id-ID', { day: '2-digit' }).format(new Date(event.startAt))}</strong>
                       <span>{new Intl.DateTimeFormat('id-ID', { month: 'short' }).format(new Date(event.startAt))}</span>
@@ -133,27 +153,27 @@ export function EventOrganizerDashboardPage() {
                 ))}
               </div>
             ) : (
-              <p className="em-empty">Belum ada event mendatang.</p>
+              <p className={emEmptyClass}>Belum ada event mendatang.</p>
             )}
           </aside>
         </div>
 
-        <section className="em-card">
-          <div className="em-card-head">
+        <section className={emCardClass}>
+          <div className={emCardHeadClass}>
             <div>
               <h2>Event terbaru</h2>
               <p>Status dan jadwal seluruh event milik organizer.</p>
             </div>
-            <Link to="/workspace/my-events" className="em-text-link">Kelola event</Link>
+            <Link to="/workspace/my-events" className={emTextLink}>Kelola event</Link>
           </div>
           {recentEvents.length > 0 ? (
-            <div className="em-event-grid">
+            <div className={emEventGridClass}>
               {recentEvents.map((event) => (
-                <Link to="/workspace/my-events" key={event.id} className="em-event-card">
-                  <div className="em-event-date">
+                <Link to="/workspace/my-events" key={event.id} className={emEventCardClass}>
+                  <div className={emEventDateClass}>
                     {new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'short' }).format(new Date(event.startAt))}
                   </div>
-                  <div>
+                  <div className="grid gap-1">
                     <strong>{event.title}</strong>
                     <span>{event.venueName}, {event.city}</span>
                   </div>
@@ -162,25 +182,25 @@ export function EventOrganizerDashboardPage() {
               ))}
             </div>
           ) : (
-            <p className="em-empty">Belum ada event. Buat event pertama untuk mulai menjual tiket.</p>
+            <p className={emEmptyClass}>Belum ada event. Buat event pertama untuk mulai menjual tiket.</p>
           )}
         </section>
 
         {payouts.length > 0 && (
-          <section className="em-card">
-            <div className="em-card-head">
+          <section className={emCardClass}>
+            <div className={emCardHeadClass}>
               <div>
                 <h2>Pencairan terbaru</h2>
                 <p>Riwayat pengajuan dana organizer.</p>
               </div>
-              <Link to="/workspace/settlement" className="em-text-link">Lihat settlement</Link>
+              <Link to="/workspace/settlement" className={emTextLink}>Lihat settlement</Link>
             </div>
-            <div className="em-simple-table">
+            <div className={emSimpleTableClass}>
               {payouts.slice(0, 4).map((payout) => (
                 <div key={payout.id}>
                   <span><strong>{payout.payoutCode}</strong><small>{payout.event.title}</small></span>
                   <strong>{formatCurrency(payout.netAmount)}</strong>
-                  <StatusPill status={payout.status} />
+                  <StatusPill status={payout.status} className="[@media(max-width:680px)]:col-span-full" />
                   <time>{formatDate(payout.createdAt)}</time>
                 </div>
               ))}
