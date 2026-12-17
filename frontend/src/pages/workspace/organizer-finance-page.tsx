@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
-import { getErrorMessage } from '../../api/client'
+import { apiClient, getErrorMessage } from '../../api/client'
 import { DataState, Notice, StatusPill, WorkspaceHeading, WorkspacePage } from '../../components/workspace-ui'
 import { useAuth } from '../../features/auth/auth-hook'
 import { hasPermission } from '../../features/auth/auth-session'
@@ -17,6 +17,7 @@ export function OrganizerFinancePage() {
   const { user } = useAuth()
   const [manualEventId, setManualEventId] = useState('')
   const [requesting, setRequesting] = useState(false)
+  const [finishingEvent, setFinishingEvent] = useState(false)
   const [actionError, setActionError] = useState('')
   const [notice, setNotice] = useState('')
 
@@ -75,6 +76,28 @@ export function OrganizerFinancePage() {
       setActionError(getErrorMessage(cause))
     } finally {
       setRequesting(false)
+    }
+  }
+
+  const finishEventForTesting = async () => {
+    if (!selectedEvent || !['PUBLISHED', 'ONGOING'].includes(selectedEvent.status)) return
+    if (!window.confirm(`Tandai event "${selectedEvent.title}" selesai sekarang untuk testing pencairan?`)) return
+
+    setFinishingEvent(true)
+    setActionError('')
+    setNotice('')
+    try {
+      if (selectedEvent.status === 'PUBLISHED') {
+        await apiClient.patch(`/manage/events/${selectedEvent.id}`, { status: 'ONGOING' })
+      }
+      await apiClient.patch(`/manage/events/${selectedEvent.id}`, { status: 'FINISHED' })
+      setNotice(`Event "${selectedEvent.title}" selesai. Anda dapat melanjutkan pengajuan pencairan.`)
+    } catch (cause) {
+      setActionError(getErrorMessage(cause))
+    } finally {
+      setFinishingEvent(false)
+      eventsQuery.reload()
+      summaryQuery.reload()
     }
   }
 
@@ -192,11 +215,23 @@ export function OrganizerFinancePage() {
                     <button
                       className="workspace-button workspace-button-primary"
                       type="button"
-                      disabled={requesting || Boolean(blockReason) || !hasPermission(user, 'payout.request')}
+                      disabled={requesting || finishingEvent || Boolean(blockReason) || !hasPermission(user, 'payout.request')}
                       onClick={() => void requestPayout()}
                     >
                       {requesting ? 'Mengajukan...' : 'Ajukan pencairan'}
                     </button>
+                    {import.meta.env.DEV &&
+                      hasPermission(user, 'event.update') &&
+                      ['PUBLISHED', 'ONGOING'].includes(selectedEvent.status) && (
+                        <button
+                          className="workspace-button workspace-button-secondary"
+                          type="button"
+                          disabled={requesting || finishingEvent}
+                          onClick={() => void finishEventForTesting()}
+                        >
+                          {finishingEvent ? 'Menyelesaikan...' : 'Selesaikan event (testing)'}
+                        </button>
+                      )}
                     <span className="workspace-hint">
                       {hasPermission(user, 'payout.request')
                         ? blockReason || `Saldo yang diajukan ${formatCurrency(eventFinance?.availableBalance ?? 0)}.`
