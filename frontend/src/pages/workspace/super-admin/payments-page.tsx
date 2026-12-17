@@ -1,14 +1,38 @@
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate } from 'react-router-dom'
-import { DataState, DetailGrid, StatusPill, WorkspaceHeading, WorkspacePage } from '../../../components/workspace-ui'
+import { DataState, DetailGrid, DetailItem, StatusPill, WorkspaceHeading, WorkspacePage } from '../../../components/workspace-ui'
 import { useAuth } from '../../../features/auth/auth-hook'
 import { hasPermission } from '../../../features/auth/auth-session'
 import type { AdminPayment, AdminPaymentList } from '../../../features/workspace/types'
 import { useApiQuery } from '../../../features/workspace/use-api-query'
 import { formatCurrency, formatDate, statusLabel } from '../../../features/workspace/workspace-api'
-import { SaCard, SaCardHead, SaField, SaFilters, SaPagination, SaStatCard } from './shared'
+import {
+  SaCard,
+  SaCardHead,
+  SaField,
+  SaFilters,
+  SaPagination,
+  SaStatCard,
+  saButtonOutline,
+  saButtonPrimary,
+  saButtonQuiet,
+  saCellStrongClass,
+  saFieldGrowClass,
+  saFilterActionsClass,
+  saFormHintClass,
+  saTableClass,
+  saTableLinkClass,
+  saTableWrapClass,
+} from './shared'
 
 const paymentStatuses = ['PENDING', 'SETTLEMENT', 'DENIED', 'EXPIRED', 'CANCELLED', 'FAILED', 'REFUNDED']
+
+const statsGridClass =
+  'grid grid-cols-4 gap-[14px] [@media(max-width:1100px)]:grid-cols-2 [@media(max-width:680px)]:grid-cols-1'
+const detailHeadClass =
+  'flex items-start justify-between gap-4 border-b border-line-light px-5 py-[18px] [@media(max-width:680px)]:flex-col [@media(max-width:680px)]:items-stretch'
+const detailHeadActionsClass =
+  'flex flex-none items-center gap-2 [@media(max-width:680px)]:w-full [@media(max-width:680px)]:[&>*]:w-full'
 
 export function SuperAdminPaymentsPage() {
   const { user } = useAuth()
@@ -57,13 +81,13 @@ export function SuperAdminPaymentsPage() {
         title="Payment Management"
         description="Pantau transaksi pembayaran dan status gateway. Status diperbarui otomatis oleh webhook, bukan diubah manual."
         aside={
-          <Link to="/workspace/settings#payment-gateway" className="sa-btn sa-btn-outline">
+          <Link to="/workspace/settings#payment-gateway" className={saButtonOutline}>
             Lihat konfigurasi gateway
           </Link>
         }
       />
 
-      <div className="sa-stats-grid">
+      <div className={statsGridClass}>
         <SaStatCard
           label="Total Pembayaran"
           value={summary ? summary.totalPayments.toLocaleString('id-ID') : '-'}
@@ -106,7 +130,7 @@ export function SuperAdminPaymentsPage() {
               ))}
             </select>
           </SaField>
-          <SaField label="Cari" className="sa-field-grow">
+          <SaField label="Cari" className={saFieldGrowClass}>
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
@@ -119,12 +143,12 @@ export function SuperAdminPaymentsPage() {
           <SaField label="Sampai tanggal">
             <input type="date" value={to} onChange={(event) => setTo(event.target.value)} />
           </SaField>
-          <div className="sa-filter-actions">
-            <button type="submit" className="sa-btn sa-btn-primary">
+          <div className={saFilterActionsClass}>
+            <button type="submit" className={saButtonPrimary}>
               Terapkan
             </button>
             {(applied.status || applied.q || applied.from || applied.to) && (
-              <button type="button" className="sa-btn sa-btn-quiet" onClick={resetFilters}>
+              <button type="button" className={saButtonQuiet} onClick={resetFilters}>
                 Reset
               </button>
             )}
@@ -137,8 +161,8 @@ export function SuperAdminPaymentsPage() {
           empty={payments.length === 0}
           emptyText="Tidak ada pembayaran pada filter ini."
         >
-          <div className="sa-table-wrap">
-            <table className="sa-table">
+          <div className={saTableWrapClass}>
+            <table className={saTableClass}>
               <thead>
                 <tr>
                   <th>Pembayaran</th>
@@ -155,7 +179,7 @@ export function SuperAdminPaymentsPage() {
                 {payments.map((payment) => (
                   <tr key={payment.id}>
                     <td data-label="Pembayaran">
-                      <strong className="sa-cell-strong"><code>{payment.midtransOrderId}</code></strong>
+                      <strong className={saCellStrongClass}><code>{payment.midtransOrderId}</code></strong>
                       <small>{payment.provider}</small>
                     </td>
                     <td data-label="Order">
@@ -177,7 +201,7 @@ export function SuperAdminPaymentsPage() {
                     <td data-label="Aksi">
                       <button
                         type="button"
-                        className="sa-link-btn"
+                        className={saTableLinkClass}
                         onClick={() => setSelectedPayment(payment)}
                       >
                         Detail
@@ -202,19 +226,19 @@ export function SuperAdminPaymentsPage() {
 
       {selectedPayment && (
         <SaCard>
-          <div className="sa-detail-head">
+          <div className={detailHeadClass}>
             <div>
-              <span className="workspace-eyebrow">DETAIL PEMBAYARAN</span>
-              <h2>{selectedPayment.midtransOrderId}</h2>
-              <p>
+              <span>DETAIL PEMBAYARAN</span>
+              <h2 className="mx-0 my-1 text-[17px] font-bold text-brand-navy">{selectedPayment.midtransOrderId}</h2>
+              <p className="m-0 text-xs text-subtle">
                 {selectedPayment.order.orderCode} · {selectedPayment.order.event.title}
               </p>
             </div>
-            <div className="sa-detail-head-actions">
+            <div className={detailHeadActionsClass}>
               <StatusPill status={selectedPayment.status} />
               <button
                 type="button"
-                className="sa-btn sa-btn-quiet"
+                className={saButtonQuiet}
                 onClick={() => setSelectedPayment(null)}
               >
                 Tutup
@@ -223,25 +247,25 @@ export function SuperAdminPaymentsPage() {
           </div>
 
           <DetailGrid>
-            <div><span>Order</span><strong>{selectedPayment.order.orderCode}</strong></div>
-            <div><span>Pembeli</span><strong>{selectedPayment.order.buyerName}</strong></div>
-            <div><span>Email</span><strong>{selectedPayment.order.buyerEmail}</strong></div>
-            <div><span>Event</span><strong>{selectedPayment.order.event.title}</strong></div>
-            <div><span>Status order</span><strong>{statusLabel(selectedPayment.order.status)}</strong></div>
-            <div><span>Total order</span><strong>{formatCurrency(selectedPayment.order.totalAmount)}</strong></div>
-            <div><span>Provider</span><strong>{selectedPayment.provider}</strong></div>
-            <div><span>Metode</span><strong>{selectedPayment.paymentType ?? '-'}</strong></div>
-            <div><span>Transaction ID</span><strong>{selectedPayment.transactionId ?? '-'}</strong></div>
-            <div><span>Fraud status</span><strong>{selectedPayment.fraudStatus ?? '-'}</strong></div>
-            <div><span>Nominal</span><strong>{formatCurrency(selectedPayment.grossAmount)}</strong></div>
-            <div><span>Refund</span><strong>{formatCurrency(selectedPayment.refundedAmount)}</strong></div>
-            <div><span>Jumlah refund</span><strong>{selectedPayment._count.refunds.toLocaleString('id-ID')}</strong></div>
-            <div><span>Dibuat</span><strong>{formatDate(selectedPayment.createdAt)}</strong></div>
-            <div><span>Diperbarui</span><strong>{formatDate(selectedPayment.updatedAt)}</strong></div>
-            <div><span>Dibayar</span><strong>{selectedPayment.paidAt ? formatDate(selectedPayment.paidAt) : '-'}</strong></div>
+            <DetailItem label="Order">{selectedPayment.order.orderCode}</DetailItem>
+            <DetailItem label="Pembeli">{selectedPayment.order.buyerName}</DetailItem>
+            <DetailItem label="Email">{selectedPayment.order.buyerEmail}</DetailItem>
+            <DetailItem label="Event">{selectedPayment.order.event.title}</DetailItem>
+            <DetailItem label="Status order">{statusLabel(selectedPayment.order.status)}</DetailItem>
+            <DetailItem label="Total order">{formatCurrency(selectedPayment.order.totalAmount)}</DetailItem>
+            <DetailItem label="Provider">{selectedPayment.provider}</DetailItem>
+            <DetailItem label="Metode">{selectedPayment.paymentType ?? '-'}</DetailItem>
+            <DetailItem label="Transaction ID">{selectedPayment.transactionId ?? '-'}</DetailItem>
+            <DetailItem label="Fraud status">{selectedPayment.fraudStatus ?? '-'}</DetailItem>
+            <DetailItem label="Nominal">{formatCurrency(selectedPayment.grossAmount)}</DetailItem>
+            <DetailItem label="Refund">{formatCurrency(selectedPayment.refundedAmount)}</DetailItem>
+            <DetailItem label="Jumlah refund">{selectedPayment._count.refunds.toLocaleString('id-ID')}</DetailItem>
+            <DetailItem label="Dibuat">{formatDate(selectedPayment.createdAt)}</DetailItem>
+            <DetailItem label="Diperbarui">{formatDate(selectedPayment.updatedAt)}</DetailItem>
+            <DetailItem label="Dibayar">{selectedPayment.paidAt ? formatDate(selectedPayment.paidAt) : '-'}</DetailItem>
           </DetailGrid>
 
-          <p className="sa-form-hint">
+          <p className={saFormHintClass}>
             Status pembayaran diperbarui otomatis oleh webhook Midtrans. Tidak ada aksi persetujuan atau penolakan manual di halaman ini.
           </p>
         </SaCard>

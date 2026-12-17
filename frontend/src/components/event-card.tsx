@@ -27,44 +27,55 @@ export function EventCard({ event }: Props) {
   const isFree = startingPrice === 0
 
   return (
-    <article className="lk-card">
+    <article className="group flex flex-col overflow-hidden rounded-md border border-line-light bg-white shadow-sm transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-1 hover:border-[#cbd5e1] hover:shadow-hover">
       <Link
         to={`/events/${event.slug}`}
-        className="lk-card-link"
+        className="flex h-full flex-col"
         aria-label={`${event.title}, ${event.city}, ${dateFormatter.format(start)}`}
       >
-        <div className="lk-card-media">
+        <div className="relative aspect-video w-full overflow-hidden bg-[#e2e8f0]">
           {event.posterUrl ? (
             <img
               src={resolveAssetUrl(event.posterUrl) ?? undefined}
               alt={event.title}
-              className="lk-card-image"
+              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
               loading="lazy"
             />
           ) : (
-            <div className="lk-card-image-fallback" aria-hidden="true">
-              <span className="lk-card-fallback-text">{event.title.slice(0, 2).toUpperCase()}</span>
+            <div
+              className="flex h-full w-full items-center justify-center bg-[linear-gradient(135deg,var(--brand-navy)_0%,var(--brand-deep)_100%)]"
+              aria-hidden="true"
+            >
+              <span className="text-[32px] font-extrabold tracking-[2px] text-white/40">
+                {event.title.slice(0, 2).toUpperCase()}
+              </span>
             </div>
           )}
-          {isFree && <span className="lk-badge-free">Gratis</span>}
+          {isFree && (
+            <span className="absolute top-[10px] left-[10px] rounded px-[10px] py-[3px] text-[11px] font-bold text-white bg-[#16a34a]">
+              Gratis
+            </span>
+          )}
         </div>
 
-        <div className="lk-card-content">
-          <div className="lk-card-meta">
-            <span className="lk-card-city">{event.city}</span>
-            <span className="lk-card-dot" aria-hidden="true">·</span>
-            <span className="lk-card-date">{dateFormatter.format(start)}</span>
+        <div className="flex flex-1 flex-col px-4 pt-[14px] pb-4">
+          <div className="mb-[6px] flex items-center gap-[6px] text-[12.5px] text-subtle">
+            <span className="font-semibold text-secondary">{event.city}</span>
+            <span className="text-line-strong" aria-hidden="true">·</span>
+            <span className="whitespace-nowrap">{dateFormatter.format(start)}</span>
           </div>
 
-          <h3 className="lk-card-title">{event.title}</h3>
+          <h3 className="m-0 mb-[6px] line-clamp-2 min-h-[42px] text-[15.5px] leading-[1.35] font-bold text-ink transition-colors group-hover:text-brand-deep">
+            {event.title}
+          </h3>
 
-          <p className="lk-card-venue" title={event.venueName}>
+          <p className="m-0 mb-[14px] truncate text-[12.5px] text-subtle" title={event.venueName}>
             {event.venueName}
           </p>
 
-          <div className="lk-card-footer">
-            <span className="lk-card-price-label">Mulai dari</span>
-            <strong className="lk-card-price">
+          <div className="mt-auto flex flex-col gap-[2px] border-t border-dashed border-line-light pt-[10px]">
+            <span className="text-[11.5px] text-subtle">Mulai dari</span>
+            <strong className="text-base font-extrabold text-brand-navy">
               {startingPrice === null ? 'Cek harga tiket' : isFree ? 'Gratis' : rupiah.format(startingPrice)}
             </strong>
           </div>

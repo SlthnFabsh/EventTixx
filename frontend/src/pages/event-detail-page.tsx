@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { getErrorMessage, resolveAssetUrl } from '../api/client'
 import { getEvent, type PublicEvent } from '../features/events/event-api'
+import { cn } from '../lib/cn'
 
 const dateFormatter = new Intl.DateTimeFormat('id-ID', {
   weekday: 'long',
@@ -25,6 +26,22 @@ const saleLabels = {
   SOLD_OUT: 'Habis',
   CLOSED: 'Penjualan ditutup',
 }
+
+const shellClass =
+  'mx-auto w-[min(1180px,calc(100%_-_64px))] [@media(max-width:900px)]:w-[min(100%_-_44px,700px)] [@media(max-width:640px)]:w-[calc(100%_-_36px)]'
+const containerClass =
+  'mx-auto w-full max-w-[var(--lk-max-width)] px-5 [@media(max-width:640px)]:px-4'
+const sectionTitleClass = 'm-0 mb-4 text-lg font-bold text-brand-navy'
+const saleTone: Record<string, string> = {
+  ON_SALE: 'bg-[#dcfce7] text-[#166534]',
+  SOLD_OUT: 'bg-[#fee2e2] text-[#991b1b]',
+  CLOSED: 'bg-[#fee2e2] text-[#991b1b]',
+  UPCOMING: 'bg-[#fef3c7] text-[#92400e]',
+}
+const buyButtonBase =
+  'inline-flex items-center justify-center rounded-sm border-0 px-5 py-[9px] text-[13.5px] font-bold transition-all duration-150'
+const sidebarCtaBase =
+  'mb-5 flex w-full items-center justify-center rounded-sm px-[13px] py-[13px] text-[14.5px] font-extrabold transition-all duration-150'
 
 export function EventDetailPage() {
   const { slug = '' } = useParams()
@@ -54,14 +71,27 @@ export function EventDetailPage() {
   }, [slug])
 
   if (loading) {
-    return <div className="shell detail-state"><div className="notice-card">Memuat detail event...</div></div>
+    return (
+      <div className={`${shellClass} min-h-[55vh] pt-20`}>
+        <div className="mt-[26px] rounded-[10px] border border-line bg-white px-6 py-[22px] text-[13px] text-muted">
+          Memuat detail event...
+        </div>
+      </div>
+    )
   }
   if (error || !event) {
     return (
-      <div className="shell detail-state">
-        <div className="notice-card notice-error" role="alert">
+      <div className={`${shellClass} min-h-[55vh] pt-20`}>
+        <div
+          className="mt-[26px] rounded-[10px] border border-[#f2d6d6] bg-[#fffafa] px-6 py-[22px] text-[13px] text-[#9b4545]"
+          role="alert"
+        >
           {error || 'Event tidak ditemukan.'}
-          <p><Link className="text-link" to="/events">Kembali ke daftar event</Link></p>
+          <p className="my-4">
+            <Link className="text-[11px] font-bold text-ink hover:text-brand-deep" to="/events">
+              Kembali ke daftar event
+            </Link>
+          </p>
         </div>
       </div>
     )
@@ -74,31 +104,40 @@ export function EventDetailPage() {
   const showClosedNotice = (event.categories?.length ?? 0) > 0 && !hasOnSaleCategory
 
   return (
-    <div className="lk-detail-page">
+    <div className="pb-16">
       {/* Featured Visual Banner (full kiri-kanan, seperti beranda) */}
       {event.posterUrl && (
-        <div className="lk-detail-banner-wrap">
-          <img src={resolveAssetUrl(event.posterUrl) ?? undefined} alt={event.title} className="lk-detail-banner-img" />
+        <div className="relative mx-auto aspect-[21/8] max-h-[50vh] min-h-[200px] w-full max-w-[var(--lk-banner-max-width)] overflow-hidden bg-brand-navy [@media(max-width:640px)]:aspect-video [@media(max-width:640px)]:max-h-none [@media(max-width:640px)]:min-h-[220px]">
+          <img
+            src={resolveAssetUrl(event.posterUrl) ?? undefined}
+            alt={event.title}
+            className="block h-full w-full object-cover"
+          />
         </div>
       )}
 
-      <div className="lk-container lk-detail-container">
-        <div className="lk-detail-layout">
+      <div className={`${containerClass} pt-7`}>
+        <div className="grid grid-cols-[1fr_340px] items-start gap-8 [@media(max-width:900px)]:grid-cols-1">
           {/* Main Info */}
-          <div className="lk-detail-main">
-            <div className="lk-detail-title-card">
-              <div className="lk-detail-meta-pill">
-                <span className="lk-city-tag">{event.city}</span>
-                <span className="lk-dot-sep">·</span>
+          <div>
+            <div className="mb-6">
+              <div className="mb-2 flex items-center gap-2 text-[13.5px] font-semibold text-subtle">
+                <span className="text-brand-deep">{event.city}</span>
+                <span className="text-line-strong">·</span>
                 <span>{event.venueName}</span>
               </div>
-              <h1 className="lk-detail-h1">{event.title}</h1>
+              <h1 className="m-0 text-[28px] leading-[1.25] font-extrabold tracking-[-0.02em] text-brand-navy">
+                {event.title}
+              </h1>
             </div>
 
             {/* Quick Fact Tiles (Loket style) */}
-            <div className="lk-fact-tiles">
-              <div className="lk-fact-tile">
-                <div className="lk-fact-icon" aria-hidden="true">
+            <div className="mb-6 grid grid-cols-2 gap-4 [@media(max-width:900px)]:grid-cols-1">
+              <div className="flex items-start gap-[14px] rounded-md border border-line-light bg-white p-4">
+                <div
+                  className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-sm bg-brand-light text-brand-deep [&_svg]:h-5 [&_svg]:w-5"
+                  aria-hidden="true"
+                >
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                     <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
                     <line x1="16" y1="2" x2="16" y2="6" />
@@ -106,106 +145,140 @@ export function EventDetailPage() {
                     <line x1="3" y1="10" x2="21" y2="10" />
                   </svg>
                 </div>
-                <div className="lk-fact-text">
-                  <span className="lk-fact-label">Tanggal & Waktu</span>
-                  <strong>{dateFormatter.format(new Date(event.startAt))} WIB</strong>
+                <div className="flex flex-col">
+                  <span className="mb-[2px] text-[11.5px] font-bold tracking-[0.04em] text-subtle uppercase">
+                    Tanggal & Waktu
+                  </span>
+                  <strong className="text-[14.5px] text-brand-navy">
+                    {dateFormatter.format(new Date(event.startAt))} WIB
+                  </strong>
                 </div>
               </div>
 
-              <div className="lk-fact-tile">
-                <div className="lk-fact-icon" aria-hidden="true">
+              <div className="flex items-start gap-[14px] rounded-md border border-line-light bg-white p-4">
+                <div
+                  className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-sm bg-brand-light text-brand-deep [&_svg]:h-5 [&_svg]:w-5"
+                  aria-hidden="true"
+                >
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                     <path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 12 8 12s8-6.75 8-12a8 8 0 0 0-8-8z" />
                     <circle cx="12" cy="10" r="3" />
                   </svg>
                 </div>
-                <div className="lk-fact-text">
-                  <span className="lk-fact-label">Lokasi Venue</span>
-                  <strong>{event.venueName}</strong>
-                  {event.venueAddress && <small>{event.venueAddress}</small>}
+                <div className="flex flex-col">
+                  <span className="mb-[2px] text-[11.5px] font-bold tracking-[0.04em] text-subtle uppercase">
+                    Lokasi Venue
+                  </span>
+                  <strong className="text-[14.5px] text-brand-navy">{event.venueName}</strong>
+                  {event.venueAddress && (
+                    <small className="mt-[2px] text-[12.5px] text-secondary">{event.venueAddress}</small>
+                  )}
                 </div>
               </div>
             </div>
 
             {/* Guest Checkout Banner */}
             {hasOnSaleCategory && (
-              <div className="lk-guest-reassurance">
-                <div className="lk-guest-reassurance-icon" aria-hidden="true">
+              <div className="mb-7 flex items-start gap-[14px] rounded-md border border-[#bbf7d0] bg-[#f0fdf4] px-5 py-4">
+                <div
+                  className="mt-[2px] h-6 w-6 shrink-0 text-[#16a34a]"
+                  aria-hidden="true"
+                >
                   <svg viewBox="0 0 24 24" fill="currentColor">
                     <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" />
                   </svg>
                 </div>
                 <div>
-                  <strong>Beli Tiket Instan Tanpa Buat Akun</strong>
-                  <p>Cukup pilih tiket, isi nama serta email penerima tiket, lalu selesaikan pembayaran via QRIS atau VA.</p>
+                  <strong className="mb-[2px] block text-sm text-[#166534]">Beli Tiket Instan Tanpa Buat Akun</strong>
+                  <p className="m-0 text-[13px] leading-[1.45] text-[#15803d]">
+                    Cukup pilih tiket, isi nama serta email penerima tiket, lalu selesaikan pembayaran via QRIS atau VA.
+                  </p>
                 </div>
               </div>
             )}
 
             {/* Event Description */}
-            <section className="lk-detail-section">
-              <h2 className="lk-detail-section-title">Deskripsi Event</h2>
-              <div className="lk-detail-desc">
+            <section className="mb-6 rounded-md border border-line-light bg-white p-6">
+              <h2 className={sectionTitleClass}>Deskripsi Event</h2>
+              <div className="text-[14.5px] leading-[1.65] text-secondary [&_p]:m-0 [&_p]:mb-3 [&_p:last-child]:mb-0">
                 <p>{event.description || 'Informasi lengkap mengenai jadwal dan pengisi acara akan segera diperbarui oleh penyelenggara.'}</p>
               </div>
             </section>
 
             {/* Ticket Categories (Loket style) */}
-            <section className="lk-detail-section" id="tiket">
-              <div className="lk-ticket-section-header">
-                <h2 className="lk-detail-section-title">Pilihan Kategori Tiket</h2>
-                <span className="lk-ticket-count-badge">
+            <section className="mb-6 rounded-md border border-line-light bg-white p-6" id="tiket">
+              <div className="mb-[18px] flex items-center justify-between">
+                <h2 className={sectionTitleClass}>Pilihan Kategori Tiket</h2>
+                <span className="text-[12.5px] font-semibold text-subtle">
                   {event.categories?.length ?? 0} kategori tiket
                 </span>
               </div>
 
               {!event.categories?.length && (
-                <div className="lk-alert">
-                  <p>Kategori tiket untuk acara ini belum dirilis atau sedang dalam penyesuaian kuota.</p>
+                <div className="flex items-center justify-between gap-4 rounded-md border border-[#fee2e2] bg-[#fef2f2] px-5 py-4">
+                  <p className="mt-[2px] mb-0 text-[13px] text-[#b91c1c]">
+                    Kategori tiket untuk acara ini belum dirilis atau sedang dalam penyesuaian kuota.
+                  </p>
                 </div>
               )}
               {showClosedNotice && (
-                <div className="lk-alert lk-alert-closed">
-                  <p>Penjualan tiket untuk event ini sudah ditutup.</p>
+                <div className="flex items-center justify-between gap-4 rounded-md border border-brand-border bg-brand-light px-5 py-4">
+                  <p className="mt-[2px] mb-0 text-[13px] text-brand-navy">
+                    Penjualan tiket untuk event ini sudah ditutup.
+                  </p>
                 </div>
               )}
 
-              <div className="lk-ticket-rows">
+              <div className="flex flex-col gap-4">
                 {event.categories?.map((category) => {
                   const isOnSale = category.saleState === 'ON_SALE'
                   return (
-                    <article className="lk-ticket-row" key={category.id}>
-                      <div className="lk-ticket-row-main">
-                        <div className="lk-ticket-row-header">
-                          <h3 className="lk-ticket-name">{category.name}</h3>
-                          <span className={`lk-sale-pill is-${category.saleState.toLowerCase()}`}>
+                    <article
+                      className="flex items-center justify-between gap-5 rounded-sm border border-line-light bg-page p-5 transition-colors duration-150 hover:border-[#cbd5e1] [@media(max-width:900px)]:flex-col [@media(max-width:900px)]:items-start"
+                      key={category.id}
+                    >
+                      <div className="flex-1">
+                        <div className="mb-[6px] flex items-center gap-[10px]">
+                          <h3 className="m-0 text-base font-bold text-primary">{category.name}</h3>
+                          <span
+                            className={cn(
+                              'rounded px-2 py-[2px] text-[11px] font-bold tracking-[0.04em] uppercase',
+                              saleTone[category.saleState],
+                            )}
+                          >
                             {saleLabels[category.saleState]}
                           </span>
                         </div>
-                        <p className="lk-ticket-desc">
+                        <p className="m-0 mb-[6px] text-[13.5px] text-subtle">
                           {category.description || 'Akses masuk venue untuk kategori ini.'}
                         </p>
                         {isOnSale && category.available !== undefined && (
-                          <span className="lk-ticket-stock">Sisa kuota: {category.available} tiket</span>
+                          <span className="text-xs font-semibold text-brand-deep">
+                            Sisa kuota: {category.available} tiket
+                          </span>
                         )}
                       </div>
 
-                      <div className="lk-ticket-row-action">
-                        <div className="lk-ticket-price-box">
-                          <span className="lk-ticket-price-label">Harga per tiket</span>
-                          <strong className="lk-ticket-price-value">
+                      <div className="flex shrink-0 flex-col items-end gap-[10px] [@media(max-width:900px)]:w-full [@media(max-width:900px)]:flex-row [@media(max-width:900px)]:items-center [@media(max-width:900px)]:justify-between [@media(max-width:900px)]:border-t [@media(max-width:900px)]:border-dashed [@media(max-width:900px)]:border-line-light [@media(max-width:900px)]:pt-[14px]">
+                        <div className="text-right">
+                          <span className="block text-[11px] text-subtle">Harga per tiket</span>
+                          <strong className="text-lg font-extrabold text-brand-navy">
                             {category.price === 0 ? 'Gratis' : rupiah.format(category.price)}
                           </strong>
                         </div>
                         {isOnSale ? (
                           <Link
                             to={`/checkout/${event.slug}?categoryId=${encodeURIComponent(category.id)}`}
-                            className="lk-btn-buy"
+                            className={`${buyButtonBase} bg-brand-navy text-white hover:bg-brand-deep`}
                           >
                             Beli Tiket
                           </Link>
                         ) : (
-                          <button type="button" className="lk-btn-buy is-disabled" disabled>
+                          <button
+                            type="button"
+                            className={`${buyButtonBase} cursor-not-allowed bg-[#cbd5e1] text-[#64748b]`}
+                            disabled
+                          >
                             {saleLabels[category.saleState]}
                           </button>
                         )}
@@ -218,36 +291,41 @@ export function EventDetailPage() {
           </div>
 
           {/* Sticky Sidebar (Loket Summary) */}
-          <aside className="lk-detail-sidebar">
-            <div className="lk-sidebar-sticky-card">
-              <div className="lk-sidebar-price-header">
-                <span className="lk-sidebar-label">Harga Mulai Dari</span>
-                <strong className="lk-sidebar-price">
+          <aside className="sticky top-20 [@media(max-width:900px)]:static">
+            <div className="rounded-md border border-line-light bg-white p-6 shadow-sm">
+              <div className="mb-[18px]">
+                <span className="mb-[2px] block text-xs font-semibold text-subtle">Harga Mulai Dari</span>
+                <strong className="text-2xl font-extrabold text-brand-navy">
                   {startingPrice === null ? 'Hubungi panitia' : startingPrice === 0 ? 'Gratis' : rupiah.format(startingPrice)}
                 </strong>
               </div>
 
               {hasOnSaleCategory ? (
-                <a href="#tiket" className="lk-sidebar-cta">
+                <a
+                  href="#tiket"
+                  className={`${sidebarCtaBase} bg-brand text-brand-navy shadow-[0_4px_12px_rgba(112,193,255,0.35)] hover:-translate-y-px hover:bg-[#8bd0ff]`}
+                >
                   Pilih Kategori Tiket
                 </a>
               ) : (
-                <span className="lk-sidebar-cta is-disabled">
+                <span
+                  className={`${sidebarCtaBase} cursor-not-allowed bg-[#e6edf5] text-[#536274] shadow-none`}
+                >
                   Penjualan Ditutup
                 </span>
               )}
 
-              <div className="lk-sidebar-features">
-                <div className="lk-sidebar-feature">
-                  <span className="lk-feature-dot" />
+              <div className="flex flex-col gap-[10px] border-t border-dashed border-line-light pt-[18px]">
+                <div className="flex items-center gap-[10px] text-[13px] font-medium text-secondary">
+                  <span className="h-[6px] w-[6px] rounded-full bg-[#10b981]" />
                   <span>Guest Checkout Resmi</span>
                 </div>
-                <div className="lk-sidebar-feature">
-                  <span className="lk-feature-dot" />
+                <div className="flex items-center gap-[10px] text-[13px] font-medium text-secondary">
+                  <span className="h-[6px] w-[6px] rounded-full bg-[#10b981]" />
                   <span>Instant QR Code Masuk</span>
                 </div>
-                <div className="lk-sidebar-feature">
-                  <span className="lk-feature-dot" />
+                <div className="flex items-center gap-[10px] text-[13px] font-medium text-secondary">
+                  <span className="h-[6px] w-[6px] rounded-full bg-[#10b981]" />
                   <span>Midtrans Secure Payment</span>
                 </div>
               </div>

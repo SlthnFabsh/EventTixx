@@ -4,6 +4,7 @@ import { getErrorMessage } from '../../api/client'
 import {
   DataState,
   DetailGrid,
+  DetailItem,
   Notice,
   StatusPill,
   WorkspaceHeading,
@@ -21,6 +22,18 @@ import {
   SaField,
   SaFilters,
   SaPagination,
+  saButtonDanger,
+  saButtonOutline,
+  saButtonPrimary,
+  saButtonQuiet,
+  saCellStrongClass,
+  saFieldGrowClass,
+  saFilterActionsClass,
+  saFormActionsClass,
+  saFormHintClass,
+  saTableClass,
+  saTableLinkClass,
+  saTableWrapClass,
 } from './super-admin/shared'
 
 const statusFilters = [
@@ -34,6 +47,15 @@ const statusFilters = [
 ]
 
 const canDeactivate = (status: string) => status === 'PUBLISHED' || status === 'ONGOING'
+
+const detailHeadClass =
+  'flex items-start justify-between gap-4 border-b border-line-light px-5 py-[18px] [@media(max-width:680px)]:flex-col [@media(max-width:680px)]:items-stretch'
+const detailHeadActionsClass =
+  'flex flex-none items-center gap-2 [@media(max-width:680px)]:w-full [@media(max-width:680px)]:[&>*]:w-full'
+const reviewZoneClass =
+  'mx-5 mb-5 mt-[18px] border-t border-line-light pt-4'
+const confirmBoxClass =
+  'flex min-h-16 items-center justify-between gap-4 rounded-[8px] border border-[#efc8ca] bg-[#fff6f6] px-[14px] py-3 [@media(max-width:680px)]:flex-col [@media(max-width:680px)]:items-stretch'
 
 export function AdminEventsPage() {
   const { user } = useAuth()
@@ -154,7 +176,7 @@ export function AdminEventsPage() {
         title="Event Management"
         description="Tinjau pengajuan event, setujui atau tolak, dan nonaktifkan event yang sedang berjalan."
         aside={
-          <Link to="/workspace/admin/organizers" className="sa-btn sa-btn-outline">
+          <Link to="/workspace/admin/organizers" className={saButtonOutline}>
             Verifikasi organizer
           </Link>
         }
@@ -187,19 +209,19 @@ export function AdminEventsPage() {
               ))}
             </select>
           </SaField>
-          <SaField label="Cari" className="sa-field-grow">
+          <SaField label="Cari" className={saFieldGrowClass}>
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Judul, slug, atau organizer"
             />
           </SaField>
-          <div className="sa-filter-actions">
-            <button type="submit" className="sa-btn sa-btn-primary">
+          <div className={saFilterActionsClass}>
+            <button type="submit" className={saButtonPrimary}>
               Terapkan
             </button>
             {(status !== 'PENDING_REVIEW' || query || search) && (
-              <button type="button" className="sa-btn sa-btn-quiet" onClick={resetFilters}>
+              <button type="button" className={saButtonQuiet} onClick={resetFilters}>
                 Reset
               </button>
             )}
@@ -212,8 +234,8 @@ export function AdminEventsPage() {
           empty={events.length === 0}
           emptyText="Tidak ada event pada filter ini."
         >
-          <div className="sa-table-wrap">
-            <table className="sa-table">
+          <div className={saTableWrapClass}>
+            <table className={saTableClass}>
               <thead>
                 <tr>
                   <th>Event</th>
@@ -230,7 +252,7 @@ export function AdminEventsPage() {
                 {events.map((event) => (
                   <tr key={event.id}>
                     <td data-label="Event">
-                      <strong className="sa-cell-strong">{event.title}</strong>
+                      <strong className={saCellStrongClass}>{event.title}</strong>
                       <small>
                         {event._count.categories} kategori, {event._count.orders} order
                       </small>
@@ -251,7 +273,7 @@ export function AdminEventsPage() {
                     <td data-label="Aksi">
                       <button
                         type="button"
-                        className="sa-link-btn"
+                        className={saTableLinkClass}
                         aria-pressed={selected?.id === event.id}
                         onClick={() => openEvent(event)}
                       >
@@ -280,43 +302,43 @@ export function AdminEventsPage() {
 
       {selected && (
         <SaCard>
-          <div className="sa-detail-head">
+          <div className={detailHeadClass}>
             <div>
-              <span className="workspace-eyebrow">TINJAU EVENT</span>
-              <h2>{selected.title}</h2>
-              <p>
+              <span>TINJAU EVENT</span>
+              <h2 className="mx-0 my-1 text-[17px] font-bold text-brand-navy">{selected.title}</h2>
+              <p className="m-0 text-xs text-subtle">
                 {selected.organizer.name} - {selected.venueName}, {selected.city}
               </p>
             </div>
-            <div className="sa-detail-head-actions">
+            <div className={detailHeadActionsClass}>
               <StatusPill status={selected.status} />
-              <button type="button" className="sa-btn sa-btn-quiet" onClick={closeEvent}>
+              <button type="button" className={saButtonQuiet} onClick={closeEvent}>
                 Tutup
               </button>
             </div>
           </div>
 
           <DetailGrid>
-            <div><span>Organizer</span><strong>{selected.organizer.name}</strong></div>
-            <div><span>Slug organizer</span><strong>{selected.organizer.slug}</strong></div>
-            <div><span>Mulai</span><strong>{formatDate(selected.startAt)}</strong></div>
-            <div><span>Selesai</span><strong>{selected.endAt ? formatDate(selected.endAt) : '-'}</strong></div>
-            <div><span>Komisi</span><strong>{formatBps(selected.commissionRateBps)}</strong></div>
-            <div><span>Kategori tiket</span><strong>{selected._count.categories}</strong></div>
-            <div><span>Order</span><strong>{selected._count.orders}</strong></div>
-            <div><span>Direview</span><strong>{selected.reviewedAt ? formatDate(selected.reviewedAt) : 'Belum'}</strong></div>
+            <DetailItem label="Organizer">{selected.organizer.name}</DetailItem>
+            <DetailItem label="Slug organizer">{selected.organizer.slug}</DetailItem>
+            <DetailItem label="Mulai">{formatDate(selected.startAt)}</DetailItem>
+            <DetailItem label="Selesai">{selected.endAt ? formatDate(selected.endAt) : '-'}</DetailItem>
+            <DetailItem label="Komisi">{formatBps(selected.commissionRateBps)}</DetailItem>
+            <DetailItem label="Kategori tiket">{selected._count.categories}</DetailItem>
+            <DetailItem label="Order">{selected._count.orders}</DetailItem>
+            <DetailItem label="Direview">{selected.reviewedAt ? formatDate(selected.reviewedAt) : 'Belum'}</DetailItem>
           </DetailGrid>
 
           {selected.reviewNote && (
-            <p className="sa-form-hint">Catatan review sebelumnya: {selected.reviewNote}</p>
+            <p className={saFormHintClass}>Catatan review sebelumnya: {selected.reviewNote}</p>
           )}
 
           {selected.status === 'PENDING_REVIEW' && (
-            <div className="sa-event-review">
+            <div className={reviewZoneClass}>
               <SaField
                 label="Catatan penolakan"
                 htmlFor="event-review-note"
-                className="sa-field-grow"
+                className={saFieldGrowClass}
               >
                 <textarea
                   id="event-review-note"
@@ -328,10 +350,10 @@ export function AdminEventsPage() {
                   placeholder="Wajib diisi minimal 5 karakter bila menolak event."
                 />
               </SaField>
-              <div className="sa-form-actions">
+              <div className={saFormActionsClass}>
                 <button
                   type="button"
-                  className="sa-btn sa-btn-primary"
+                  className={saButtonPrimary}
                   disabled={saving}
                   onClick={() => void approve(selected)}
                 >
@@ -339,7 +361,7 @@ export function AdminEventsPage() {
                 </button>
                 <button
                   type="button"
-                  className="sa-btn sa-btn-danger"
+                  className={saButtonDanger}
                   disabled={saving || reviewNote.trim().length < 5}
                   onClick={() => void reject(selected)}
                 >
@@ -350,20 +372,20 @@ export function AdminEventsPage() {
           )}
 
           {canDeactivate(selected.status) && (
-            <div className="sa-deactivate-zone">
+            <div className={reviewZoneClass}>
               {confirmingDeactivate ? (
-                <div className="sa-confirm-box" role="alert">
+                <div className={confirmBoxClass} role="alert">
                   <div>
-                    <strong>Nonaktifkan event ini?</strong>
-                    <p>
+                    <strong className="text-xs text-[#8c3036]">Nonaktifkan event ini?</strong>
+                    <p className="mb-0 mt-1 text-[11px] leading-[1.45] text-[#70484b]">
                       Event akan berstatus Dibatalkan dan tidak dapat menerima penjualan baru.
                       Event dengan order lunas tidak dapat dinonaktifkan sebelum refund selesai.
                     </p>
                   </div>
-                  <div className="sa-form-actions">
+                  <div className={saFormActionsClass}>
                     <button
                       type="button"
-                      className="sa-btn sa-btn-quiet"
+                      className={saButtonQuiet}
                       disabled={saving}
                       onClick={() => setConfirmingDeactivate(false)}
                     >
@@ -371,7 +393,7 @@ export function AdminEventsPage() {
                     </button>
                     <button
                       type="button"
-                      className="sa-btn sa-btn-danger"
+                      className={saButtonDanger}
                       disabled={saving}
                       onClick={() => void deactivate(selected)}
                     >
@@ -380,10 +402,10 @@ export function AdminEventsPage() {
                   </div>
                 </div>
               ) : (
-                <div className="sa-form-actions">
+                <div className={saFormActionsClass}>
                   <button
                     type="button"
-                    className="sa-btn sa-btn-danger"
+                    className={saButtonDanger}
                     disabled={saving}
                     onClick={() => {
                       setActionError('')
@@ -398,7 +420,7 @@ export function AdminEventsPage() {
           )}
 
           {!canDeactivate(selected.status) && selected.status !== 'PENDING_REVIEW' && (
-            <p className="sa-form-hint">
+            <p className={saFormHintClass}>
               Event berstatus {eventStatusLabels[selected.status] ?? selected.status} tidak memiliki
               aksi lanjutan di halaman ini.
             </p>

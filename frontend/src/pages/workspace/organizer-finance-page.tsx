@@ -1,7 +1,15 @@
 import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
-import { getErrorMessage } from '../../api/client'
-import { DataState, Notice, StatusPill, WorkspaceHeading, WorkspacePage } from '../../components/workspace-ui'
+import { apiClient, getErrorMessage } from '../../api/client'
+import {
+  DataState,
+  DetailGrid,
+  DetailItem,
+  Notice,
+  StatusPill,
+  WorkspaceHeading,
+  WorkspacePage,
+} from '../../components/workspace-ui'
 import { useAuth } from '../../features/auth/auth-hook'
 import { hasPermission } from '../../features/auth/auth-session'
 import type {
@@ -13,10 +21,41 @@ import type {
 import { useApiQuery } from '../../features/workspace/use-api-query'
 import { formatCurrency, formatDate, postData } from '../../features/workspace/workspace-api'
 
+const metricsClass =
+  'grid grid-cols-4 gap-[14px] [@media(max-width:900px)]:grid-cols-2 [@media(max-width:680px)]:grid-cols-1'
+const metricClass =
+  'grid min-h-24 content-center gap-[6px] rounded-[8px] border border-line bg-white p-[16px_18px] shadow-[0_1px_3px_rgba(0,0,0,0.03)] [@media(max-width:680px)]:min-h-20'
+const metricLabelClass = 'text-[11px] font-[450] text-subtle'
+const metricValueClass = 'text-[22px] font-semibold tracking-[-0.02em] text-brand-navy'
+const panelClass =
+  'min-w-0 scroll-mt-[126px] rounded-[8px] border border-line bg-white p-[22px] shadow-[0_1px_3px_rgba(0,0,0,0.03)] [@media(max-width:680px)]:p-4'
+const sectionHeadingClass = 'mb-[18px]'
+const sectionTitleClass = 'my-1 text-[17px] font-semibold tracking-[-0.01em] text-brand-navy'
+const sectionTextClass = 'm-0 text-[13px] font-normal leading-[1.5] text-subtle'
+const roleSelectClass = 'grid min-w-[min(220px,100%)] gap-[6px] text-[11px] font-bold text-subtle'
+const roleSelectInputClass =
+  'mt-[6px] min-h-[42px] w-full rounded-[6px] border border-[#dce4ee] bg-white px-[11px] py-[9px] text-xs text-primary focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[rgba(11,98,168,0.24)]'
+const emptyClass = 'm-0 text-xs text-subtle'
+const payoutActionClass = 'mt-[14px] flex flex-wrap items-center gap-3'
+const hintClass =
+  'm-0 rounded-[6px] bg-[#edf5fd] px-[14px] py-3 text-xs leading-[1.5] text-[#345b7e]'
+const primaryButtonClass =
+  'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[7px] border border-[#2877a8] bg-[#2877a8] px-[14px] text-xs font-[650] text-white no-underline transition-[background-color,border-color,color] duration-150 hover:border-[#1f658f] hover:bg-[#1f658f] hover:brightness-[0.96] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[rgba(11,98,168,0.24)] disabled:cursor-not-allowed disabled:opacity-55'
+const secondaryButtonClass =
+  'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[7px] border border-line bg-white px-[14px] text-xs font-[650] text-secondary no-underline transition-[background-color,border-color,color] duration-150 hover:brightness-[0.96] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[rgba(11,98,168,0.24)] disabled:cursor-not-allowed disabled:opacity-55'
+const tableWrapClass = 'w-full overflow-x-auto'
+const tableClass =
+  'w-full border-collapse text-left text-[11px] [@media(max-width:680px)]:min-w-[650px]'
+const thClass =
+  'whitespace-nowrap border-b border-[#edf1f5] px-[10px] py-3 align-middle text-[10px] font-[750] text-subtle'
+const tdClass = 'border-b border-[#edf1f5] px-[10px] py-3 align-middle text-secondary'
+const smallClass = 'mt-1 block text-[10px] text-subtle'
+
 export function OrganizerFinancePage() {
   const { user } = useAuth()
   const [manualEventId, setManualEventId] = useState('')
   const [requesting, setRequesting] = useState(false)
+  const [finishingEvent, setFinishingEvent] = useState(false)
   const [actionError, setActionError] = useState('')
   const [notice, setNotice] = useState('')
 
@@ -78,6 +117,28 @@ export function OrganizerFinancePage() {
     }
   }
 
+  const finishEventForTesting = async () => {
+    if (!selectedEvent || !['PUBLISHED', 'ONGOING'].includes(selectedEvent.status)) return
+    if (!window.confirm(`Tandai event "${selectedEvent.title}" selesai sekarang untuk testing pencairan?`)) return
+
+    setFinishingEvent(true)
+    setActionError('')
+    setNotice('')
+    try {
+      if (selectedEvent.status === 'PUBLISHED') {
+        await apiClient.patch(`/manage/events/${selectedEvent.id}`, { status: 'ONGOING' })
+      }
+      await apiClient.patch(`/manage/events/${selectedEvent.id}`, { status: 'FINISHED' })
+      setNotice(`Event "${selectedEvent.title}" selesai. Anda dapat melanjutkan pengajuan pencairan.`)
+    } catch (cause) {
+      setActionError(getErrorMessage(cause))
+    } finally {
+      setFinishingEvent(false)
+      eventsQuery.reload()
+      summaryQuery.reload()
+    }
+  }
+
   const totals = summary?.totals ?? {}
 
   return (
@@ -91,56 +152,57 @@ export function OrganizerFinancePage() {
       <DataState loading={summaryQuery.loading} error={summaryQuery.error}>
         {summary && (
           <>
-            <section className="workspace-metrics">
-              <article className="workspace-metric">
-                <span>Saldo tersedia</span>
-                <strong>{formatCurrency(summary.availableBalance)}</strong>
-                <small>Saldo yang belum dialokasikan ke pengajuan pencairan</small>
+            <section className={metricsClass}>
+              <article className={metricClass}>
+                <span className={metricLabelClass}>Saldo tersedia</span>
+                <strong className={metricValueClass}>{formatCurrency(summary.availableBalance)}</strong>
+                <small className={metricLabelClass}>Saldo yang belum dialokasikan ke pengajuan pencairan</small>
               </article>
-              <article className="workspace-metric">
-                <span>Dana ditahan</span>
-                <strong>{formatCurrency(summary.heldBalance)}</strong>
-                <small>Menunggu keputusan atau transfer Super Admin</small>
+              <article className={metricClass}>
+                <span className={metricLabelClass}>Dana ditahan</span>
+                <strong className={metricValueClass}>{formatCurrency(summary.heldBalance)}</strong>
+                <small className={metricLabelClass}>Menunggu keputusan atau transfer Super Admin</small>
               </article>
-              <article className="workspace-metric">
-                <span>Penjualan</span>
-                <strong>{formatCurrency(totals.SALE ?? 0)}</strong>
-                <small>Nilai tiket setelah voucher</small>
+              <article className={metricClass}>
+                <span className={metricLabelClass}>Penjualan</span>
+                <strong className={metricValueClass}>{formatCurrency(totals.SALE ?? 0)}</strong>
+                <small className={metricLabelClass}>Nilai tiket setelah voucher</small>
               </article>
-              <article className="workspace-metric">
-                <span>Komisi platform</span>
-                <strong>{formatCurrency(-(totals.COMMISSION ?? 0))}</strong>
-                <small>3% dari harga tiket setelah voucher</small>
+              <article className={metricClass}>
+                <span className={metricLabelClass}>Komisi platform</span>
+                <strong className={metricValueClass}>{formatCurrency(-(totals.COMMISSION ?? 0))}</strong>
+                <small className={metricLabelClass}>3% dari harga tiket setelah voucher</small>
               </article>
-              <article className="workspace-metric">
-                <span>Biaya gateway</span>
-                <strong>{formatCurrency(-(totals.GATEWAY_FEE ?? 0))}</strong>
-                <small>Dicatat saat rekonsiliasi</small>
+              <article className={metricClass}>
+                <span className={metricLabelClass}>Biaya gateway</span>
+                <strong className={metricValueClass}>{formatCurrency(-(totals.GATEWAY_FEE ?? 0))}</strong>
+                <small className={metricLabelClass}>Dicatat saat rekonsiliasi</small>
               </article>
-              <article className="workspace-metric">
-                <span>Refund</span>
-                <strong>{formatCurrency(-(totals.REFUND ?? 0))}</strong>
-                <small>Termasuk pembalikan komisi</small>
+              <article className={metricClass}>
+                <span className={metricLabelClass}>Refund</span>
+                <strong className={metricValueClass}>{formatCurrency(-(totals.REFUND ?? 0))}</strong>
+                <small className={metricLabelClass}>Termasuk pembalikan komisi</small>
               </article>
-              <article className="workspace-metric">
-                <span>Sudah dicairkan</span>
-                <strong>{formatCurrency(totals.PAYOUT ?? 0)}</strong>
-                <small>Transfer yang sudah ditandai lunas</small>
+              <article className={metricClass}>
+                <span className={metricLabelClass}>Sudah dicairkan</span>
+                <strong className={metricValueClass}>{formatCurrency(totals.PAYOUT ?? 0)}</strong>
+                <small className={metricLabelClass}>Transfer yang sudah ditandai lunas</small>
               </article>
             </section>
 
-            <section className="workspace-panel">
-              <div className="workspace-section-heading">
+            <section className={panelClass}>
+              <div className={sectionHeadingClass}>
                 <div>
-                  <span className="workspace-eyebrow">PER EVENT</span>
-                  <h2>Rincian dan pengajuan</h2>
-                  <p>Pilih event untuk melihat saldo yang belum dicairkan.</p>
+                  <span>PER EVENT</span>
+                  <h2 className={sectionTitleClass}>Rincian dan pengajuan</h2>
+                  <p className={sectionTextClass}>Pilih event untuk melihat saldo yang belum dicairkan.</p>
                 </div>
-                <label className="workspace-role-select">
+                <label className={roleSelectClass}>
                   Event
                   <select
                     value={selectedEventId}
                     onChange={(event) => setManualEventId(event.target.value)}
+                    className={roleSelectInputClass}
                   >
                     {events.map((event) => (
                       <option key={event.id} value={event.id}>{event.title}</option>
@@ -149,55 +211,58 @@ export function OrganizerFinancePage() {
                 </label>
               </div>
 
-              {events.length === 0 && <p className="workspace-empty">Belum ada event.</p>}
+              {events.length === 0 && <p className={emptyClass}>Belum ada event.</p>}
 
               {selectedEvent && (
                 <>
-                  <div className="workspace-detail-grid">
-                    <div>
-                      <span>Status event</span>
-                      <strong><StatusPill status={selectedEvent.status} /></strong>
-                    </div>
-                    <div>
-                      <span>Penjualan event</span>
-                      <strong>{formatCurrency(eventFinance?.grossSales ?? 0)}</strong>
-                    </div>
-                    <div>
-                      <span>Komisi event</span>
-                      <strong>{formatCurrency(eventFinance?.commissionTotal ?? 0)}</strong>
-                    </div>
-                    <div>
-                      <span>Refund event</span>
-                      <strong>{formatCurrency(eventFinance?.refundTotal ?? 0)}</strong>
-                    </div>
-                    <div>
-                      <span>Saldo tersedia event</span>
-                      <strong>{formatCurrency(eventFinance?.availableBalance ?? 0)}</strong>
-                    </div>
-                    <div>
-                      <span>Dana ditahan event</span>
-                      <strong>{formatCurrency(eventFinance?.heldBalance ?? 0)}</strong>
-                    </div>
-                    <div>
-                      <span>Pencairan aktif</span>
-                      <strong>
-                        {eventFinance?.activePayout
-                          ? `${eventFinance.activePayout.payoutCode} · ${eventFinance.activePayout.status}`
-                          : 'Tidak ada'}
-                      </strong>
-                    </div>
-                  </div>
+                  <DetailGrid>
+                    <DetailItem label="Status event">
+                      <StatusPill status={selectedEvent.status} />
+                    </DetailItem>
+                    <DetailItem label="Penjualan event">
+                      {formatCurrency(eventFinance?.grossSales ?? 0)}
+                    </DetailItem>
+                    <DetailItem label="Komisi event">
+                      {formatCurrency(eventFinance?.commissionTotal ?? 0)}
+                    </DetailItem>
+                    <DetailItem label="Refund event">
+                      {formatCurrency(eventFinance?.refundTotal ?? 0)}
+                    </DetailItem>
+                    <DetailItem label="Saldo tersedia event">
+                      {formatCurrency(eventFinance?.availableBalance ?? 0)}
+                    </DetailItem>
+                    <DetailItem label="Dana ditahan event">
+                      {formatCurrency(eventFinance?.heldBalance ?? 0)}
+                    </DetailItem>
+                    <DetailItem label="Pencairan aktif">
+                      {eventFinance?.activePayout
+                        ? `${eventFinance.activePayout.payoutCode} · ${eventFinance.activePayout.status}`
+                        : 'Tidak ada'}
+                    </DetailItem>
+                  </DetailGrid>
 
-                  <div className="workspace-payout-action">
+                  <div className={payoutActionClass}>
                     <button
-                      className="workspace-button workspace-button-primary"
+                      className={primaryButtonClass}
                       type="button"
-                      disabled={requesting || Boolean(blockReason) || !hasPermission(user, 'payout.request')}
+                      disabled={requesting || finishingEvent || Boolean(blockReason) || !hasPermission(user, 'payout.request')}
                       onClick={() => void requestPayout()}
                     >
                       {requesting ? 'Mengajukan...' : 'Ajukan pencairan'}
                     </button>
-                    <span className="workspace-hint">
+                    {import.meta.env.DEV &&
+                      hasPermission(user, 'event.update') &&
+                      ['PUBLISHED', 'ONGOING'].includes(selectedEvent.status) && (
+                        <button
+                          className={secondaryButtonClass}
+                          type="button"
+                          disabled={requesting || finishingEvent}
+                          onClick={() => void finishEventForTesting()}
+                        >
+                          {finishingEvent ? 'Menyelesaikan...' : 'Selesaikan event (testing)'}
+                        </button>
+                      )}
+                    <span className={hintClass}>
                       {hasPermission(user, 'payout.request')
                         ? blockReason || `Saldo yang diajukan ${formatCurrency(eventFinance?.availableBalance ?? 0)}.`
                         : 'Peran Anda tidak dapat mengajukan pencairan.'}
@@ -210,61 +275,81 @@ export function OrganizerFinancePage() {
               <Notice message={notice} />
             </section>
 
-            <section className="workspace-panel">
-              <div className="workspace-section-heading">
+            <section className={panelClass}>
+              <div className={sectionHeadingClass}>
                 <div>
-                  <span className="workspace-eyebrow">LEDGER</span>
-                  <h2>Mutasi terakhir</h2>
-                  <p>Dua puluh entri terbaru. Nilai negatif mengurangi saldo organizer.</p>
+                  <span>LEDGER</span>
+                  <h2 className={sectionTitleClass}>Mutasi terakhir</h2>
+                  <p className={sectionTextClass}>Dua puluh entri terbaru. Nilai negatif mengurangi saldo organizer.</p>
                 </div>
               </div>
-              <div className="workspace-table-wrap">
-                <table className="workspace-table">
+              <div className={tableWrapClass}>
+                <table className={tableClass}>
                   <thead>
-                    <tr><th>Jenis</th><th>Keterangan</th><th>Order</th><th>Nilai</th><th>Waktu</th></tr>
+                    <tr>
+                      <th className={thClass}>Jenis</th>
+                      <th className={thClass}>Keterangan</th>
+                      <th className={thClass}>Order</th>
+                      <th className={thClass}>Nilai</th>
+                      <th className={thClass}>Waktu</th>
+                    </tr>
                   </thead>
                   <tbody>
                     {summary.entries.map((entry) => (
                       <tr key={entry.id}>
-                        <td>{entry.entryType}</td>
-                        <td>{entry.description ?? '—'}</td>
-                        <td>{entry.order?.orderCode ?? '—'}</td>
-                        <td>{formatCurrency(entry.amount)}</td>
-                        <td>{formatDate(entry.createdAt)}</td>
+                        <td className={tdClass}>{entry.entryType}</td>
+                        <td className={tdClass}>{entry.description ?? '—'}</td>
+                        <td className={tdClass}>{entry.order?.orderCode ?? '—'}</td>
+                        <td className={tdClass}>{formatCurrency(entry.amount)}</td>
+                        <td className={tdClass}>{formatDate(entry.createdAt)}</td>
                       </tr>
                     ))}
                     {summary.entries.length === 0 && (
-                      <tr><td colSpan={5}>Belum ada mutasi keuangan untuk organizer ini.</td></tr>
+                      <tr>
+                        <td className={tdClass} colSpan={5}>Belum ada mutasi keuangan untuk organizer ini.</td>
+                      </tr>
                     )}
                   </tbody>
                 </table>
               </div>
             </section>
 
-            <section className="workspace-panel">
-              <div className="workspace-section-heading">
+            <section className={panelClass}>
+              <div className={sectionHeadingClass}>
                 <div>
-                  <span className="workspace-eyebrow">RIWAYAT PENCAIRAN</span>
-                  <h2>Pencairan dana</h2>
+                  <span>RIWAYAT PENCAIRAN</span>
+                  <h2 className={sectionTitleClass}>Pencairan dana</h2>
                 </div>
               </div>
-              <div className="workspace-table-wrap">
-                <table className="workspace-table">
+              <div className={tableWrapClass}>
+                <table className={tableClass}>
                   <thead>
-                    <tr><th>Kode</th><th>Event</th><th>Rekening</th><th>Jumlah</th><th>Status</th><th>Diajukan</th></tr>
+                    <tr>
+                      <th className={thClass}>Kode</th>
+                      <th className={thClass}>Event</th>
+                      <th className={thClass}>Rekening</th>
+                      <th className={thClass}>Jumlah</th>
+                      <th className={thClass}>Status</th>
+                      <th className={thClass}>Diajukan</th>
+                    </tr>
                   </thead>
                   <tbody>
                     {payouts.map((payout) => (
                       <tr key={payout.id}>
-                        <td>{payout.payoutCode}</td>
-                        <td>{payout.event.title}</td>
-                        <td>{payout.bankAccount.bankName}<small>{payout.bankAccount.accountNumber}</small></td>
-                        <td>{formatCurrency(payout.netAmount)}</td>
-                        <td><StatusPill status={payout.status} /></td>
-                        <td>{formatDate(payout.createdAt)}</td>
+                        <td className={tdClass}>{payout.payoutCode}</td>
+                        <td className={tdClass}>{payout.event.title}</td>
+                        <td className={tdClass}>
+                          {payout.bankAccount.bankName}
+                          <small className={smallClass}>{payout.bankAccount.accountNumber}</small>
+                        </td>
+                        <td className={tdClass}>{formatCurrency(payout.netAmount)}</td>
+                        <td className={tdClass}><StatusPill status={payout.status} /></td>
+                        <td className={tdClass}>{formatDate(payout.createdAt)}</td>
                       </tr>
                     ))}
-                    {payouts.length === 0 && <tr><td colSpan={6}>Belum ada pencairan.</td></tr>}
+                    {payouts.length === 0 && (
+                      <tr><td className={tdClass} colSpan={6}>Belum ada pencairan.</td></tr>
+                    )}
                   </tbody>
                 </table>
               </div>
