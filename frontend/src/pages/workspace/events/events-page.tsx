@@ -21,7 +21,6 @@ import {
   wsButtonDanger,
   wsButtonPrimary,
   wsButtonSecondary,
-  wsTextButton,
 } from './shared'
 
 type StatusTab = {
@@ -30,7 +29,7 @@ type StatusTab = {
 }
 
 const statusTabs: StatusTab[] = [
-  { value: 'ALL', label: 'Semua' },
+  { value: 'ALL', label: 'Semua status' },
   { value: 'DRAFT', label: 'Draf' },
   { value: 'REJECTED', label: 'Ditolak' },
   { value: 'PENDING_REVIEW', label: 'Menunggu review' },
@@ -38,15 +37,6 @@ const statusTabs: StatusTab[] = [
   { value: 'ONGOING', label: 'Berlangsung' },
   { value: 'FINISHED', label: 'Selesai' },
   { value: 'CANCELLED', label: 'Dibatalkan' },
-]
-
-type SortValue = 'start-asc' | 'start-desc' | 'created-desc' | 'title-asc'
-
-const sortOptions: Array<{ value: SortValue; label: string }> = [
-  { value: 'start-asc', label: 'Mulai terdekat' },
-  { value: 'start-desc', label: 'Mulai terjauh' },
-  { value: 'created-desc', label: 'Terbaru dibuat' },
-  { value: 'title-asc', label: 'Nama A-Z' },
 ]
 
 const PAGE_SIZE = 8
@@ -64,13 +54,6 @@ const metricClass =
   'grid gap-[6px] rounded-[10px] border border-line bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] [&>span]:text-[11px] [&>span]:font-medium [&>span]:text-subtle [&>strong]:text-2xl [&>strong]:leading-[1.1] [&>strong]:font-[650] [&>strong]:tracking-[-0.02em] [&>strong]:text-brand-navy [&>small]:text-[10px] [&>small]:text-subtle'
 const panelClass =
   'min-w-0 scroll-mt-[126px] overflow-hidden rounded-[8px] border border-line bg-white p-0 shadow-[0_1px_3px_rgba(0,0,0,0.03)]'
-const tabsClass = 'flex gap-1 overflow-x-auto border-b border-line px-5 pt-1 [@media(max-width:760px)]:px-3'
-const tabClass =
-  'inline-flex min-h-11 cursor-pointer items-center gap-[6px] border-0 border-b-2 border-transparent bg-transparent px-3 text-xs font-semibold whitespace-nowrap text-subtle hover:text-brand-navy focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[rgba(11,98,168,0.24)]'
-const tabActiveClass = 'border-b-brand-deep text-brand-deep'
-const tabCountClass =
-  'inline-flex min-w-5 items-center justify-center rounded-full bg-[#f1f5f9] px-[6px] py-px text-[10px] font-bold text-subtle'
-const tabCountActiveClass = 'bg-brand-light text-brand-deep'
 const toolbarClass =
   'flex flex-wrap items-center justify-between gap-3 px-5 py-4 [@media(max-width:760px)]:px-4 [@media(max-width:760px)]:py-[14px]'
 const searchClass =
@@ -80,29 +63,35 @@ const searchIconClass =
 const searchInputClass =
   'min-h-11 w-full rounded-[8px] border border-[#d6e0ec] bg-white py-0 pr-3 pl-9 text-xs text-ink focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[rgba(11,98,168,0.24)]'
 const toolbarRightClass = 'flex flex-wrap items-center gap-2 [@media(max-width:760px)]:w-full'
-const selectClass =
-  'min-h-11 rounded-[8px] border border-[#d6e0ec] bg-white px-[10px] py-0 text-xs text-ink focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[rgba(11,98,168,0.24)] [@media(max-width:760px)]:min-w-0 [@media(max-width:760px)]:flex-[1_1_120px]'
-const resetClass = `${wsTextButton} min-h-11`
-const iconButtonClass =
-  'inline-flex h-11 w-11 flex-none cursor-pointer items-center justify-center rounded-[8px] border border-[#d6e0ec] bg-white p-0 text-brand-navy hover:bg-[#f6f8fb] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[rgba(11,98,168,0.24)] [&_svg]:h-[18px] [&_svg]:w-[18px]'
+const statusTriggerClass =
+  'inline-flex min-h-11 min-w-[170px] cursor-pointer items-center justify-between gap-3 rounded-[8px] border border-[#d6e0ec] bg-white px-[10px] py-0 text-xs font-medium text-ink hover:bg-[#f6f8fb] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[rgba(11,98,168,0.24)] [@media(max-width:760px)]:w-full'
+const statusChevronClass = 'h-4 w-4 flex-none text-subtle transition-transform duration-200'
+const statusOptionClass = 'justify-between text-left'
+const statusOptionActiveClass = 'bg-brand-light font-semibold text-brand-deep hover:bg-brand-light hover:text-brand-deep'
 const panelAlertErrorClass =
   'mx-5 mt-0 mb-[14px] rounded-[6px] border border-[#f1caca] bg-[#fff3f3] px-[14px] py-3 text-xs text-[#9c3438] [@media(max-width:760px)]:mx-4'
 const panelAlertSuccessClass =
   'mx-5 mt-0 mb-[14px] rounded-[6px] border border-[#cce8d8] bg-[#effaf4] px-[14px] py-3 text-xs text-[#236942] [@media(max-width:760px)]:mx-4'
 const panelMessageClass =
-  'm-0 rounded-[6px] bg-[#edf5fd] px-5 pt-0 pb-[14px] text-xs leading-[1.5] text-[#345b7e] [@media(max-width:760px)]:px-4'
+  'm-0 flex items-center gap-2 bg-[#f8fafc] px-5 py-3 text-xs leading-[1.5] text-subtle [@media(max-width:760px)]:px-4'
+const skeletonBlockClass = 'animate-pulse rounded-[6px] bg-[#eef2f6]'
+const skeletonTableWrapClass = 'w-full overflow-hidden [@media(max-width:760px)]:hidden'
+const skeletonCardWrapClass = 'hidden gap-3 px-4 pb-4 [@media(max-width:760px)]:grid'
+const skeletonCardClass = 'grid gap-[10px] rounded-[10px] border border-line-light bg-white p-[14px]'
+const skeletonCountClass = 'h-3 w-7'
+const skeletonLineClass = 'h-3 w-28'
+const skeletonSubLineClass = 'h-2.5 w-20'
+const skeletonSpinnerClass = 'h-4 w-4 flex-none animate-spin text-brand-deep'
 const errorRowClass = 'flex flex-wrap items-center justify-between gap-[10px]'
 const emptyClass =
   'grid justify-items-center gap-2 px-5 py-12 text-center [@media(max-width:760px)]:px-4 [@media(max-width:760px)]:py-9 [&_h2]:m-0 [&_h2]:text-base [&_h2]:font-semibold [&_h2]:text-brand-navy [&_p]:m-0 [&_p]:max-w-[420px] [&_p]:text-xs [&_p]:leading-[1.55] [&_p]:text-subtle'
 const tableWrapClass = 'w-full overflow-x-auto [@media(max-width:760px)]:hidden'
 const tableClass =
-  'w-full border-collapse text-left text-xs [&_th]:border-t [&_th]:border-b [&_th]:border-line-light [&_th]:bg-[#f8fafc] [&_th]:px-[14px] [&_th]:py-[11px] [&_th]:text-[10px] [&_th]:font-[750] [&_th]:tracking-[0.02em] [&_th]:uppercase [&_th]:whitespace-nowrap [&_th]:text-subtle [&_th:first-child]:pl-5 [&_td]:border-b [&_td]:border-[#edf1f5] [&_td]:px-[14px] [&_td]:py-3 [&_td]:align-middle [&_td]:text-secondary [&_td:first-child]:pl-5 [&_tbody_tr:last-child_td]:border-b-0 [&_tbody_tr:hover_td]:bg-[#fbfdff] [&_td_small]:mt-[3px] [&_td_small]:block [&_td_small]:text-[10px] [&_td_small]:text-subtle'
+  'w-full border-collapse text-left text-xs [&_th]:border-t [&_th]:border-b [&_th]:border-line-light [&_th]:bg-[#f8fafc] [&_th]:px-[14px] [&_th]:py-[11px] [&_th]:text-left [&_th]:text-[10px] [&_th]:font-[750] [&_th]:tracking-[0.02em] [&_th]:uppercase [&_th]:whitespace-nowrap [&_th]:text-subtle [&_th:first-child]:pl-5 [&_td]:border-b [&_td]:border-[#edf1f5] [&_td]:px-[14px] [&_td]:py-3 [&_td]:align-middle [&_td]:text-secondary [&_td:first-child]:pl-5 [&_tbody_tr:last-child_td]:border-b-0 [&_tbody_tr:hover_td]:bg-[#fbfdff] [&_td_small]:mt-[3px] [&_td_small]:block [&_td_small]:text-[10px] [&_td_small]:text-subtle'
 const tableEventClass =
   'flex min-w-[200px] items-center gap-[10px] [&>div]:min-w-0 [&>div>strong]:block [&>div>strong]:overflow-hidden [&>div>strong]:text-ellipsis [&>div>strong]:whitespace-nowrap [&>div>strong]:text-xs [&>div>strong]:font-semibold [&>div>strong]:text-brand-navy [&>div>small]:mt-[3px] [&>div>small]:block [&>div>small]:text-[10px] [&>div>small]:text-subtle'
 const thumbClass =
   'h-14 w-11 flex-none rounded-[6px] border border-[#dce4ee] bg-[#eef2f6] object-cover'
-const thumbFallbackClass =
-  'grid place-items-center bg-brand-light text-[15px] font-bold text-brand-deep'
 const dateMainClass = 'block text-[11px] font-medium text-ink'
 const actionsCellClass = 'pr-5 text-right'
 const kebabClass =
@@ -123,9 +112,11 @@ const paginationActionsClass =
 const paginationButtonClass = `${wsButtonSecondary} min-h-[38px] text-[11px] [@media(max-width:760px)]:min-h-11`
 const actionMenuClass =
   'fixed z-[400] flex max-h-[calc(100vh-16px)] flex-col overflow-y-auto rounded-[10px] border border-line bg-white p-[6px] shadow-[0_12px_32px_rgba(16,24,40,0.16)]'
-const menuItemClass =
-  'flex min-h-10 w-full cursor-pointer items-center rounded-[6px] border-0 bg-transparent px-[10px] text-left text-xs font-medium text-secondary no-underline hover:bg-[#f1f5f9] hover:text-ink focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[rgba(11,98,168,0.24)] disabled:cursor-not-allowed disabled:opacity-55 [@media(max-width:760px)]:min-h-11'
-const menuItemDangerClass = 'text-[#a63d42] hover:bg-[#fff3f3] hover:text-[#a63d42]'
+const menuItemBaseClass =
+  'flex min-h-10 w-full cursor-pointer items-center rounded-[6px] border-0 px-[10px] text-left text-xs font-medium no-underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[rgba(11,98,168,0.24)] disabled:cursor-not-allowed disabled:opacity-55 [@media(max-width:760px)]:min-h-11'
+const menuItemInactiveClass = 'bg-transparent text-secondary hover:bg-[#f1f5f9] hover:text-ink'
+const menuItemClass = `${menuItemBaseClass} ${menuItemInactiveClass}`
+const menuItemDangerClass = 'bg-transparent text-[#a63d42] hover:bg-[#fff3f3] hover:text-[#a63d42]'
 
 type WizardState = {
   mode: 'create' | 'edit'
@@ -146,8 +137,6 @@ export function EventWorkspacePage() {
   const [actionError, setActionError] = useState('')
   const [tab, setTab] = useState('ALL')
   const [search, setSearch] = useState('')
-  const [cityFilter, setCityFilter] = useState('')
-  const [sortBy, setSortBy] = useState<SortValue>('start-asc')
   const [page, setPage] = useState(1)
   const [wizard, setWizard] = useState<WizardState | null>(null)
   const [gateEvent, setGateEvent] = useState<ManagedEvent | null>(null)
@@ -156,7 +145,10 @@ export function EventWorkspacePage() {
   const [cancelBusy, setCancelBusy] = useState(false)
   const [busyEventId, setBusyEventId] = useState('')
   const [menuState, setMenuState] = useState<{ event: ManagedEvent; top: number; left: number } | null>(null)
+  const [statusMenu, setStatusMenu] = useState<{ top: number; left: number; width: number } | null>(null)
   const menuRef = useRef<HTMLDivElement>(null)
+  const statusMenuRef = useRef<HTMLDivElement>(null)
+  const statusTriggerRef = useRef<HTMLButtonElement>(null)
 
   const canCreate = Boolean(user && hasPermission(user, 'event.create'))
   const canUpdate = Boolean(user && hasPermission(user, 'event.update'))
@@ -224,6 +216,56 @@ export function EventWorkspacePage() {
     }
   }, [menuState])
 
+  useEffect(() => {
+    if (!statusMenu) return
+    const closeOnOutside = (pointerEvent: MouseEvent) => {
+      if (!(pointerEvent.target instanceof Node)) return
+      if (statusMenuRef.current?.contains(pointerEvent.target)) return
+      if (statusTriggerRef.current?.contains(pointerEvent.target)) return
+      setStatusMenu(null)
+    }
+    const closeOnKey = (keyEvent: KeyboardEvent) => {
+      if (keyEvent.key === 'Escape') setStatusMenu(null)
+    }
+    const close = () => setStatusMenu(null)
+    window.addEventListener('mousedown', closeOnOutside)
+    window.addEventListener('keydown', closeOnKey)
+    window.addEventListener('resize', close)
+    window.addEventListener('scroll', close, true)
+    return () => {
+      window.removeEventListener('mousedown', closeOnOutside)
+      window.removeEventListener('keydown', closeOnKey)
+      window.removeEventListener('resize', close)
+      window.removeEventListener('scroll', close, true)
+    }
+  }, [statusMenu])
+
+  useLayoutEffect(() => {
+    if (!statusMenu || !statusMenuRef.current) return
+    const rect = statusMenuRef.current.getBoundingClientRect()
+    if (rect.bottom > window.innerHeight - 8) {
+      const nextTop = Math.max(8, window.innerHeight - rect.height - 12)
+      statusMenuRef.current.style.top = `${nextTop}px`
+    }
+    if (rect.right > window.innerWidth - 8) {
+      statusMenuRef.current.style.left = `${Math.max(8, window.innerWidth - rect.width - 8)}px`
+    }
+  }, [statusMenu])
+
+  const openStatusMenu = (trigger: HTMLButtonElement) => {
+    if (statusMenu) {
+      setStatusMenu(null)
+      return
+    }
+    const rect = trigger.getBoundingClientRect()
+    const width = Math.max(rect.width, 200)
+    setStatusMenu({
+      top: rect.bottom + 6,
+      left: Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8)),
+      width,
+    })
+  }
+
   useLayoutEffect(() => {
     if (!menuState || !menuRef.current) return
     const rect = menuRef.current.getBoundingClientRect()
@@ -240,11 +282,6 @@ export function EventWorkspacePage() {
     setReloadKey((key) => key + 1)
   }, [])
 
-  const cities = useMemo(
-    () => [...new Set(events.map((event) => event.city))].sort((a, b) => a.localeCompare(b, 'id')),
-    [events],
-  )
-
   const summary = useMemo(() => ({
     total: events.length,
     active: events.filter((event) => ['PUBLISHED', 'ONGOING'].includes(event.status)).length,
@@ -253,45 +290,21 @@ export function EventWorkspacePage() {
     vouchers: events.reduce((total, event) => total + (event._count?.vouchers ?? 0), 0),
   }), [events])
 
-  const tabCounts = useMemo(() => {
-    const counts: Record<string, number> = { ALL: events.length }
-    for (const event of events) {
-      counts[event.status] = (counts[event.status] ?? 0) + 1
-    }
-    return counts
-  }, [events])
-
   const filteredEvents = useMemo(() => {
     const query = search.trim().toLowerCase()
     const list = events.filter((event) => {
       if (tab !== 'ALL' && event.status !== tab) return false
-      if (cityFilter && event.city !== cityFilter) return false
       if (!query) return true
       return [event.title, event.venueName, event.city, event.slug]
         .some((value) => value.toLowerCase().includes(query))
     })
-    return [...list].sort((a, b) => {
-      if (sortBy === 'title-asc') return a.title.localeCompare(b.title, 'id')
-      if (sortBy === 'created-desc') {
-        return new Date(b.createdAt ?? 0).getTime() - new Date(a.createdAt ?? 0).getTime()
-      }
-      const diff = new Date(a.startAt).getTime() - new Date(b.startAt).getTime()
-      return sortBy === 'start-desc' ? -diff : diff
-    })
-  }, [events, tab, cityFilter, search, sortBy])
+    return [...list].sort((a, b) => new Date(a.startAt).getTime() - new Date(b.startAt).getTime())
+  }, [events, tab, search])
 
   const totalPages = Math.max(1, Math.ceil(filteredEvents.length / PAGE_SIZE))
   const safePage = Math.min(page, totalPages)
   const visibleEvents = filteredEvents.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
   const initialLoading = loading && events.length === 0
-
-  const resetFilters = () => {
-    setTab('ALL')
-    setSearch('')
-    setCityFilter('')
-    setSortBy('start-asc')
-    setPage(1)
-  }
 
   const openWizard = (nextWizard: WizardState) => {
     setActionError('')
@@ -395,7 +408,6 @@ export function EventWorkspacePage() {
       <div className={pageClass}>
         <header className={headingClass}>
           <div>
-            <span>OPERASIONAL EVENT</span>
             <h1 className={headingTitleClass}>Event</h1>
           </div>
         </header>
@@ -410,7 +422,6 @@ export function EventWorkspacePage() {
     <div className={pageClass}>
       <header className={headingClass}>
         <div>
-          <span>OPERASIONAL EVENT</span>
           <h1 className={headingTitleClass}>Event</h1>
           <p className={headingTextClass}>Pantau ringkasan dan kelola seluruh event organizer Anda dari satu halaman.</p>
         </div>
@@ -455,25 +466,6 @@ export function EventWorkspacePage() {
       </section>
 
       <section className={panelClass}>
-        <div className={tabsClass} role="tablist" aria-label="Filter status event">
-          {statusTabs.map((statusTab) => (
-            <button
-              key={statusTab.value}
-              type="button"
-              role="tab"
-              aria-selected={tab === statusTab.value}
-              className={cn(tabClass, tab === statusTab.value && tabActiveClass)}
-              onClick={() => {
-                setTab(statusTab.value)
-                setPage(1)
-              }}
-            >
-              {statusTab.label}
-              <span className={cn(tabCountClass, tab === statusTab.value && tabCountActiveClass)}>{tabCounts[statusTab.value] ?? 0}</span>
-            </button>
-          ))}
-        </div>
-
         <div className={toolbarClass}>
           <div className={searchClass}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className={searchIconClass}>
@@ -493,48 +485,24 @@ export function EventWorkspacePage() {
             />
           </div>
           <div className={toolbarRightClass}>
-            <select
-              className={selectClass}
-              value={sortBy}
-              onChange={(changeEvent) => {
-                setSortBy(changeEvent.target.value as SortValue)
-                setPage(1)
-              }}
-              aria-label="Urutkan event"
-            >
-              {sortOptions.map((option) => (
-                <option key={option.value} value={option.value}>{option.label}</option>
-              ))}
-            </select>
-            <select
-              className={selectClass}
-              value={cityFilter}
-              onChange={(changeEvent) => {
-                setCityFilter(changeEvent.target.value)
-                setPage(1)
-              }}
-              aria-label="Filter kota"
-            >
-              <option value="">Semua kota</option>
-              {cities.map((city) => (
-                <option key={city} value={city}>{city}</option>
-              ))}
-            </select>
-            {(search || cityFilter || tab !== 'ALL' || sortBy !== 'start-asc') && (
-              <button type="button" className={resetClass} onClick={resetFilters}>
-                Reset filter
-              </button>
-            )}
             <button
+              ref={statusTriggerRef}
               type="button"
-              className={iconButtonClass}
-              onClick={reloadEvents}
-              aria-label="Muat ulang daftar event"
-              title="Muat ulang"
+              className={statusTriggerClass}
+              aria-haspopup="listbox"
+              aria-expanded={Boolean(statusMenu)}
+              onClick={(clickEvent) => openStatusMenu(clickEvent.currentTarget)}
             >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                <path d="M20 11a8 8 0 1 0-2.3 6.3" strokeLinecap="round" />
-                <path d="M20 4v7h-7" strokeLinecap="round" strokeLinejoin="round" />
+              <span>{statusTabs.find((statusTab) => statusTab.value === tab)?.label ?? 'Semua status'}</span>
+              <svg
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                aria-hidden="true"
+                className={cn(statusChevronClass, statusMenu && 'rotate-180')}
+              >
+                <path d="m6 9 4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             </button>
           </div>
@@ -543,9 +511,89 @@ export function EventWorkspacePage() {
         {actionError && <div className={panelAlertErrorClass} role="alert">{actionError}</div>}
         {notice && <div className={panelAlertSuccessClass} role="status">{notice}</div>}
 
-        {initialLoading && <p className={panelMessageClass} role="status">Memuat daftar event...</p>}
+        {initialLoading && (
+          <div role="status" aria-live="polite">
+            <span className="sr-only">Memuat daftar event...</span>
+            <div className={skeletonTableWrapClass} aria-hidden="true">
+              <table className={tableClass}>
+                <thead>
+                  <tr>
+                    <th>Event</th>
+                    <th>Jadwal</th>
+                    <th>Venue</th>
+                    <th>Status</th>
+                    <th>Kategori</th>
+                    <th>Voucher</th>
+                    <th className={`${actionsCellClass} text-right!`}>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[0, 1, 2, 3, 4].map((row) => (
+                    <tr key={row}>
+                      <td>
+                        <div className="flex min-w-[200px] items-center gap-[10px]">
+                          <div className={`${skeletonBlockClass} h-14 w-11 flex-none`} />
+                          <div className="grid flex-1 gap-2">
+                            <div className={`${skeletonBlockClass} h-3 w-[55%]`} />
+                            <div className={`${skeletonBlockClass} h-2.5 w-[35%]`} />
+                          </div>
+                        </div>
+                      </td>
+                      <td>
+                        <div className="grid gap-2">
+                          <div className={`${skeletonBlockClass} ${skeletonLineClass}`} />
+                          <div className={`${skeletonBlockClass} ${skeletonSubLineClass}`} />
+                        </div>
+                      </td>
+                      <td>
+                        <div className="grid gap-2">
+                          <div className={`${skeletonBlockClass} ${skeletonLineClass}`} />
+                          <div className={`${skeletonBlockClass} ${skeletonSubLineClass}`} />
+                        </div>
+                      </td>
+                      <td>
+                        <div className={`${skeletonBlockClass} h-6 w-16 rounded-full`} />
+                      </td>
+                      <td>
+                        <div className={`${skeletonBlockClass} ${skeletonCountClass}`} />
+                      </td>
+                      <td>
+                        <div className={`${skeletonBlockClass} ${skeletonCountClass}`} />
+                      </td>
+                      <td className={actionsCellClass}>
+                        <div className={`${skeletonBlockClass} ml-auto h-10 w-10`} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className={skeletonCardWrapClass} aria-hidden="true">
+              {[0, 1, 2].map((card) => (
+                <div key={card} className={skeletonCardClass}>
+                  <div className="flex items-start gap-[10px]">
+                    <div className={`${skeletonBlockClass} h-14 w-11 flex-none`} />
+                    <div className="grid flex-1 gap-2">
+                      <div className={`${skeletonBlockClass} h-3 w-[60%]`} />
+                      <div className={`${skeletonBlockClass} h-2.5 w-[40%]`} />
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className={`${skeletonBlockClass} h-6 w-16 rounded-full`} />
+                    <div className={`${skeletonBlockClass} ${skeletonLineClass}`} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
         {loading && events.length > 0 && (
-          <p className={panelMessageClass} role="status">Memuat ulang data event...</p>
+          <p className={panelMessageClass} role="status">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className={skeletonSpinnerClass}>
+              <path d="M12 3a9 9 0 1 0 9 9" strokeLinecap="round" />
+            </svg>
+            Memuat ulang data event...
+          </p>
         )}
         {error && (
           <div className={`${panelAlertErrorClass} ${errorRowClass}`} role="alert">
@@ -562,13 +610,8 @@ export function EventWorkspacePage() {
             <p>
               {events.length === 0
                 ? 'Klik Buat konser untuk membuat event pertama Anda.'
-                : 'Ubah kata kunci atau reset filter untuk melihat event lainnya.'}
+                : 'Ubah kata kunci atau filter status untuk melihat event lainnya.'}
             </p>
-            {events.length > 0 && (
-              <button type="button" className={wsButtonSecondary} onClick={resetFilters}>
-                Reset filter
-              </button>
-            )}
           </div>
         )}
 
@@ -584,7 +627,7 @@ export function EventWorkspacePage() {
                     <th>Status</th>
                     <th>Kategori</th>
                     <th>Voucher</th>
-                    <th className={actionsCellClass}><span className="sr-only">Aksi</span></th>
+                    <th className={`${actionsCellClass} text-right!`}>Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -592,7 +635,7 @@ export function EventWorkspacePage() {
                     <tr key={event.id}>
                       <td>
                         <div className={tableEventClass}>
-                          {event.posterUrl ? (
+                          {event.posterUrl && (
                             <img
                               className={thumbClass}
                               src={resolveAssetUrl(event.posterUrl) ?? undefined}
@@ -601,10 +644,6 @@ export function EventWorkspacePage() {
                               height="56"
                               loading="lazy"
                             />
-                          ) : (
-                            <span className={`${thumbClass} ${thumbFallbackClass}`} aria-hidden="true">
-                              {event.title.charAt(0).toUpperCase()}
-                            </span>
                           )}
                           <div>
                             <strong>{event.title}</strong>
@@ -638,7 +677,7 @@ export function EventWorkspacePage() {
               {visibleEvents.map((event) => (
                 <article className={cardClass} key={event.id}>
                   <div className={cardHeadClass}>
-                    {event.posterUrl ? (
+                    {event.posterUrl && (
                       <img
                         className={thumbClass}
                         src={resolveAssetUrl(event.posterUrl) ?? undefined}
@@ -647,10 +686,6 @@ export function EventWorkspacePage() {
                         height="56"
                         loading="lazy"
                       />
-                    ) : (
-                      <span className={`${thumbClass} ${thumbFallbackClass}`} aria-hidden="true">
-                        {event.title.charAt(0).toUpperCase()}
-                      </span>
                     )}
                     <div className={cardTitleClass}>
                       <strong>{event.title}</strong>
@@ -699,6 +734,49 @@ export function EventWorkspacePage() {
           </>
         )}
       </section>
+
+      {statusMenu && (
+        <div
+          ref={statusMenuRef}
+          className={actionMenuClass}
+          role="listbox"
+          aria-label="Filter status event"
+          style={{ top: statusMenu.top, left: statusMenu.left, width: statusMenu.width }}
+        >
+          {statusTabs.map((statusTab) => (
+            <button
+              key={statusTab.value}
+              type="button"
+              role="option"
+              aria-selected={tab === statusTab.value}
+              className={cn(
+                menuItemBaseClass,
+                statusOptionClass,
+                tab === statusTab.value ? statusOptionActiveClass : menuItemInactiveClass,
+              )}
+              onClick={() => {
+                setTab(statusTab.value)
+                setPage(1)
+                setStatusMenu(null)
+              }}
+            >
+              <span>{statusTab.label}</span>
+              {tab === statusTab.value && (
+                <svg
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  aria-hidden="true"
+                  className="h-4 w-4 flex-none"
+                >
+                  <path d="m5 10.5 3.2 3.2L15 6.8" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
 
       {menuState && (
         <div
@@ -809,7 +887,7 @@ export function EventWorkspacePage() {
             <button
               type="button"
               role="menuitem"
-              className={cn(menuItemClass, menuItemDangerClass)}
+              className={cn(menuItemBaseClass, menuItemDangerClass)}
               onClick={() => {
                 const target = menuState.event
                 setMenuState(null)

@@ -51,7 +51,7 @@ export function WorkspaceHeading({
   return (
     <header className="flex scroll-mt-[130px] items-end justify-between gap-6 [@media(max-width:680px)]:block">
       <div>
-        <span>{eyebrow}</span>
+        <span className="text-[11px] font-semibold tracking-[0.06em] text-brand-deep">{eyebrow}</span>
         <h1 className="mt-[6px] mb-[6px] text-[clamp(22px,2.5vw,28px)] font-semibold tracking-[-0.02em] text-brand-navy">
           {title}
         </h1>

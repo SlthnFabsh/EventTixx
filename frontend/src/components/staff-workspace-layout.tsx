@@ -223,7 +223,6 @@ const navigation: Record<string, NavItem[]> = {
   EVENT_ORGANIZER: [
     { group: 'Operasional', label: 'Dashboard', href: '/workspace', icon: 'dashboard', permissions: ['event.create'] },
     { group: 'Operasional', label: 'Event Saya', href: '/workspace/my-events', icon: 'calendar', permissions: ['event.create'] },
-    { group: 'Operasional', label: 'Buat Event', href: '/workspace/my-events?create=1', icon: 'calendarPlus', permissions: ['event.create'] },
     { group: 'Operasional', label: 'Pesanan', href: '/workspace/customer-orders', icon: 'bag', permissions: ['order.view_event'] },
     { group: 'Operasional', label: 'Peserta', href: '/workspace/attendees', icon: 'users', permissions: ['order.view_event'] },
     { group: 'Operasional', label: 'Gate', href: '/workspace/gate-management', icon: 'gate', permissions: ['event.update'] },
@@ -664,7 +663,7 @@ export function StaffWorkspaceLayout() {
             </div>
           </header>
 
-          <main className="min-w-0 max-w-[1280px] flex-1 px-9 pt-7 pb-16 [@media(max-width:900px)]:px-4 [@media(max-width:900px)]:pt-5 [@media(max-width:900px)]:pb-12">
+          <main className="min-w-0 flex-1 px-9 pt-7 pb-16 [@media(max-width:900px)]:px-4 [@media(max-width:900px)]:pt-5 [@media(max-width:900px)]:pb-12">
             <Outlet />
           </main>
         </div>
