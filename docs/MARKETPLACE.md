@@ -13,7 +13,7 @@ Dokumen terkait: `docs/ERD.md` §6 (skema delta) dan `docs/FLOW.md` §11 (diagra
 | Model bisnis | Commission-based ticketing marketplace |
 | Penyelenggara | Organizer/EO sebagai tenant |
 | Pembuatan event | EO membuat sendiri, admin approve sebelum terbit |
-| Komisi | 5% (`500 bps`), usulan awal |
+| Komisi | 3% (`300 bps`) |
 | Penanggung komisi | EO |
 | Biaya gateway | Potongan terpisah dari hak EO |
 | Fee pembeli | Tidak ada; pembeli bayar harga tiket saja |
@@ -55,23 +55,23 @@ Pembeli bayar = S - V - P
 | Refund | Komisi dibalik proporsional; gateway fee tidak dibalik kecuali provider mengembalikannya |
 | Payout | Tidak boleh melebihi saldo ledger |
 
-Contoh 1.000 tiket × Rp100.000, komisi 5%, gateway 2%:
+Contoh 1.000 tiket × Rp100.000, komisi 3%, gateway 2%:
 
 | Komponen | Jumlah |
 |---|---|
 | Penjualan (S) | Rp100.000.000 |
-| Komisi (C) | Rp5.000.000 |
+| Komisi (C) | Rp3.000.000 |
 | Gateway (G) | Rp2.000.000 |
-| Hak EO | Rp93.000.000 |
+| Hak EO | Rp95.000.000 |
 
 Refund Rp10.000.000:
 
 | Komponen | Jumlah |
 |---|---|
 | Penjualan setelah refund | Rp90.000.000 |
-| Komisi baru (5%) | Rp4.500.000 |
-| Komisi dibalik | Rp500.000 |
-| Hak EO setelah refund | Rp83.500.000 |
+| Komisi baru (3%) | Rp2.700.000 |
+| Komisi dibalik | Rp300.000 |
+| Hak EO setelah refund | Rp85.300.000 |
 
 ---
 
@@ -159,7 +159,7 @@ Aturan Fase 3:
 - Jadwal event (`startAt`/`endAt`) hanya bisa diubah saat event `DRAFT`/`REJECTED`; setelah `PUBLISHED`/`ONGOING` dikunci (`EVENT_SCHEDULE_LOCKED`). Jadwal penjualan kategori (`saleStartAt`/`saleEndAt`) juga dikunci setelah event terbit (`CATEGORY_SALE_WINDOW_LOCKED`). Perubahan status manual (`Mulai event`/`Selesaikan event`) tetap boleh.
 - Event berstatus `PENDING_REVIEW` tidak bisa diubah dan kategorinya tidak bisa ditambah/dinonaktifkan (`EVENT_UNDER_REVIEW`).
 - Revisi setelah ditolak: `REJECTED` → `PATCH status=DRAFT` → submit ulang; `reviewNote` lama dibersihkan saat submit.
-- Snapshot komisi memilih aturan aktif dengan urutan prioritas `EVENT` → `ORGANIZER` → `GLOBAL`, lalu fallback 500 bps. Tarif disalin ke `events.commissionRateBps` agar perubahan tarif berikutnya tidak mengenai event yang sudah terbit.
+- Snapshot komisi memilih aturan aktif dengan urutan prioritas `EVENT` → `ORGANIZER` → `GLOBAL`, lalu fallback 300 bps. Tarif disalin ke `events.commissionRateBps` agar perubahan tarif berikutnya tidak mengenai event yang sudah terbit.
 - UI: tombol "Publikasikan" di workspace EO diganti "Ajukan review" (dan "Ajukan review ulang" untuk event `REJECTED`), memanggil endpoint submit. Sejak Fase 7 workspace EO/admin lengkap ada di sub-route `/workspace/*`.
 
 ### Endpoint hasil Fase 4
@@ -234,7 +234,7 @@ Urutan:
 2. Buat organizer demo dari user `EVENT_ORGANIZER` yang ada; jadikan `OWNER`; buat rekening demo.
 3. Backfill `events.organizerId` dan `orders.organizerId`.
 4. Set `NOT NULL`.
-5. Buat `commission_rules` global 5%.
+5. Buat `commission_rules` global 3% (`300 bps`).
 6. Isi `commissionRateBps` untuk event `PUBLISHED` lama.
 7. Backfill komisi/ledger untuk order `PAID` lama (data demo), atau tandai legacy untuk produksi.
 

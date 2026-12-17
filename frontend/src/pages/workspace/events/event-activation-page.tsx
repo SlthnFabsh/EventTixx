@@ -52,7 +52,7 @@ export function EventActivationPage() {
     eventId ? `/manage/events/${eventId}/activation/quote` : null,
   )
   const invoiceQuery = useApiQuery<ActivationInvoice>(
-    paymentId ? `/manage/activation/payments/${paymentId}` : null,
+    paymentId ? `/manage/events/activation/payments/${paymentId}` : null,
   )
 
   if (!hasPermission(user, 'event.update')) {
@@ -95,7 +95,7 @@ export function EventActivationPage() {
     setActionError('')
     try {
       const payment = await postData<{ redirectUrl: string }>(
-        `/manage/activation/payments/${paymentId}/pay`,
+        `/manage/events/activation/payments/${paymentId}/pay`,
       )
       window.location.assign(payment.redirectUrl)
     } catch (cause) {
@@ -110,7 +110,7 @@ export function EventActivationPage() {
     setActionError('')
     setNotice('')
     try {
-      await postData(`/manage/activation/payments/${paymentId}/sync`)
+      await postData(`/manage/events/activation/payments/${paymentId}/sync`)
       invoiceQuery.reload()
       setNotice('Status pembayaran berhasil diperiksa ulang ke Midtrans.')
     } catch (cause) {
@@ -141,7 +141,7 @@ export function EventActivationPage() {
         <WorkspaceHeading
           eyebrow="AKTIVASI EVENT"
           title="Rincian pembayaran aktivasi"
-          description="Biaya dihitung dari total kuota kategori aktif dan jumlah akun Gate event."
+          description="Biaya hanya untuk aktivasi Gate System dan akun Gate tambahan (jika ada)."
           aside={<Link to="/workspace/my-events" className="workspace-button workspace-button-secondary">Kembali ke event</Link>}
         />
         <DataState loading={quoteQuery.loading} error={quoteQuery.error} empty={!quote}>
@@ -150,7 +150,7 @@ export function EventActivationPage() {
               <div className="workspace-panel-heading">
                 <div>
                   <h2>{quote.event.title}</h2>
-                  <p>Rincian untuk biaya penerbitan tiket dan aktivasi Gate.</p>
+                  <p>Rincian biaya aktivasi Gate System dan akun Gate tambahan.</p>
                 </div>
               </div>
               <DetailGrid>
@@ -159,7 +159,6 @@ export function EventActivationPage() {
                 <DetailItem label="Akun Gate">{quote.gateAccountCount} akun</DetailItem>
               </DetailGrid>
               <dl className="event-activation-costs">
-                <div><dt>Biaya penerbitan tiket</dt><dd>{formatCurrency(quote.ticketFee)}</dd></div>
                 <div><dt>Aktivasi Gate System</dt><dd>{formatCurrency(quote.gateActivationFee)}</dd></div>
                 <div><dt>Tambahan akun Gate ({quote.additionalGateAccountCount})</dt><dd>{formatCurrency(quote.additionalGateFee)}</dd></div>
                 {quote.activationPaid && <div><dt>Biaya aktivasi yang telah dibayar</dt><dd>-{formatCurrency(quote.paidAmount)}</dd></div>}
@@ -174,7 +173,7 @@ export function EventActivationPage() {
                 </div>
               ) : (
                 <p className="workspace-message">
-                  Pembayaran ini terpisah dari transaksi pembelian tiket. Invoice akan dibuat menggunakan harga yang berlaku saat ini.
+                  Tagihan ini khusus aktivasi Gate. Transaksi penjualan tiket terpisah.
                 </p>
               )}
               {actionError && <div className="workspace-alert workspace-alert-error" role="alert">{actionError}</div>}
@@ -241,7 +240,7 @@ export function EventActivationPage() {
               </p>
             )}
             <dl className="event-activation-costs">
-              <div><dt>Biaya penerbitan tiket</dt><dd>{formatCurrency(invoice.ticketFee)}</dd></div>
+              {invoice.ticketFee > 0 && <div><dt>Biaya penerbitan tiket pada invoice lama</dt><dd>{formatCurrency(invoice.ticketFee)}</dd></div>}
               <div><dt>Aktivasi Gate System</dt><dd>{formatCurrency(invoice.gateActivationFee)}</dd></div>
               <div><dt>Tambahan akun Gate</dt><dd>{formatCurrency(invoice.additionalGateFee)}</dd></div>
               {invoice.previousPaidAmount > 0 && (
@@ -252,6 +251,11 @@ export function EventActivationPage() {
                 <dd>{formatCurrency(invoice.grossAmount)}</dd>
               </div>
             </dl>
+            {invoice.status === 'PENDING' && invoice.ticketFee > 0 && (
+              <div className="workspace-alert workspace-alert-error" role="alert">
+                Invoice lama ini masih memuat biaya penerbitan tiket. Jangan lanjutkan pembayaran; hubungi Super Admin untuk penanganan.
+              </div>
+            )}
             {notice && <div className="workspace-alert workspace-alert-success" role="status">{notice}</div>}
             {actionError && <div className="workspace-alert workspace-alert-error" role="alert">{actionError}</div>}
             {invoice.status === 'PAID' && invoice.paidAt && (
@@ -273,9 +277,11 @@ export function EventActivationPage() {
                   <button type="button" className="workspace-button workspace-button-secondary" onClick={() => void syncPayment()} disabled={busy}>
                     Periksa status
                   </button>
-                  <button type="button" className="workspace-button workspace-button-primary" onClick={() => void payInvoice()} disabled={busy}>
-                    {busy ? 'Menyiapkan pembayaran...' : 'Bayar sekarang'}
-                  </button>
+                  {invoice.ticketFee === 0 && (
+                    <button type="button" className="workspace-button workspace-button-primary" onClick={() => void payInvoice()} disabled={busy}>
+                      {busy ? 'Menyiapkan pembayaran...' : 'Bayar sekarang'}
+                    </button>
+                  )}
                 </>
               )}
               {invoice.status === 'PAID' && invoice.kind === 'INITIAL' && (

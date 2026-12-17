@@ -3,7 +3,7 @@ import { prisma } from '../lib/prisma.js';
 import { managedEventWhere, resolveOrganizerId } from '../modules/organizers/access.js';
 import { removeLocalPoster } from '../lib/uploads.js';
 import { AppError } from '../utils/app-error.js';
-const DEFAULT_COMMISSION_RATE_BPS = 500;
+const DEFAULT_COMMISSION_RATE_BPS = 300;
 const findManagedEvent = async (actor, eventId) => {
     const event = await prisma.event.findFirst({
         where: {
@@ -337,8 +337,17 @@ export const eventsService = {
                             status: EventStatus.DRAFT,
                         },
                     });
-                    await createAuditLog(tx, actor.id, 'EVENT_CREATED', 'event', event.id, { title: event.title, slug: event.slug });
-                    return event;
+                    const commissionRateBps = await resolveCommissionRateBps(tx, event);
+                    const createdEvent = await tx.event.update({
+                        where: { id: event.id },
+                        data: { commissionRateBps },
+                    });
+                    await createAuditLog(tx, actor.id, 'EVENT_CREATED', 'event', event.id, {
+                        title: event.title,
+                        slug: event.slug,
+                        commissionRateBps,
+                    });
+                    return createdEvent;
                 });
             }
             catch (error) {
@@ -677,8 +686,23 @@ export const eventsService = {
             }),
             prisma.event.count({ where }),
         ]);
+        const itemsWithRate = await Promise.all(items.map(async (event) => {
+            if (
+                event.commissionRateBps !== 0 ||
+                ![EventStatus.DRAFT, EventStatus.PENDING_REVIEW, EventStatus.REJECTED].includes(event.status)
+            ) {
+                return event;
+            }
+            return {
+                ...event,
+                commissionRateBps: await resolveCommissionRateBps(prisma, {
+                    id: event.id,
+                    organizerId: event.organizer.id,
+                }),
+            };
+        }));
         return {
-            items,
+            items: itemsWithRate,
             pagination: {
                 page: input.page,
                 limit: input.limit,
