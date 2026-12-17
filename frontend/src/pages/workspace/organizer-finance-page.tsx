@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
-import { getErrorMessage } from '../../api/client'
+import { apiClient, getErrorMessage } from '../../api/client'
 import {
   DataState,
   DetailGrid,
@@ -41,6 +41,8 @@ const hintClass =
   'm-0 rounded-[6px] bg-[#edf5fd] px-[14px] py-3 text-xs leading-[1.5] text-[#345b7e]'
 const primaryButtonClass =
   'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[7px] border border-[#2877a8] bg-[#2877a8] px-[14px] text-xs font-[650] text-white no-underline transition-[background-color,border-color,color] duration-150 hover:border-[#1f658f] hover:bg-[#1f658f] hover:brightness-[0.96] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[rgba(11,98,168,0.24)] disabled:cursor-not-allowed disabled:opacity-55'
+const secondaryButtonClass =
+  'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[7px] border border-line bg-white px-[14px] text-xs font-[650] text-secondary no-underline transition-[background-color,border-color,color] duration-150 hover:brightness-[0.96] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[rgba(11,98,168,0.24)] disabled:cursor-not-allowed disabled:opacity-55'
 const tableWrapClass = 'w-full overflow-x-auto'
 const tableClass =
   'w-full border-collapse text-left text-[11px] [@media(max-width:680px)]:min-w-[650px]'
@@ -53,6 +55,7 @@ export function OrganizerFinancePage() {
   const { user } = useAuth()
   const [manualEventId, setManualEventId] = useState('')
   const [requesting, setRequesting] = useState(false)
+  const [finishingEvent, setFinishingEvent] = useState(false)
   const [actionError, setActionError] = useState('')
   const [notice, setNotice] = useState('')
 
@@ -111,6 +114,28 @@ export function OrganizerFinancePage() {
       setActionError(getErrorMessage(cause))
     } finally {
       setRequesting(false)
+    }
+  }
+
+  const finishEventForTesting = async () => {
+    if (!selectedEvent || !['PUBLISHED', 'ONGOING'].includes(selectedEvent.status)) return
+    if (!window.confirm(`Tandai event "${selectedEvent.title}" selesai sekarang untuk testing pencairan?`)) return
+
+    setFinishingEvent(true)
+    setActionError('')
+    setNotice('')
+    try {
+      if (selectedEvent.status === 'PUBLISHED') {
+        await apiClient.patch(`/manage/events/${selectedEvent.id}`, { status: 'ONGOING' })
+      }
+      await apiClient.patch(`/manage/events/${selectedEvent.id}`, { status: 'FINISHED' })
+      setNotice(`Event "${selectedEvent.title}" selesai. Anda dapat melanjutkan pengajuan pencairan.`)
+    } catch (cause) {
+      setActionError(getErrorMessage(cause))
+    } finally {
+      setFinishingEvent(false)
+      eventsQuery.reload()
+      summaryQuery.reload()
     }
   }
 
@@ -220,11 +245,23 @@ export function OrganizerFinancePage() {
                     <button
                       className={primaryButtonClass}
                       type="button"
-                      disabled={requesting || Boolean(blockReason) || !hasPermission(user, 'payout.request')}
+                      disabled={requesting || finishingEvent || Boolean(blockReason) || !hasPermission(user, 'payout.request')}
                       onClick={() => void requestPayout()}
                     >
                       {requesting ? 'Mengajukan...' : 'Ajukan pencairan'}
                     </button>
+                    {import.meta.env.DEV &&
+                      hasPermission(user, 'event.update') &&
+                      ['PUBLISHED', 'ONGOING'].includes(selectedEvent.status) && (
+                        <button
+                          className={secondaryButtonClass}
+                          type="button"
+                          disabled={requesting || finishingEvent}
+                          onClick={() => void finishEventForTesting()}
+                        >
+                          {finishingEvent ? 'Menyelesaikan...' : 'Selesaikan event (testing)'}
+                        </button>
+                      )}
                     <span className={hintClass}>
                       {hasPermission(user, 'payout.request')
                         ? blockReason || `Saldo yang diajukan ${formatCurrency(eventFinance?.availableBalance ?? 0)}.`

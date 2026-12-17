@@ -21,8 +21,8 @@ import {
   type ManagedUser,
   type ManagedVoucher,
   type ManagerData,
-  type Permission,
   type PageResult,
+  type Permission,
   type ScanResult,
   wsPageClass,
 } from './workspace/staff/shared'
@@ -123,26 +123,26 @@ export function StaffWorkspacePage() {
     <div className={wsPageClass}>
       {user.role === 'SUPER_ADMIN' && (
         <>
-        <SuperAdminWorkspace
-          data={adminData}
-          loading={loading}
-          error={error}
-          notice={notice}
-          setNotice={setNotice}
-          selectedRoleId={selectedRoleId}
-          setSelectedRoleId={setSelectedRoleId}
-          roleDrafts={roleDrafts}
-          setRoleDrafts={setRoleDrafts}
-          onReload={reload}
-        />
-        {managerData && (
-          <EventOrganizerWorkspace
-            data={managerData}
+          <SuperAdminWorkspace
+            data={adminData}
             loading={loading}
             error={error}
+            notice={notice}
+            setNotice={setNotice}
+            selectedRoleId={selectedRoleId}
+            setSelectedRoleId={setSelectedRoleId}
+            roleDrafts={roleDrafts}
+            setRoleDrafts={setRoleDrafts}
             onReload={reload}
           />
-        )}
+          {managerData && (
+            <EventOrganizerWorkspace
+              data={managerData}
+              loading={loading}
+              error={error}
+              onReload={reload}
+            />
+          )}
         </>
       )}
       {user.role === 'EVENT_ORGANIZER' && <EventWorkspacePage />}

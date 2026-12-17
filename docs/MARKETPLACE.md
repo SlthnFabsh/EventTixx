@@ -14,7 +14,7 @@ Dokumen terkait: `docs/ERD.md` §6 (skema delta) dan `docs/FLOW.md` §11 (diagra
 | Penyelenggara | Organizer/EO sebagai tenant |
 | Pembuatan event | EO membuat sendiri, admin approve sebelum terbit |
 | Komisi | 3% (`300 bps`) dari penjualan tiket setelah diskon voucher |
-| Biaya aktivasi | Biaya Gate per event dan akun Gate tambahan; kuota tiket tidak memengaruhi harga |
+| Biaya aktivasi | Tarif tetap Gate System dan akun Gate tambahan; kuota tiket tidak memengaruhi harga |
 | Penanggung komisi | EO |
 | Biaya gateway | Potongan terpisah dari hak EO |
 | Fee pembeli | Tidak ada; pembeli bayar harga tiket saja |
@@ -235,7 +235,7 @@ Urutan:
 2. Buat organizer demo dari user `EVENT_ORGANIZER` yang ada; jadikan `OWNER`; buat rekening demo.
 3. Backfill `events.organizerId` dan `orders.organizerId`.
 4. Set `NOT NULL`.
-5. Buat `commission_rules` global 3%.
+5. Buat `commission_rules` global 3% (`300 bps`).
 6. Isi `commissionRateBps` untuk event `PUBLISHED` lama.
 7. Backfill komisi/ledger untuk order `PAID` lama (data demo), atau tandai legacy untuk produksi.
 
