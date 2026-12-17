@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../features/auth/auth-hook'
 import { hasPermission } from '../features/auth/auth-session'
@@ -9,41 +9,233 @@ const roleTitles: Record<string, string> = {
   GATE_OFFICER: 'Gate Officer',
 }
 
-type NavItem = { label: string; href: string; permissions?: string[]; group?: string }
+type IconName =
+  | 'dashboard'
+  | 'users'
+  | 'calendar'
+  | 'shieldCheck'
+  | 'receipt'
+  | 'card'
+  | 'banknote'
+  | 'refund'
+  | 'percent'
+  | 'clipboardCheck'
+  | 'barChart'
+  | 'settings'
+  | 'audit'
+  | 'calendarPlus'
+  | 'bag'
+  | 'gate'
+  | 'lineChart'
+  | 'document'
+  | 'user'
+  | 'lock'
+  | 'ticket'
+  | 'wallet'
+  | 'folder'
+
+const navIcons: Record<IconName, ReactNode> = {
+  dashboard: (
+    <>
+      <rect x="3" y="3" width="7" height="7" rx="1.5" />
+      <rect x="14" y="3" width="7" height="7" rx="1.5" />
+      <rect x="3" y="14" width="7" height="7" rx="1.5" />
+      <rect x="14" y="14" width="7" height="7" rx="1.5" />
+    </>
+  ),
+  users: (
+    <>
+      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+      <circle cx="9" cy="7" r="4" />
+      <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+    </>
+  ),
+  calendar: (
+    <>
+      <rect x="3" y="5" width="18" height="16" rx="2" />
+      <path d="M16 3v4M8 3v4M3 11h18" />
+    </>
+  ),
+  shieldCheck: (
+    <>
+      <path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6l-7-3z" />
+      <path d="m9 12 2 2 4-4" />
+    </>
+  ),
+  receipt: (
+    <>
+      <path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z" />
+      <path d="M9 8h6M9 12h6" />
+    </>
+  ),
+  card: (
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="M3 10h18" />
+    </>
+  ),
+  banknote: (
+    <>
+      <rect x="3" y="6" width="18" height="12" rx="2" />
+      <circle cx="12" cy="12" r="2.5" />
+      <path d="M7 12h.01M17 12h.01" />
+    </>
+  ),
+  refund: (
+    <>
+      <path d="M3 12a9 9 0 1 0 3-6.7" />
+      <path d="M3 4v5h5" />
+    </>
+  ),
+  percent: (
+    <>
+      <path d="M19 5 5 19" />
+      <circle cx="7" cy="7" r="2.5" />
+      <circle cx="17" cy="17" r="2.5" />
+    </>
+  ),
+  clipboardCheck: (
+    <>
+      <rect x="5" y="4" width="14" height="17" rx="2" />
+      <path d="M9 4V3h6v1" />
+      <path d="m9 13 2 2 4-4" />
+    </>
+  ),
+  barChart: (
+    <>
+      <path d="M4 20h16" />
+      <path d="M7 20v-6M12 20V8M17 20v-9" />
+    </>
+  ),
+  settings: (
+    <>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" />
+    </>
+  ),
+  audit: (
+    <>
+      <path d="M8 6h13M8 12h13M8 18h13" />
+      <path d="M3 6h.01M3 12h.01M3 18h.01" />
+    </>
+  ),
+  calendarPlus: (
+    <>
+      <rect x="3" y="5" width="18" height="16" rx="2" />
+      <path d="M16 3v4M8 3v4M3 11h18M12 14v5M9.5 16.5h5" />
+    </>
+  ),
+  bag: (
+    <>
+      <path d="M6 8h12l1 13H5L6 8z" />
+      <path d="M9 8a3 3 0 0 1 6 0" />
+    </>
+  ),
+  gate: (
+    <>
+      <path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3" />
+      <path d="M7 12h10" />
+    </>
+  ),
+  lineChart: (
+    <>
+      <path d="M4 19h16" />
+      <path d="m5 15 4-4 3 3 6-7" />
+    </>
+  ),
+  document: (
+    <>
+      <path d="M7 3h7l5 5v13H7z" />
+      <path d="M14 3v5h5M10 13h6M10 17h6" />
+    </>
+  ),
+  user: (
+    <>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21a8 8 0 0 1 16 0" />
+    </>
+  ),
+  lock: (
+    <>
+      <rect x="5" y="11" width="14" height="10" rx="2" />
+      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+    </>
+  ),
+  ticket: (
+    <>
+      <path d="M4 8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4V8z" />
+      <path d="M10 9v6" />
+    </>
+  ),
+  wallet: (
+    <>
+      <path d="M4 7a2 2 0 0 1 2-2h12v4" />
+      <rect x="4" y="7" width="17" height="12" rx="2" />
+      <path d="M16 13h2" />
+    </>
+  ),
+  folder: <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" />,
+}
+
+function NavIcon({ name }: { name: IconName }) {
+  return (
+    <svg
+      className="workspace-nav-icon"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {navIcons[name]}
+    </svg>
+  )
+}
+
+const navGroupIcons: Record<string, IconName> = {
+  Keuangan: 'wallet',
+  Sistem: 'settings',
+  Akun: 'user',
+}
+
+type NavItem = { label: string; href: string; icon: IconName; permissions?: string[]; group?: string }
 
 const navigation: Record<string, NavItem[]> = {
   SUPER_ADMIN: [
-    { group: 'Operasional', label: 'Dashboard', href: '/workspace', permissions: ['report.view_all'] },
-    { label: 'User Management', href: '/workspace/users', permissions: ['user.manage'] },
-    { label: 'Event Management', href: '/workspace/events', permissions: ['event.approve'] },
-    { label: 'Verifikasi Organizer', href: '/workspace/admin/organizers', permissions: ['organizer.view_all'] },
-    { group: 'Keuangan', label: 'Transaction', href: '/workspace/transactions', permissions: ['order.view_all'] },
-    { label: 'Payment Management', href: '/workspace/payments', permissions: ['order.view_all'] },
-    { label: 'Settlement', href: '/workspace/settlements', permissions: ['payout.approve'] },
-    { label: 'Refund Management', href: '/workspace/refunds', permissions: ['refund.approve'] },
-    { label: 'Platform Fee', href: '/workspace/platform-fee', permissions: ['commission.manage'] },
-    { label: 'Aktivasi Event', href: '/workspace/event-activation', permissions: ['report.view_all'] },
-    { label: 'Reports', href: '/workspace/reports', permissions: ['report.view_all'] },
-    { group: 'Sistem', label: 'Settings', href: '/workspace/settings', permissions: ['report.view_all'] },
-    { label: 'Audit Logs', href: '/workspace/audit-logs', permissions: ['audit_log.view'] },
+    { group: 'Operasional', label: 'Dashboard', href: '/workspace', icon: 'dashboard', permissions: ['report.view_all'] },
+    { group: 'Operasional', label: 'User Management', href: '/workspace/users', icon: 'users', permissions: ['user.manage'] },
+    { group: 'Operasional', label: 'Event Management', href: '/workspace/events', icon: 'calendar', permissions: ['event.approve'] },
+    { group: 'Operasional', label: 'Verifikasi Organizer', href: '/workspace/admin/organizers', icon: 'shieldCheck', permissions: ['organizer.view_all'] },
+    { group: 'Keuangan', label: 'Transaction', href: '/workspace/transactions', icon: 'receipt', permissions: ['order.view_all'] },
+    { group: 'Keuangan', label: 'Payment Management', href: '/workspace/payments', icon: 'card', permissions: ['order.view_all'] },
+    { group: 'Keuangan', label: 'Settlement', href: '/workspace/settlements', icon: 'banknote', permissions: ['payout.approve'] },
+    { group: 'Keuangan', label: 'Refund Management', href: '/workspace/refunds', icon: 'refund', permissions: ['refund.approve'] },
+    { group: 'Keuangan', label: 'Platform Fee', href: '/workspace/platform-fee', icon: 'percent', permissions: ['commission.manage'] },
+    { group: 'Keuangan', label: 'Aktivasi Event', href: '/workspace/event-activation', icon: 'clipboardCheck', permissions: ['report.view_all'] },
+    { group: 'Keuangan', label: 'Reports', href: '/workspace/reports', icon: 'barChart', permissions: ['report.view_all'] },
+    { group: 'Sistem', label: 'Settings', href: '/workspace/settings', icon: 'settings', permissions: ['report.view_all'] },
+    { group: 'Sistem', label: 'Audit Logs', href: '/workspace/audit-logs', icon: 'audit', permissions: ['audit_log.view'] },
   ],
   EVENT_ORGANIZER: [
-    { group: 'Operasional', label: 'Dashboard', href: '/workspace', permissions: ['event.create'] },
-    { label: 'My Events', href: '/workspace/my-events', permissions: ['event.create'] },
-    { label: 'Create Event', href: '/workspace/my-events?create=1', permissions: ['event.create'] },
-    { label: 'Customer Orders', href: '/workspace/customer-orders', permissions: ['order.view_event'] },
-    { label: 'Attendee List', href: '/workspace/attendees', permissions: ['order.view_event'] },
-    { label: 'Gate Management', href: '/workspace/gate-management', permissions: ['event.update'] },
-    { group: 'Keuangan', label: 'Sales Reports', href: '/workspace/sales-reports', permissions: ['report.view_event'] },
-    { label: 'Financial Reports', href: '/workspace/financial-reports', permissions: ['finance.view_own'] },
-    { label: 'Settlement', href: '/workspace/settlement', permissions: ['finance.view_own'] },
-    { group: 'Akun', label: 'Profile', href: '/workspace/organizer', permissions: ['organizer.manage'] },
-    { label: 'Rekening pencairan', href: '/workspace/bank-accounts', permissions: ['bank_account.manage'] },
-    { label: 'Anggota', href: '/workspace/members', permissions: ['organizer.manage'] },
-    { label: 'Keamanan', href: '/workspace/keamanan' },
+    { group: 'Operasional', label: 'Dashboard', href: '/workspace', icon: 'dashboard', permissions: ['event.create'] },
+    { group: 'Operasional', label: 'My Events', href: '/workspace/my-events', icon: 'calendar', permissions: ['event.create'] },
+    { group: 'Operasional', label: 'Create Event', href: '/workspace/my-events?create=1', icon: 'calendarPlus', permissions: ['event.create'] },
+    { group: 'Operasional', label: 'Customer Orders', href: '/workspace/customer-orders', icon: 'bag', permissions: ['order.view_event'] },
+    { group: 'Operasional', label: 'Attendee List', href: '/workspace/attendees', icon: 'users', permissions: ['order.view_event'] },
+    { group: 'Operasional', label: 'Gate Management', href: '/workspace/gate-management', icon: 'gate', permissions: ['event.update'] },
+    { group: 'Keuangan', label: 'Sales Reports', href: '/workspace/sales-reports', icon: 'lineChart', permissions: ['report.view_event'] },
+    { group: 'Keuangan', label: 'Financial Reports', href: '/workspace/financial-reports', icon: 'document', permissions: ['finance.view_own'] },
+    { group: 'Keuangan', label: 'Settlement', href: '/workspace/settlement', icon: 'banknote', permissions: ['finance.view_own'] },
+    { group: 'Akun', label: 'Profile', href: '/workspace/organizer', icon: 'user', permissions: ['organizer.manage'] },
+    { group: 'Akun', label: 'Rekening pencairan', href: '/workspace/bank-accounts', icon: 'card', permissions: ['bank_account.manage'] },
+    { group: 'Akun', label: 'Anggota', href: '/workspace/members', icon: 'users', permissions: ['organizer.manage'] },
+    { group: 'Akun', label: 'Keamanan', href: '/workspace/keamanan', icon: 'lock' },
   ],
   GATE_OFFICER: [
-    { group: 'Operasional', label: 'Pemeriksaan tiket', href: '/workspace#gate', permissions: ['ticket.scan'] },
+    { group: 'Operasional', label: 'Pemeriksaan tiket', href: '/workspace#gate', icon: 'ticket', permissions: ['ticket.scan'] },
   ],
 }
 
@@ -102,6 +294,7 @@ export function StaffWorkspaceLayout() {
   const navigate = useNavigate()
   const location = useLocation()
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({})
   const [profileOpen, setProfileOpen] = useState(false)
   const profileRef = useRef<HTMLDivElement>(null)
   const sidebarRef = useRef<HTMLElement>(null)
@@ -184,6 +377,17 @@ export function StaffWorkspaceLayout() {
     }
   }, [sidebarOpen])
 
+  useEffect(() => {
+    if (!user) return
+    const roleLinks = (navigation[user.role] ?? []).filter(
+      (item) => !item.permissions || item.permissions.every((permission) => hasPermission(user, permission)),
+    )
+    const current = roleLinks.find((item) => isNavItemActive(item.href, location.pathname, location.hash))
+    const group = current?.group
+    if (!group || group === 'Operasional') return
+    setOpenGroups((prev) => (prev[group] ? prev : { ...prev, [group]: true }))
+  }, [user, location.pathname, location.hash])
+
   if (!user) {
     return <Navigate to="/login" state={{ from: '/workspace' }} replace />
   }
@@ -223,6 +427,18 @@ export function StaffWorkspaceLayout() {
     }
   }
 
+  const primaryLinks = links.filter((item) => item.group === 'Operasional')
+  const accordionGroups: { label: string; items: NavItem[] }[] = []
+  for (const item of links) {
+    if (!item.group || item.group === 'Operasional') continue
+    const existing = accordionGroups.find((group) => group.label === item.group)
+    if (existing) existing.items.push(item)
+    else accordionGroups.push({ label: item.group, items: [item] })
+  }
+  const toggleGroup = (group: string) => {
+    setOpenGroups((prev) => ({ ...prev, [group]: !(prev[group] ?? false) }))
+  }
+
   const closeSidebar = () => setSidebarOpen(false)
   const closeProfile = () => setProfileOpen(false)
 
@@ -252,39 +468,73 @@ export function StaffWorkspaceLayout() {
             </Link>
           </div>
 
-          <div className="workspace-sidebar-account">
-            <div className="workspace-account-badge">
-              <span className="workspace-role-pill">{roleTitle}</span>
-              <span className="workspace-account-name">{user.name}</span>
-              <span className="workspace-account-email">{user.email}</span>
-            </div>
-          </div>
-
           <nav className="workspace-nav" aria-label={`Menu ${roleTitle}`}>
-            {links.map((item, index) => {
-              const groupLabel = item.group && item.group !== links[index - 1]?.group ? item.group : ''
+            {primaryLinks.map((item) => {
               const active = isNavItemActive(item.href, location.pathname, location.hash)
               return (
-                <Fragment key={item.href}>
-                  {groupLabel && <div className="workspace-nav-label">{groupLabel}</div>}
-                  <Link
-                    to={item.href}
-                    className={`workspace-nav-link ${active ? 'is-active' : ''}`}
-                    aria-current={active ? 'page' : undefined}
-                    onClick={closeSidebar}
+                <Link
+                  key={item.href}
+                  to={item.href}
+                  className={`workspace-nav-link ${active ? 'is-active' : ''}`}
+                  aria-current={active ? 'page' : undefined}
+                  onClick={closeSidebar}
+                >
+                  <NavIcon name={item.icon} />
+                  <span>{item.label}</span>
+                </Link>
+              )
+            })}
+
+            {accordionGroups.map((group) => {
+              const open = Boolean(openGroups[group.label])
+              const groupId = `workspace-nav-group-${group.label.toLowerCase()}`
+              const hasActive = group.items.some((item) =>
+                isNavItemActive(item.href, location.pathname, location.hash),
+              )
+              return (
+                <div className="workspace-nav-group" key={group.label}>
+                  <button
+                    type="button"
+                    className={`workspace-nav-group-toggle ${hasActive ? 'has-active' : ''}`}
+                    aria-expanded={open}
+                    aria-controls={groupId}
+                    onClick={() => toggleGroup(group.label)}
                   >
-                    {item.label}
-                  </Link>
-                </Fragment>
+                    <NavIcon name={navGroupIcons[group.label] ?? 'folder'} />
+                    <span>{group.label}</span>
+                    <svg
+                      className={`workspace-nav-chevron ${open ? 'is-open' : ''}`}
+                      viewBox="0 0 20 20"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      aria-hidden="true"
+                    >
+                      <path d="m6 9 4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  </button>
+                  {open && (
+                    <div className="workspace-nav-children" id={groupId}>
+                      {group.items.map((item) => {
+                        const active = isNavItemActive(item.href, location.pathname, location.hash)
+                        return (
+                          <Link
+                            key={item.href}
+                            to={item.href}
+                            className={`workspace-nav-child ${active ? 'is-active' : ''}`}
+                            aria-current={active ? 'page' : undefined}
+                            onClick={closeSidebar}
+                          >
+                            {item.label}
+                          </Link>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
               )
             })}
           </nav>
-
-          <div className="workspace-sidebar-foot">
-            <button type="button" className="workspace-signout" onClick={handleSignOut}>
-              Keluar
-            </button>
-          </div>
         </aside>
 
         {/* Topbar + Main Content Pane */}
