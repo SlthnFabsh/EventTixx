@@ -426,11 +426,14 @@ sequenceDiagram
     AD->>API: POST /admin/payouts/:id/approve
     API->>DB: status APPROVED
     AD->>BK: transfer manual dari akun Midtrans
-    AD->>API: POST /admin/payouts/:id/mark-paid {providerRef}
-    API->>DB: BEGIN; status PAID; ledger PAYOUT -net; COMMIT
+    AD->>API: POST /admin/payouts/:id/mark-paid {providerRef, proof}
+    API->>DB: BEGIN; status PAID + proof filename; ledger PAYOUT -net; COMMIT
+    EO->>API: GET /manage/finance/payouts/:id/transfer-proof
+    API-->>EO: Bukti transfer setelah otorisasi organizer
 ```
 
 `GET /admin/payouts/summary` menampilkan jumlah dana yang ditahan untuk semua payout aktif serta jumlah/nilai pengajuan yang menunggu keputusan. Aksi `mark-paid` hanya mencatat transfer manual yang sudah dilakukan; aksi tersebut tidak mengirim dana ke bank.
+Foto bukti transfer wajib dilampirkan saat `mark-paid`. File disimpan privat di backend; organizer pemilik payout dapat melihatnya lewat endpoint terautentikasi.
 
 Syarat eligible:
 

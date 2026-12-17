@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { getErrorMessage } from '../../api/client'
+import { PayoutProofImage } from '../../components/payout-proof-image'
 import { DataState, DetailGrid, DetailItem, Notice, StatusPill, Toolbar, WorkspaceHeading, WorkspacePage } from '../../components/workspace-ui'
 import { useAuth } from '../../features/auth/auth-hook'
 import { hasPermission } from '../../features/auth/auth-session'
@@ -62,6 +63,7 @@ export function AdminPayoutsPage() {
   const [selectedId, setSelectedId] = useState('')
   const [reason, setReason] = useState('')
   const [providerRef, setProviderRef] = useState('')
+  const [transferProof, setTransferProof] = useState<File | null>(null)
   const [saving, setSaving] = useState(false)
   const [actionError, setActionError] = useState('')
   const [notice, setNotice] = useState('')
@@ -89,6 +91,7 @@ export function AdminPayoutsPage() {
     setSelectedId(payoutId)
     setReason('')
     setProviderRef('')
+    setTransferProof(null)
     setActionError('')
     setNotice('')
   }
@@ -125,13 +128,21 @@ export function AdminPayoutsPage() {
   }
 
   const markPaid = async (payout: PayoutSummary) => {
+    if (!transferProof) {
+      setActionError('Unggah foto bukti transfer sebelum mencatat pencairan lunas.')
+      return
+    }
     setSaving(true)
     setActionError('')
     setNotice('')
     try {
-      await postData<PayoutSummary>(`/admin/payouts/${payout.id}/mark-paid`, { providerRef: providerRef.trim() })
+      const formData = new FormData()
+      formData.append('providerRef', providerRef.trim())
+      formData.append('proof', transferProof)
+      await postData<PayoutSummary>(`/admin/payouts/${payout.id}/mark-paid`, formData)
       setNotice(`Transfer pencairan ${payout.payoutCode} berhasil dicatat.`)
       setProviderRef('')
+      setTransferProof(null)
       refresh()
     } catch (cause) {
       setActionError(getErrorMessage(cause))
@@ -307,17 +318,47 @@ export function AdminPayoutsPage() {
                       placeholder="Masukkan referensi transfer yang berhasil"
                     />
                   </label>
+                  <label className={reviewNoteClass}>
+                    Foto bukti transfer
+                    <input
+                      key={detail.id}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      required
+                      disabled={saving}
+                      onChange={(event) => {
+                        const file = event.target.files?.[0] ?? null
+                        if (file && !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+                          setTransferProof(null)
+                          setActionError('Pilih foto berformat JPG, PNG, atau WebP.')
+                          event.target.value = ''
+                          return
+                        }
+                        if (file && file.size > 5 * 1024 * 1024) {
+                          setTransferProof(null)
+                          setActionError('Ukuran foto bukti transfer maksimal 5 MB.')
+                          event.target.value = ''
+                          return
+                        }
+                        setTransferProof(file)
+                        setActionError('')
+                      }}
+                    />
+                    <small className={sectionTextClass}>JPG, PNG, atau WebP; maksimal 5 MB.</small>
+                  </label>
                   <div className={rowActionsClass}>
                     <button
                       className={primaryButtonClass}
                       type="button"
-                      disabled={saving || providerRef.trim().length < 3}
+                      disabled={saving || providerRef.trim().length < 3 || !transferProof}
                       onClick={() => void markPaid(detail)}
                     >
                       Catat transfer berhasil
                     </button>
                   </div>
                 </>
+              ) : detail.status === 'PAID' && detail.hasTransferProof ? (
+                <PayoutProofImage key={detail.id} endpoint={`/admin/payouts/${detail.id}/transfer-proof`} />
               ) : (
                 <p className={hintClass}>Pencairan ini sudah selesai diproses.</p>
               )}

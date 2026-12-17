@@ -76,6 +76,7 @@ export type PayoutSummary = {
   approvedAt: string | null
   processedAt: string | null
   providerRef: string | null
+  hasTransferProof?: boolean
   notes: string | null
   event: { id: string; title: string; status: string; startAt?: string; endAt?: string | null }
   organizer?: { id: string; name: string; slug: string }

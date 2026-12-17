@@ -184,13 +184,15 @@ Aturan Fase 4:
 |---|---|---|---|
 | GET | `/api/v1/manage/finance/summary?eventId=` | `finance.view_own` | Ringkasan organizer/event: saldo ledger, dana tertahan pada payout aktif, saldo tersedia, dan payout aktif |
 | GET | `/api/v1/manage/finance/payouts` | `finance.view_own` | Daftar payout organizer (50 terbaru) |
+| GET | `/api/v1/manage/finance/payouts/:payoutId/transfer-proof` | `finance.view_own` | Bukti transfer payout milik organizer yang sedang login |
 | POST | `/api/v1/manage/finance/payouts` | `payout.request` | Ajukan payout untuk satu event; membuat `payouts` + `payout_allocations` |
 | GET | `/api/v1/admin/payouts/summary` | `payout.approve` | Total dana dan jumlah payout yang tertahan serta yang menunggu keputusan |
 | GET | `/api/v1/admin/payouts` | `payout.approve` | Antrean payout dengan filter status, organizer, event, dan kode |
 | GET | `/api/v1/admin/payouts/:payoutId` | `payout.approve` | Detail payout + alokasi per order |
+| GET | `/api/v1/admin/payouts/:payoutId/transfer-proof` | `payout.approve` | Bukti transfer payout |
 | POST | `/api/v1/admin/payouts/:payoutId/approve` | `payout.approve` | `REQUESTED`/`UNDER_REVIEW` → `APPROVED` |
 | POST | `/api/v1/admin/payouts/:payoutId/reject` | `payout.approve` | → `REJECTED` + alasan; alokasi order dilepas |
-| POST | `/api/v1/admin/payouts/:payoutId/mark-paid` | `payout.approve` | `APPROVED` → `PAID`, tulis ledger `PAYOUT` negatif + `providerRef` |
+| POST | `/api/v1/admin/payouts/:payoutId/mark-paid` | `payout.approve` | `APPROVED` → `PAID`, wajib `providerRef` + foto bukti, tulis ledger `PAYOUT` negatif |
 
 Aturan Fase 5:
 
@@ -198,7 +200,7 @@ Aturan Fase 5:
 - `netAmount` = jumlah `organizerNetAmount` order `PAID` yang belum pernah dialokasikan; harus ≤ saldo ledger event (`PAYOUT_BALANCE_MISMATCH` bila tidak).
 - Satu event hanya boleh punya satu payout aktif; dijaga indeks unik parsial `uq_payout_event_active` plus pengecekan di service.
 - Saat payout berada pada `REQUESTED`, `UNDER_REVIEW`, `APPROVED`, atau `PROCESSING`, `netAmount` dihitung sebagai dana tertahan dan dikurangi dari saldo tersedia organizer/event.
-- Transfer v1 tetap manual dari akun Midtrans ke rekening terverifikasi Event Organizer. `mark-paid` hanya mencatat transfer yang sudah berhasil, referensinya, dan ledger `PAYOUT` negatif; endpoint ini tidak mengirim dana.
+- Transfer v1 tetap manual dari akun Midtrans ke rekening terverifikasi Event Organizer. `mark-paid` hanya mencatat transfer yang sudah berhasil, referensi, dan foto bukti; endpoint ini tidak mengirim dana. File bukti disimpan privat dan hanya dapat diambil Super Admin atau organizer pemilik payout.
 - Payout ditolak melepas `payout_allocations` agar event bisa diajukan ulang; baris payout tetap ada sebagai riwayat.
 - Belum ada batas waktu refund otomatis; kelayakan memakai status event dan refund terbuka (lihat open items).
 

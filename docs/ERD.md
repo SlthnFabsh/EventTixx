@@ -992,6 +992,7 @@ model Payout {
   processedAt     DateTime?
   provider        String?
   providerRef     String?
+  transferProofFilename String?
   failureReason   String?
   notes           String?
   createdAt       DateTime     @default(now())
