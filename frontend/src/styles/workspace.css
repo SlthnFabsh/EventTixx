@@ -934,10 +934,6 @@
   margin-top: 14px;
 }
 
-.workspace-payout-action .workspace-button {
-  min-height: 44px;
-}
-
 .workspace-checkbox-row {
   display: flex !important;
   align-items: center;
