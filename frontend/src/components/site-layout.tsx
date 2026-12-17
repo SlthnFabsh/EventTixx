@@ -6,7 +6,7 @@ import { isOrganizerActive, isOrganizerPending } from '../features/auth/auth-ses
 
 const staffRoleTitles: Record<string, string> = {
   SUPER_ADMIN: 'Super Admin',
-  EVENT_MANAGER: 'Event Manager',
+  EVENT_ORGANIZER: 'Event Organizer',
   GATE_OFFICER: 'Gate Officer',
 }
 

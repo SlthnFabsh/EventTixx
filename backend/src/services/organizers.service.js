@@ -10,9 +10,9 @@ const ORGANIZER_FINANCE = [
     OrganizerMemberRole.FINANCE,
 ];
 const REQUIRED_ROLE_BY_MEMBER_ROLE = {
-    [OrganizerMemberRole.OWNER]: RoleName.EVENT_MANAGER,
-    [OrganizerMemberRole.MANAGER]: RoleName.EVENT_MANAGER,
-    [OrganizerMemberRole.FINANCE]: RoleName.EVENT_MANAGER,
+    [OrganizerMemberRole.OWNER]: RoleName.EVENT_ORGANIZER,
+    [OrganizerMemberRole.MANAGER]: RoleName.EVENT_ORGANIZER,
+    [OrganizerMemberRole.FINANCE]: RoleName.EVENT_ORGANIZER,
     [OrganizerMemberRole.GATE]: RoleName.GATE_OFFICER,
 };
 const organizerDetail = {
@@ -455,11 +455,11 @@ export const organizersService = {
         const wasVerified = organizer.status === OrganizerStatus.VERIFIED;
         const updated = await prisma.$transaction(async (tx) => {
             const managerRole = await tx.role.findUnique({
-                where: { name: RoleName.EVENT_MANAGER },
+                where: { name: RoleName.EVENT_ORGANIZER },
                 select: { id: true },
             });
             if (!managerRole) {
-                throw new AppError('SERVER_ERROR', 'Role EVENT_MANAGER belum ter-seed', 500);
+                throw new AppError('SERVER_ERROR', 'Role EVENT_ORGANIZER belum ter-seed', 500);
             }
             const promotedUserIds = owners
                 .filter((owner) => owner.role.name === RoleName.CUSTOMER)

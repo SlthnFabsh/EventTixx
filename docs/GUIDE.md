@@ -11,7 +11,7 @@ Ringkasan fase:
 | 1 | **Sambungkan database Aiven PostgreSQL + Prisma** |
 | 2 | Fondasi backend (config, error handler, middleware) |
 | 3 | Auth & RBAC |
-| 4 | Event & kategori tiket (Event Manager) |
+| 4 | Event & kategori tiket (Event Organizer) |
 | 5 | Katalog publik |
 | 6 | Checkout & reservasi stok (Guest/Member) |
 | 7 | Midtrans Sandbox + Webhook |
@@ -146,7 +146,7 @@ npx prisma db seed
 2. JWT access (15m) memuat `sub`, `role`. Refresh token acak, **simpan hash** di `refresh_tokens`, rotasi tiap refresh.
 3. Middleware `authenticate` (wajib login), `optionalAuth` (untuk checkout: kalau ada token → member, kalau tidak → guest), dan `authorize('permission.code')` yang memeriksa `role_permissions` (cache di memori per role).
 4. Suspended user tidak bisa login.
-5. `Super Admin` membuat akun staff: `POST /admin/users` (role EVENT_MANAGER / GATE_OFFICER).
+5. `Super Admin` membuat akun staff: `POST /admin/users` (role EVENT_ORGANIZER / GATE_OFFICER).
 6. Reset password & verifikasi email (kirim via mailer; boleh dikerjakan setelah Fase 8 bila mailer belum siap).
 
 **DoD:** login 4 role berhasil · endpoint terlindungi mengembalikan 401/403 yang benar · tes manual via REST client.
@@ -155,10 +155,10 @@ npx prisma db seed
 
 ---
 
-## FASE 4 — Event & Kategori Tiket (Event Manager)
+## FASE 4 — Event & Kategori Tiket (Event Organizer)
 
 **Langkah**
-1. CRUD event di `/manage/events` — Event Manager hanya boleh event miliknya (`createdById`), Super Admin semua.
+1. CRUD event di `/manage/events` — Event Organizer hanya boleh event miliknya (`createdById`), Super Admin semua.
 2. Slug otomatis dari judul (unik).
 3. Transisi status: `DRAFT → PUBLISHED → ONGOING → FINISHED`, `CANCELLED` kapan saja. Publish butuh minimal 1 kategori aktif.
 4. CRUD `ticket_categories`: validasi `quota >= sold + reserved`, `price >= 0`.
@@ -167,7 +167,7 @@ npx prisma db seed
 7. Upload poster: MVP cukup field URL; opsional `multer` ke `/uploads`.
 8. Audit log pada aksi create/update/delete.
 
-**DoD:** Event Manager A tidak bisa mengubah event Event Manager B (uji IDOR) · validasi kuota berjalan.
+**DoD:** Event Organizer A tidak bisa mengubah event Event Organizer B (uji IDOR) · validasi kuota berjalan.
 
 **Prompt:** *"Kerjakan FASE 4 dengan pengecekan kepemilikan di setiap endpoint /manage/*."*
 
@@ -413,13 +413,13 @@ const png = await QRCode.toBuffer(qrToken, { width: 400, margin: 2, errorCorrect
 5. **Status order:** polling `/orders/:code/status` tiap 3 detik (maks beberapa menit) + tombol "Cek status pembayaran" yang memanggil `/sync`. Saat PAID → tampilkan tiket + QR.
 6. **Tiket by token** (`/tickets/view?token=`), **Cek Pesanan** (kode + email).
 7. **Area Member:** riwayat, tiket saya, poin, voucher.
-8. **Dashboard Event Manager** & **Dashboard Super Admin** (tabel + filter + grafik sederhana).
+8. **Dashboard Event Organizer** & **Dashboard Super Admin** (tabel + filter + grafik sederhana).
 9. Guard route: `RequireRole` + redirect.
 10. UX: loading/empty/error state, format Rupiah `Intl.NumberFormat('id-ID')`, tanggal WIB.
 
 **DoD:** alur Guest dari pilih tiket sampai melihat QR berjalan end-to-end di sandbox.
 
-**Prompt:** *"Kerjakan FASE 12 bertahap per grup halaman (publik → checkout → member → event manager → super admin). Berhenti dan minta konfirmasi di tiap grup."*
+**Prompt:** *"Kerjakan FASE 12 bertahap per grup halaman (publik → checkout → member → event organizer → super admin). Berhenti dan minta konfirmasi di tiap grup."*
 
 ---
 
@@ -456,7 +456,7 @@ const png = await QRCode.toBuffer(qrToken, { width: 400, margin: 2, errorCorrect
 - Concurrency stok (N request vs sisa 1 tiket).
 - Expire order mengembalikan stok & poin.
 - Scan: valid, dobel, event salah, tiket batal, paralel.
-- IDOR: Event Manager A vs B, member A melihat order member B, guest tanpa token.
+- IDOR: Event Organizer A vs B, member A melihat order member B, guest tanpa token.
 - Guest tidak bisa memakai poin / voucher member-only.
 
 **Hardening:** helmet, CORS whitelist, rate-limit (login, order, scan, lookup), validasi Zod di semua input, sanitasi log, secret hanya di env, HTTPS di produksi, backup DB (Aiven menyediakan).

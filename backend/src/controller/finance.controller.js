@@ -15,6 +15,9 @@ export const financeController = {
     async adminListPayouts(req, res) {
         ok(res, await financeService.adminListPayouts(adminPayoutsQuerySchema.parse(req.query)));
     },
+    async adminPayoutSummary(_req, res) {
+        ok(res, await financeService.getAdminPayoutSummary());
+    },
     async adminGetPayout(req, res) {
         const { payoutId } = payoutIdParamsSchema.parse(req.params);
         ok(res, await financeService.adminGetPayout(payoutId));

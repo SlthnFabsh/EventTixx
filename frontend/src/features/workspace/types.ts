@@ -114,6 +114,8 @@ export type FinanceEvent = {
   gatewayFeeTotal: number
   refundTotal: number
   balance: number
+  heldBalance: number
+  availableBalance: number
   activePayout: {
     id: string
     payoutCode: string
@@ -126,6 +128,8 @@ export type FinanceEvent = {
 export type FinanceSummary = {
   organizer: { id: string; name: string; status: OrganizerStatus } | null
   balance: number
+  heldBalance: number
+  availableBalance: number
   totals: Partial<Record<LedgerEntryType, number>>
   entries: LedgerEntry[]
   event?: FinanceEvent
@@ -231,6 +235,13 @@ export type AdminDashboard = {
   }[]
   topEvents: { eventId: string; title: string; ticketsSold: number }[]
   revenueTrend: { date: string; revenue: number; orders: number }[]
+}
+
+export type AdminPayoutSummary = {
+  heldAmount: number
+  heldCount: number
+  pendingAmount: number
+  pendingCount: number
 }
 
 export type AdminUser = {

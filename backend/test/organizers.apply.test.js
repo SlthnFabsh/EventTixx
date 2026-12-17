@@ -80,7 +80,7 @@ test('apply only allows customer accounts', async () => {
     }
 });
 
-test('admin verify promotes customer owners to EVENT_MANAGER', async () => {
+test('admin verify promotes customer owners to EVENT_ORGANIZER', async () => {
     let promoted;
     const fakeTransaction = {
         role: {

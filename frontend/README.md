@@ -40,10 +40,10 @@ API menggunakan `http://localhost:5000` secara default. Jika backend berada di a
 
 - **Customer** tetap menggunakan Beranda, Jelajahi Event, Profil, dan checkout publik.
 - **Super Admin** diarahkan ke `/workspace` untuk ringkasan transaksi, akun staff, event dan voucher, role dan permission, transaksi read-only, email log, audit log, serta pengaturan harga checkout. Pembayaran diproses otomatis, tidak ada tombol approve atau reject.
-- **Event Manager** melihat event yang dibuat oleh akunnya, membuat draft dan kategori tiket, mengubah status event, serta membuat voucher untuk event tersebut.
+- **Event Organizer** melihat event yang dibuat oleh akunnya, membuat draft dan kategori tiket, mengubah status event, serta membuat voucher untuk event tersebut.
 - **Gate Officer** hanya melihat event aktif yang ditugaskan kepadanya dan dapat memvalidasi kode tiket manual. Backend membatasi scan berdasarkan penugasan event.
 
-Menu area kerja mengikuti permission dari login dan refresh. Backend tetap menjadi penentu akses untuk setiap API. Laporan penjualan per event belum memiliki route backend. Event Manager dapat menugaskan atau mencabut Gate Officer lewat tombol **Atur Gate Officer** pada kartu event di `/workspace`. Daftar petugas aktif diambil dari `GET /api/v1/manage/gate-officers` (permission `event.update`).
+Menu area kerja mengikuti permission dari login dan refresh. Backend tetap menjadi penentu akses untuk setiap API. Laporan penjualan per event belum memiliki route backend. Event Organizer dapat menugaskan atau mencabut Gate Officer lewat tombol **Atur Gate Officer** pada kartu event di `/workspace`. Daftar petugas aktif diambil dari `GET /api/v1/manage/gate-officers` (permission `event.update`).
 
 Super Admin dapat mengatur service fee, pajak, dasar perhitungan pajak, dan opsi proteksi tiket dari **Pengaturan Harga**. Perubahan hanya berlaku untuk order baru.
 Email verifikasi membutuhkan konfigurasi SMTP pada `backend/.env`. Tautan email membuka halaman `/verify-email`.

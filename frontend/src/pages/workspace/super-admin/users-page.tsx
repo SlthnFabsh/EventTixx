@@ -23,12 +23,12 @@ const blankForm: UserFormState = {
   email: '',
   phone: '',
   password: '',
-  role: 'EVENT_MANAGER',
+  role: 'EVENT_ORGANIZER',
   status: 'ACTIVE',
 }
 
-const roleFilters = ['SUPER_ADMIN', 'EVENT_MANAGER', 'GATE_OFFICER', 'CUSTOMER']
-const staffRoleOptions = ['EVENT_MANAGER', 'GATE_OFFICER']
+const roleFilters = ['SUPER_ADMIN', 'EVENT_ORGANIZER', 'GATE_OFFICER', 'CUSTOMER']
+const staffRoleOptions = ['EVENT_ORGANIZER', 'GATE_OFFICER']
 
 export function SuperAdminUsersPage() {
   const { user } = useAuth()
@@ -195,7 +195,7 @@ export function SuperAdminUsersPage() {
                 ? isSelf
                   ? 'Anda dapat mengubah profil dan password akun sendiri.'
                   : 'Perbarui profil, role, status, atau password user.'
-                : 'Buat akun staff baru. Role yang tersedia adalah Event Manager dan Gate Officer.'
+                : 'Buat akun staff baru. Role yang tersedia adalah Event Organizer dan Gate Officer.'
             }
             action={
               <button type="button" className="sa-btn sa-btn-quiet" onClick={closeForm}>

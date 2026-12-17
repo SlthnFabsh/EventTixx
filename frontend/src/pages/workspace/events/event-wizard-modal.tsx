@@ -65,8 +65,23 @@ export function EventWizardModal({
         ? 'Kelola kategori event'
         : 'Edit event'
 
-  const finish = () => {
-    onFinished(mode === 'create' ? 'Event berhasil dibuat.' : 'Perubahan event berhasil disimpan.')
+  const finish = async () => {
+    if (mode === 'create' && eventId) {
+      setSaving(true)
+      setStepError('')
+      try {
+        await postData<ManagedEvent>(`/manage/events/${eventId}/submit`)
+        onFinished('Event berhasil dibuat dan diajukan ke Super Admin. Event akan tampil setelah disetujui.')
+      } catch (cause) {
+        setStepError(
+          `Event tersimpan sebagai draf, tetapi belum dapat diajukan untuk approval. ${getErrorMessage(cause)} Perbaiki persyaratan tersebut, lalu pilih Ajukan review dari daftar event.`,
+        )
+      } finally {
+        setSaving(false)
+      }
+      return
+    }
+    onFinished('Perubahan event berhasil disimpan.')
   }
 
   const saveStepOne = async () => {
@@ -199,10 +214,10 @@ export function EventWizardModal({
           <button
             type="button"
             className="workspace-button workspace-button-primary"
-            onClick={finish}
+            onClick={() => void finish()}
             disabled={saving}
           >
-            Selesai
+            {saving ? 'Mengajukan review...' : mode === 'create' ? 'Ajukan ke Super Admin' : 'Selesai'}
           </button>
         )}
       </div>
@@ -358,7 +373,19 @@ export function EventWizardModal({
       )}
 
       {step === 3 && eventId && (
-        <VoucherStep eventId={eventId} onChanged={onChanged} onSkip={finish} />
+        <>
+          {mode === 'create' && (
+            <div className="workspace-message" role="status">
+              Setelah diajukan, Super Admin akan meninjau event ini. Event belum tampil di katalog dan
+              belum dapat dijual sampai disetujui.
+            </div>
+          )}
+          <VoucherStep
+            eventId={eventId}
+            onChanged={onChanged}
+            onSkip={() => void finish()}
+          />
+        </>
       )}
     </Modal>
   )

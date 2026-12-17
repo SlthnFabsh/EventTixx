@@ -2,7 +2,7 @@ import type { FormEventHandler, ReactNode } from 'react'
 
 export const roleLabels: Record<string, string> = {
   SUPER_ADMIN: 'Super Admin',
-  EVENT_MANAGER: 'Event Manager',
+  EVENT_ORGANIZER: 'Event Organizer',
   GATE_OFFICER: 'Gate Officer',
   CUSTOMER: 'Customer',
 }

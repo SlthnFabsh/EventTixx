@@ -4,15 +4,18 @@ import { getErrorMessage } from '../../api/client'
 import { DataState, DetailGrid, Notice, StatusPill, Toolbar, WorkspaceHeading, WorkspacePage } from '../../components/workspace-ui'
 import { useAuth } from '../../features/auth/auth-hook'
 import { hasPermission } from '../../features/auth/auth-session'
-import type { PageResult, PayoutSummary } from '../../features/workspace/types'
+import type { AdminPayoutSummary, PageResult, PayoutSummary } from '../../features/workspace/types'
 import { useApiQuery } from '../../features/workspace/use-api-query'
 import { formatCurrency, formatDate, postData } from '../../features/workspace/workspace-api'
 
 const statusFilters = [
   { value: 'REQUESTED', label: 'Diajukan' },
+  { value: 'UNDER_REVIEW', label: 'Ditinjau' },
   { value: 'APPROVED', label: 'Disetujui' },
+  { value: 'PROCESSING', label: 'Diproses' },
   { value: 'PAID', label: 'Lunas' },
   { value: 'REJECTED', label: 'Ditolak' },
+  { value: 'FAILED', label: 'Gagal' },
   { value: '', label: 'Semua status' },
 ]
 
@@ -30,6 +33,7 @@ export function AdminPayoutsPage() {
   const [notice, setNotice] = useState('')
 
   const listPath = `/admin/payouts?page=${page}&limit=10${status ? `&status=${status}` : ''}${query ? `&q=${encodeURIComponent(query)}` : ''}`
+  const summaryQuery = useApiQuery<AdminPayoutSummary>('/admin/payouts/summary')
   const listQuery = useApiQuery<PageResult<PayoutSummary>>(listPath)
   const detailQuery = useApiQuery<PayoutSummary>(selectedId ? `/admin/payouts/${selectedId}` : null)
 
@@ -42,6 +46,7 @@ export function AdminPayoutsPage() {
   const detail = detailQuery.data
 
   const refresh = () => {
+    summaryQuery.reload()
     listQuery.reload()
     if (selectedId) detailQuery.reload()
   }
@@ -91,7 +96,7 @@ export function AdminPayoutsPage() {
     setNotice('')
     try {
       await postData<PayoutSummary>(`/admin/payouts/${payout.id}/mark-paid`, { providerRef: providerRef.trim() })
-      setNotice(`Pencairan ${payout.payoutCode} ditandai lunas.`)
+      setNotice(`Transfer pencairan ${payout.payoutCode} berhasil dicatat.`)
       setProviderRef('')
       refresh()
     } catch (cause) {
@@ -106,8 +111,25 @@ export function AdminPayoutsPage() {
       <WorkspaceHeading
         eyebrow="KEUANGAN"
         title="Settlement"
-        description="Kelola pengajuan pencairan Event Manager, transfer dana, dan referensi bank."
+        description="Tinjau dana yang ditahan dan kelola pengajuan pencairan Event Organizer."
       />
+
+      <DataState loading={summaryQuery.loading} error={summaryQuery.error} empty={!summaryQuery.data}>
+        {summaryQuery.data && (
+          <section className="workspace-metrics workspace-metrics-compact" aria-label="Ringkasan settlement">
+            <article className="workspace-metric">
+              <span>Dana ditahan</span>
+              <strong>{formatCurrency(summaryQuery.data.heldAmount)}</strong>
+              <small>{summaryQuery.data.heldCount} pengajuan belum selesai</small>
+            </article>
+            <article className="workspace-metric">
+              <span>Menunggu keputusan</span>
+              <strong>{formatCurrency(summaryQuery.data.pendingAmount)}</strong>
+              <small>{summaryQuery.data.pendingCount} pengajuan menunggu review</small>
+            </article>
+          </section>
+        )}
+      </DataState>
 
       <section className="workspace-panel">
         <Toolbar>
@@ -224,14 +246,18 @@ export function AdminPayoutsPage() {
                 </>
               ) : detail.status === 'APPROVED' || detail.status === 'PROCESSING' ? (
                 <>
+                  <div className="workspace-message" role="status">
+                    Lakukan transfer manual dari Midtrans ke rekening terverifikasi Event Organizer. Form ini hanya
+                    mencatat transfer yang sudah berhasil, bukan mengirim dana.
+                  </div>
                   <label className="workspace-review-note">
-                    Referensi transfer bank
+                    Referensi transfer Midtrans atau bank
                     <input
                       value={providerRef}
                       onChange={(event) => setProviderRef(event.target.value)}
                       minLength={3}
                       maxLength={100}
-                      placeholder="Nomor referensi atau bukti transfer"
+                      placeholder="Masukkan referensi transfer yang berhasil"
                     />
                   </label>
                   <div className="workspace-row-actions">
@@ -241,7 +267,7 @@ export function AdminPayoutsPage() {
                       disabled={saving || providerRef.trim().length < 3}
                       onClick={() => void markPaid(detail)}
                     >
-                      Tandai lunas
+                      Catat transfer berhasil
                     </button>
                   </div>
                 </>

@@ -130,7 +130,7 @@ Lihat `docs/FLOW.md` §11:
 
 | Method | Path | Akses | Keterangan |
 |---|---|---|---|
-| POST | `/api/v1/auth/register/organizer` | publik | Buat user `EVENT_MANAGER` + organizer `PENDING` + membership `OWNER` |
+| POST | `/api/v1/auth/register/organizer` | publik | Buat user `EVENT_ORGANIZER` + organizer `PENDING` + membership `OWNER` |
 | GET | `/api/v1/manage/organizer` | `organizer.manage` | Profil organizer, anggota, rekening milik EO sendiri |
 | PATCH | `/api/v1/manage/organizer` | `organizer.manage` | Ubah nama, deskripsi, logo, kontak |
 | GET/POST | `/api/v1/manage/organizer/bank-accounts` | `bank_account.manage` | Daftar dan tambah rekening (status `PENDING`) |
@@ -142,7 +142,7 @@ Lihat `docs/FLOW.md` §11:
 | PATCH | `/api/v1/admin/organizers/:organizerId` | `organizer.verify` | Set status `PENDING`/`VERIFIED`/`SUSPENDED` |
 | PATCH | `/api/v1/admin/organizers/:organizerId/bank-accounts/:bankAccountId` | `bank_account.verify` | Verifikasi/tolak rekening |
 
-Aturan scoping: `events` dan `vouchers` difilter lewat `organizerId` yang berasal dari `organizer_members` user dengan peran `OWNER`/`MANAGER` dan organizer berstatus `VERIFIED`. Super admin tidak dibatasi. User `EVENT_MANAGER` yang belum punya organizer terverifikasi tidak bisa membuat event (`ORGANIZER_REQUIRED`).
+Aturan scoping: `events` dan `vouchers` difilter lewat `organizerId` yang berasal dari `organizer_members` user dengan peran `OWNER`/`MANAGER` dan organizer berstatus `VERIFIED`. Super admin tidak dibatasi. User `EVENT_ORGANIZER` yang belum punya organizer terverifikasi tidak bisa membuat event (`ORGANIZER_REQUIRED`).
 
 ### Endpoint hasil Fase 3
 
@@ -181,9 +181,10 @@ Aturan Fase 4:
 
 | Method | Path | Akses | Keterangan |
 |---|---|---|---|
-| GET | `/api/v1/manage/finance/summary?eventId=` | `finance.view_own` | Ringkasan saldo per event: penjualan, komisi, gateway, refund, saldo, dan payout aktif |
+| GET | `/api/v1/manage/finance/summary?eventId=` | `finance.view_own` | Ringkasan organizer/event: saldo ledger, dana tertahan pada payout aktif, saldo tersedia, dan payout aktif |
 | GET | `/api/v1/manage/finance/payouts` | `finance.view_own` | Daftar payout organizer (50 terbaru) |
 | POST | `/api/v1/manage/finance/payouts` | `payout.request` | Ajukan payout untuk satu event; membuat `payouts` + `payout_allocations` |
+| GET | `/api/v1/admin/payouts/summary` | `payout.approve` | Total dana dan jumlah payout yang tertahan serta yang menunggu keputusan |
 | GET | `/api/v1/admin/payouts` | `payout.approve` | Antrean payout dengan filter status, organizer, event, dan kode |
 | GET | `/api/v1/admin/payouts/:payoutId` | `payout.approve` | Detail payout + alokasi per order |
 | POST | `/api/v1/admin/payouts/:payoutId/approve` | `payout.approve` | `REQUESTED`/`UNDER_REVIEW` → `APPROVED` |
@@ -195,7 +196,8 @@ Aturan Fase 5:
 - Syarat payout: event `FINISHED`, tidak ada order `PENDING`, tidak ada refund terbuka, rekening utama `VERIFIED`, belum ada payout aktif, dan total hak EO > 0.
 - `netAmount` = jumlah `organizerNetAmount` order `PAID` yang belum pernah dialokasikan; harus ≤ saldo ledger event (`PAYOUT_BALANCE_MISMATCH` bila tidak).
 - Satu event hanya boleh punya satu payout aktif; dijaga indeks unik parsial `uq_payout_event_active` plus pengecekan di service.
-- Ledger `PAYOUT` baru ditulis saat `mark-paid`, sehingga saldo event menjadi 0 setelah dana dicairkan.
+- Saat payout berada pada `REQUESTED`, `UNDER_REVIEW`, `APPROVED`, atau `PROCESSING`, `netAmount` dihitung sebagai dana tertahan dan dikurangi dari saldo tersedia organizer/event.
+- Transfer v1 tetap manual dari akun Midtrans ke rekening terverifikasi Event Organizer. `mark-paid` hanya mencatat transfer yang sudah berhasil, referensinya, dan ledger `PAYOUT` negatif; endpoint ini tidak mengirim dana.
 - Payout ditolak melepas `payout_allocations` agar event bisa diajukan ulang; baris payout tetap ada sebagai riwayat.
 - Belum ada batas waktu refund otomatis; kelayakan memakai status event dan refund terbuka (lihat open items).
 
@@ -229,7 +231,7 @@ Prinsip: **additive migration**. Jangan drop/rename kolom lama sampai alur baru 
 Urutan:
 
 1. Buat tabel/enum baru; `events.organizerId` dan `orders.organizerId` masih nullable.
-2. Buat organizer demo dari user `EVENT_MANAGER` yang ada; jadikan `OWNER`; buat rekening demo.
+2. Buat organizer demo dari user `EVENT_ORGANIZER` yang ada; jadikan `OWNER`; buat rekening demo.
 3. Backfill `events.organizerId` dan `orders.organizerId`.
 4. Set `NOT NULL`.
 5. Buat `commission_rules` global 5%.

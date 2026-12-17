@@ -9,7 +9,7 @@ Semua diagram memakai Mermaid. Render di GitHub / VS Code / https://mermaid.live
 ```mermaid
 flowchart LR
     subgraph Client
-        WEB[Web - Vite TS<br/>Guest, Member, Event Manager, Super Admin]
+        WEB[Web - Vite TS<br/>Guest, Member, Event Organizer, Super Admin]
         MOB[Mobile - Expo<br/>Gate Officer, Member]
     end
     subgraph Server
@@ -247,7 +247,7 @@ flowchart LR
         M2[Tiket Saya]
         M3[Poin & Redeem]
     end
-    subgraph EventManager[Event Manager]
+    subgraph EventOrganizer[Event Organizer]
         E1[CRUD Event]
         E2[CRUD Kategori Tiket]
         E3[Voucher]
@@ -335,13 +335,13 @@ Prefix `/api/v1`. 🔓 publik · 🔐 perlu login · 🛡 perlu permission terte
 
 ## 11. Marketplace: EO, komisi, payout, refund
 
-> Rencana, belum diimplementasikan. Skema: `docs/ERD.md` §6. Keputusan: `docs/MARKETPLACE.md`.
+> Alur marketplace yang sudah diimplementasikan. Skema: `docs/ERD.md` §6. Keputusan: `docs/MARKETPLACE.md`.
 
 ### 11.1 Onboarding EO dan persetujuan event
 
 ```mermaid
 flowchart TD
-    A([EO daftar]) --> B[POST /auth/register/organizer<br/>user EVENT_MANAGER + organizer PENDING]
+    A([EO daftar]) --> B[POST /auth/register/organizer<br/>user EVENT_ORGANIZER + organizer PENDING]
     B --> C[Verifikasi email]
     C --> D[Lengkapi profil + rekening bank]
     D --> E[Admin review organizer]
@@ -418,17 +418,19 @@ sequenceDiagram
     CR->>DB: event FINISHED saat endAt lewat
     CR->>DB: cek kelayakan payout
     EO->>API: GET /manage/finance/summary?eventId=
-    API->>DB: SUM(ledger) + komisi + refund
-    API-->>EO: saldo tersedia
+    API->>DB: SUM(ledger) - SUM(payout aktif)
+    API-->>EO: saldo tersedia + dana tertahan
     EO->>API: POST /manage/finance/payouts
-    API->>DB: BEGIN; validasi eligible; INSERT payout REQUESTED + allocations
+    API->>DB: BEGIN; validasi eligible; INSERT payout REQUESTED + allocations (tahan dana)
     API-->>EO: payoutCode
     AD->>API: POST /admin/payouts/:id/approve
     API->>DB: status APPROVED
-    AD->>BK: transfer manual
+    AD->>BK: transfer manual dari akun Midtrans
     AD->>API: POST /admin/payouts/:id/mark-paid {providerRef}
     API->>DB: BEGIN; status PAID; ledger PAYOUT -net; COMMIT
 ```
+
+`GET /admin/payouts/summary` menampilkan jumlah dana yang ditahan untuk semua payout aktif serta jumlah/nilai pengajuan yang menunggu keputusan. Aksi `mark-paid` hanya mencatat transfer manual yang sudah dilakukan; aksi tersebut tidak mengirim dana ke bank.
 
 Syarat eligible:
 

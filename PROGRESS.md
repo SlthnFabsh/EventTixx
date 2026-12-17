@@ -34,9 +34,9 @@ Update terakhir: November 2026.
   - Migration `20261114051732_add_checks`: PostgreSQL CHECK constraints (`chk_stock`, `chk_order_amount`, `chk_points`).
   - `backend/src/lib/prisma.ts`: singleton PrismaClient dengan connection logging development.
   - `backend/prisma/seed.ts`:
-    - 4 Role (`SUPER_ADMIN`, `EVENT_MANAGER`, `GATE_OFFICER`, `CUSTOMER`).
+    - 4 Role (`SUPER_ADMIN`, `EVENT_ORGANIZER`, `GATE_OFFICER`, `CUSTOMER`).
     - 19 Permission + mapping `role_permissions` sesuai PRD §3.
-    - 4 Akun Seed: Super Admin, Event Manager, Gate Officer, Customer.
+    - 4 Akun Seed: Super Admin, Event Organizer, Gate Officer, Customer.
     - 2 Event demo (`Neon Horizon Music Festival 2027`, `Sunset Acoustic Night 2027`).
     - 3 Kategori tiket demo + 1 penugasan `event_staff`.
   - `backend/src/app.ts`: endpoint `GET /api/v1/health` menjalankan `SELECT 1` via Prisma.
@@ -85,10 +85,10 @@ Update terakhir: November 2026.
     - `GET /api/v1/auth/me` & `GET /api/v1/me`: ambil info profil & daftar kode permission user aktif.
     - `PATCH /api/v1/auth/me` & `PATCH /api/v1/me`: update nama, telepon, dan password (wajib password lama).
   - `backend/src/modules/admin/users.routes.ts`:
-    - `POST /api/v1/admin/users`: Super Admin membuat akun staff (`EVENT_MANAGER` atau `GATE_OFFICER`). Guard: `authenticate` + `authorize('user.manage')`.
+    - `POST /api/v1/admin/users`: Super Admin membuat akun staff (`EVENT_ORGANIZER` atau `GATE_OFFICER`). Guard: `authenticate` + `authorize('user.manage')`.
     - `GET /api/v1/admin/users`: Super Admin melihat daftar user.
 - **Bukti DoD:**
-  - Login 4 role seed berhasil (`SUPER_ADMIN`, `EVENT_MANAGER`, `GATE_OFFICER`, `CUSTOMER`).
+  - Login 4 role seed berhasil (`SUPER_ADMIN`, `EVENT_ORGANIZER`, `GATE_OFFICER`, `CUSTOMER`).
   - Registrasi customer baru HTTP 201, duplicate email HTTP 409 `EMAIL_TAKEN`.
   - Refresh token rotation sukses, pemakaian ulang token lama ditolak HTTP 401 `TOKEN_INVALID`.
   - Akses endpoint `/admin/users`:
@@ -102,7 +102,7 @@ Update terakhir: November 2026.
 - **Yang dibuat:**
   - `backend/src/modules/events/events.routes.ts`, `events.service.ts`, dan `events.schemas.ts`.
   - `/api/v1/manage/events`: list/detail event, create, update, dan soft delete.
-  - Event Manager hanya dapat mengakses event dengan `createdById` miliknya; Super Admin dapat mengakses semua event.
+  - Event Organizer hanya dapat mengakses event dengan `createdById` miliknya; Super Admin dapat mengakses semua event.
   - Slug dibuat dari judul dan diberi suffix angka saat bentrok; perubahan status mengikuti state machine.
   - Publish mensyaratkan kategori aktif; event dengan order `PAID` tidak dapat di-soft-delete.
   - CRUD kategori tiket memvalidasi `price`, `maxPerOrder`, dan `quota >= sold + reserved`. DELETE menonaktifkan kategori (`isActive=false`) agar histori order tetap terjaga.
@@ -164,7 +164,7 @@ Update terakhir: November 2026.
 - **Yang dibuat:**
   - Endpoint member paginated untuk order, detail order, tiket, dan ledger poin.
   - `POST /api/v1/vouchers/validate` menghitung harga dari database dan tidak membuat order atau memesan stok.
-  - CRUD voucher di `/api/v1/manage/vouchers`; Event Manager dibatasi ke voucher/event miliknya, Super Admin dapat mengelola semua. DELETE menonaktifkan voucher dan perubahan dicatat di audit log.
+  - CRUD voucher di `/api/v1/manage/vouchers`; Event Organizer dibatasi ke voucher/event miliknya, Super Admin dapat mengelola semua. DELETE menonaktifkan voucher dan perubahan dicatat di audit log.
   - Registrasi mengirim tautan verifikasi email. `POST /api/v1/auth/verify-email` menandai alamat terverifikasi dan mengklaim order guest dengan email yang sama; akun belum terverifikasi tidak mengklaim order.
   - Poin `EARN` memeriksa ledger untuk mencegah pemberian ganda per order.
 - **Bukti yang tersedia:**
@@ -268,7 +268,7 @@ Prefix: `/api/v1`
 | `PATCH` | `/api/v1/auth/me` | Bearer token | Update profil / ganti password |
 | `GET` | `/api/v1/me` | Bearer token | Alias untuk `/api/v1/auth/me` |
 | `PATCH` | `/api/v1/me` | Bearer token | Alias untuk `/api/v1/auth/me` |
-| `POST` | `/api/v1/admin/users` | Bearer + `user.manage` | Buat akun `EVENT_MANAGER` / `GATE_OFFICER` |
+| `POST` | `/api/v1/admin/users` | Bearer + `user.manage` | Buat akun `EVENT_ORGANIZER` / `GATE_OFFICER` |
 | `GET` | `/api/v1/admin/users` | Bearer + `user.manage` | List users (bisa filter `?role=`) |
 | `GET` | `/api/v1/manage/events` | Bearer + `event.create` | List event yang dapat dikelola |
 | `POST` | `/api/v1/manage/events` | Bearer + `event.create` | Buat event draft |

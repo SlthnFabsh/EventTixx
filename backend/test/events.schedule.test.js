@@ -8,7 +8,7 @@ import { AppError } from '../src/utils/app-error.js';
 const manager = {
     id: 'manager-id',
     roleId: 2,
-    role: RoleName.EVENT_MANAGER,
+    role: RoleName.EVENT_ORGANIZER,
     email: 'manager@example.com',
     name: 'Manager',
     phone: null,

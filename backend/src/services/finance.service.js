@@ -16,6 +16,12 @@ const OPEN_REFUND_STATUSES = [
 ];
 const CLOSED_PAYOUT_STATUSES = [PayoutStatus.REJECTED, PayoutStatus.FAILED];
 const PAYABLE_PAYOUT_STATUSES = [PayoutStatus.REQUESTED, PayoutStatus.UNDER_REVIEW];
+const HELD_PAYOUT_STATUSES = [
+    PayoutStatus.REQUESTED,
+    PayoutStatus.UNDER_REVIEW,
+    PayoutStatus.APPROVED,
+    PayoutStatus.PROCESSING,
+];
 const createPayoutCode = customAlphabet('ABCDEFGHJKLMNPQRSTUVWXYZ23456789', 6);
 const buildPayoutCode = () => {
     const date = new Date().toISOString().slice(2, 10).replace(/-/g, '');
@@ -40,6 +46,13 @@ const eventFinance = async (client, eventId) => {
         refundTotal: -(totals[LedgerEntryType.REFUND] ?? 0),
         balance,
     };
+};
+const heldPayoutAmount = async (client, where) => {
+    const result = await client.payout.aggregate({
+        where: { ...where, status: { in: HELD_PAYOUT_STATUSES } },
+        _sum: { netAmount: true },
+    });
+    return result._sum.netAmount ?? 0;
 };
 const resolveCommissionRateBps = async (tx, eventId) => {
     const event = await tx.event.findUnique({
@@ -225,23 +238,32 @@ export const financeService = {
                 throw new AppError('EVENT_NOT_FOUND', 'Event tidak ditemukan', 404);
             }
             const finance = await eventFinance(prisma, owned.id);
-            const activePayout = await prisma.payout.findFirst({
-                where: { eventId: owned.id, status: { notIn: CLOSED_PAYOUT_STATUSES } },
-                select: {
-                    id: true,
-                    payoutCode: true,
-                    status: true,
-                    netAmount: true,
-                    createdAt: true,
-                },
-            });
-            event = { ...owned, ...finance, activePayout };
+            const [heldBalance, activePayout] = await Promise.all([
+                heldPayoutAmount(prisma, { organizerId, eventId: owned.id }),
+                prisma.payout.findFirst({
+                    where: { eventId: owned.id, status: { in: HELD_PAYOUT_STATUSES } },
+                    select: {
+                        id: true,
+                        payoutCode: true,
+                        status: true,
+                        netAmount: true,
+                        createdAt: true,
+                    },
+                }),
+            ]);
+            event = {
+                ...owned,
+                ...finance,
+                heldBalance,
+                availableBalance: Math.max(finance.balance - heldBalance, 0),
+                activePayout,
+            };
         }
         const where = {
             organizerId,
             ...(query.eventId ? { eventId: query.eventId } : {}),
         };
-        const [grouped, entries, organizer] = await Promise.all([
+        const [grouped, entries, organizer, heldBalance] = await Promise.all([
             prisma.financialLedgerEntry.groupBy({
                 by: ['entryType'],
                 where,
@@ -266,15 +288,46 @@ export const financeService = {
                 where: { id: organizerId },
                 select: { id: true, name: true, status: true },
             }),
+            heldPayoutAmount(prisma, {
+                organizerId,
+                ...(query.eventId ? { eventId: query.eventId } : {}),
+            }),
         ]);
         const totals = Object.fromEntries(grouped.map((row) => [row.entryType, row._sum.amount ?? 0]));
         const balance = grouped.reduce((sum, row) => sum + (row._sum.amount ?? 0), 0);
         return {
             organizer,
             balance,
+            heldBalance,
+            availableBalance: Math.max(balance - heldBalance, 0),
             totals,
             entries,
             ...(event ? { event } : {}),
+        };
+    },
+    async getAdminPayoutSummary() {
+        const grouped = await prisma.payout.groupBy({
+            by: ['status'],
+            where: { status: { in: HELD_PAYOUT_STATUSES } },
+            _count: { _all: true },
+            _sum: { netAmount: true },
+        });
+        const totals = Object.fromEntries(grouped.map((row) => [
+            row.status,
+            {
+                count: row._count._all,
+                amount: row._sum.netAmount ?? 0,
+            },
+        ]));
+        const heldAmount = Object.values(totals).reduce((sum, row) => sum + row.amount, 0);
+        const heldCount = Object.values(totals).reduce((sum, row) => sum + row.count, 0);
+        const pending = [PayoutStatus.REQUESTED, PayoutStatus.UNDER_REVIEW]
+            .map((status) => totals[status] ?? { count: 0, amount: 0 });
+        return {
+            heldAmount,
+            heldCount,
+            pendingAmount: pending.reduce((sum, row) => sum + row.amount, 0),
+            pendingCount: pending.reduce((sum, row) => sum + row.count, 0),
         };
     },
     async listOrganizerPayouts(actor) {

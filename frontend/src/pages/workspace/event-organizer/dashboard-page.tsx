@@ -7,7 +7,7 @@ import { useApiQuery } from '../../../features/workspace/use-api-query'
 import { formatCurrency, formatDate } from '../../../features/workspace/workspace-api'
 import type { ManagedEvent } from '../events/event-types'
 
-export function EventManagerDashboardPage() {
+export function EventOrganizerDashboardPage() {
   const { user } = useAuth()
   const eventsQuery = useApiQuery<ManagedEvent[]>('/manage/events')
   const financeQuery = useApiQuery<FinanceSummary>('/manage/finance/summary')
@@ -40,7 +40,7 @@ export function EventManagerDashboardPage() {
   return (
     <WorkspacePage>
       <WorkspaceHeading
-        eyebrow="EVENT MANAGER"
+        eyebrow="EVENT ORGANIZER"
         title="Dashboard"
         description="Ringkasan event, penjualan, keuangan, dan pencairan organizer."
         aside={
@@ -56,7 +56,7 @@ export function EventManagerDashboardPage() {
         empty={!eventsQuery.data && !financeQuery.data}
         emptyText="Data dashboard belum tersedia."
       >
-        <div className="em-stats">
+        <div className="em-stats em-stats-five">
           <article className="em-stat">
             <span>Total event</span>
             <strong>{events.length}</strong>
@@ -73,9 +73,14 @@ export function EventManagerDashboardPage() {
             <small>Setelah komisi dan biaya</small>
           </article>
           <article className="em-stat">
-            <span>Saldo pencairan</span>
-            <strong>{formatCurrency(finance?.balance ?? 0)}</strong>
-            <small>{activePayout ? `Pencairan ${activePayout.status}` : 'Tidak ada pencairan aktif'}</small>
+            <span>Saldo tersedia</span>
+            <strong>{formatCurrency(finance?.availableBalance ?? 0)}</strong>
+            <small>{activePayout ? `Pencairan ${activePayout.status}` : 'Dapat diajukan saat memenuhi syarat'}</small>
+          </article>
+          <article className="em-stat">
+            <span>Dana ditahan</span>
+            <strong>{formatCurrency(finance?.heldBalance ?? 0)}</strong>
+            <small>Dialokasikan ke pengajuan pencairan yang belum selesai</small>
           </article>
         </div>
 

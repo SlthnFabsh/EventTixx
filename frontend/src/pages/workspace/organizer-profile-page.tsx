@@ -58,7 +58,7 @@ function OrganizerProfileForm({
     <>
       <form className="workspace-form-grid" onSubmit={saveProfile}>
         <label>
-          Nama organizer
+          Nama perusahaan / organisasi
           <input
             value={name}
             onChange={(event) => setName(event.target.value)}

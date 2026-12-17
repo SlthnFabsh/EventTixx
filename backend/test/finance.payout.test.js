@@ -7,7 +7,7 @@ import { AppError } from '../src/utils/app-error.js';
 const actor = {
     id: 'manager-id',
     roleId: 2,
-    role: RoleName.EVENT_MANAGER,
+    role: RoleName.EVENT_ORGANIZER,
     email: 'manager@example.com',
     name: 'Manager',
     phone: null,
@@ -150,6 +150,74 @@ test('payout request rejects when the ledger cannot cover the net amount', async
     finally {
         restoreTransaction();
         restoreMembership();
+    }
+});
+test('organizer summary separates held payouts from available funds', async () => {
+    let heldWhere;
+    const restoreMembership = mockMembership();
+    const restoreLedgerGroup = replaceMethod(prisma.financialLedgerEntry, 'groupBy', async () => ledgerGrouped(100000, 10000));
+    const restoreLedgerEntries = replaceMethod(prisma.financialLedgerEntry, 'findMany', async () => []);
+    const restoreOrganizer = replaceMethod(prisma.organizer, 'findUnique', async () => ({
+        id: 'org-id',
+        name: 'Organizer',
+        status: 'ACTIVE',
+    }));
+    const restorePayoutAggregate = replaceMethod(prisma.payout, 'aggregate', async (input) => {
+        heldWhere = input.where;
+        return { _sum: { netAmount: 20000 } };
+    });
+    try {
+        const summary = await financeService.getOrganizerSummary(actor);
+        assert.deepEqual(heldWhere, {
+            organizerId: 'org-id',
+            status: { in: [PayoutStatus.REQUESTED, PayoutStatus.UNDER_REVIEW, PayoutStatus.APPROVED, PayoutStatus.PROCESSING] },
+        });
+        assert.equal(summary.balance, 90000);
+        assert.equal(summary.heldBalance, 20000);
+        assert.equal(summary.availableBalance, 70000);
+    }
+    finally {
+        restorePayoutAggregate();
+        restoreOrganizer();
+        restoreLedgerEntries();
+        restoreLedgerGroup();
+        restoreMembership();
+    }
+});
+test('admin payout summary includes every unfinished payout in held funds', async () => {
+    let groupedWhere;
+    const restorePayoutGroup = replaceMethod(prisma.payout, 'groupBy', async (input) => {
+        groupedWhere = input.where;
+        return [
+            {
+                status: PayoutStatus.REQUESTED,
+                _count: { _all: 2 },
+                _sum: { netAmount: 30000 },
+            },
+            {
+                status: PayoutStatus.APPROVED,
+                _count: { _all: 1 },
+                _sum: { netAmount: 40000 },
+            },
+        ];
+    });
+    try {
+        const summary = await financeService.getAdminPayoutSummary();
+        assert.deepEqual(groupedWhere.status.in, [
+            PayoutStatus.REQUESTED,
+            PayoutStatus.UNDER_REVIEW,
+            PayoutStatus.APPROVED,
+            PayoutStatus.PROCESSING,
+        ]);
+        assert.deepEqual(summary, {
+            heldAmount: 70000,
+            heldCount: 3,
+            pendingAmount: 30000,
+            pendingCount: 2,
+        });
+    }
+    finally {
+        restorePayoutGroup();
     }
 });
 test('mark paid writes a negative payout ledger entry', async () => {
