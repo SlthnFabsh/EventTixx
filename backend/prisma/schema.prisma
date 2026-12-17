@@ -49,6 +49,25 @@ enum PaymentStatus {
   REFUNDED
 }
 
+enum ActivationPaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  EXPIRED
+  CANCELLED
+}
+
+enum ActivationPaymentKind {
+  INITIAL
+  QUOTA_CHANGE
+}
+
+enum QuotaChangeStatus {
+  PAYMENT_PENDING
+  APPLIED
+  CANCELLED
+}
+
 enum TicketStatus {
   ACTIVE
   USED
@@ -203,16 +222,16 @@ model User {
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
 
-  role               Role                @relation(fields: [roleId], references: [id])
-  refreshTokens      RefreshToken[]
-  eventsCreated      Event[]             @relation("EventCreator")
-  staffAssignments   EventStaff[]
-  orders             Order[]
-  scans              TicketScan[]
-  pointTransactions  PointTransaction[]
-  voucherRedemptions VoucherRedemption[]
-  vouchersCreated    Voucher[]           @relation("VoucherCreator")
-  auditLogs          AuditLog[]
+  role                   Role                   @relation(fields: [roleId], references: [id])
+  refreshTokens          RefreshToken[]
+  eventsCreated          Event[]                @relation("EventCreator")
+  staffAssignments       EventStaff[]
+  orders                 Order[]
+  scans                  TicketScan[]
+  pointTransactions      PointTransaction[]
+  voucherRedemptions     VoucherRedemption[]
+  vouchersCreated        Voucher[]              @relation("VoucherCreator")
+  auditLogs              AuditLog[]
   organizerMemberships   OrganizerMember[]
   verifiedOrganizers     Organizer[]            @relation("OrganizerVerifier")
   bankAccountsCreated    OrganizerBankAccount[] @relation("BankAccountCreator")
@@ -224,6 +243,7 @@ model User {
   refundsRequested       Refund[]               @relation("RefundRequester")
   refundsApproved        Refund[]               @relation("RefundApprover")
   ledgerEntriesCreated   FinancialLedgerEntry[]
+  requestedQuotaChanges  EventQuotaChange[]
 
   @@index([roleId])
   @@map("users")
@@ -261,42 +281,46 @@ model RegistrationOtp {
 
 // ───────────── EVENTS ─────────────
 model Event {
-  id           String      @id @default(uuid())
-  createdById  String
-  organizerId  String
-  title        String
-  slug         String      @unique
-  description  String?     @db.Text
-  posterUrl    String?
-  venueName    String
-  venueAddress String?
-  city         String
-  startAt      DateTime
-  endAt        DateTime?
-  status       EventStatus @default(DRAFT)
-  deletedAt    DateTime?
-  submittedAt  DateTime?
-  reviewedAt   DateTime?
-  reviewedById String?
-  reviewNote   String?
-  commissionRateBps Int    @default(0)
-  createdAt    DateTime    @default(now())
-  updatedAt    DateTime    @updatedAt
+  id                String      @id @default(uuid())
+  createdById       String
+  organizerId       String
+  title             String
+  slug              String      @unique
+  description       String?     @db.Text
+  posterUrl         String?
+  venueName         String
+  venueAddress      String?
+  city              String
+  startAt           DateTime
+  endAt             DateTime?
+  status            EventStatus @default(DRAFT)
+  gateAccountCount  Int         @default(0)
+  deletedAt         DateTime?
+  submittedAt       DateTime?
+  reviewedAt        DateTime?
+  reviewedById      String?
+  reviewNote        String?
+  commissionRateBps Int         @default(0)
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
 
-  createdBy  User             @relation("EventCreator", fields: [createdById], references: [id])
-  organizer  Organizer        @relation(fields: [organizerId], references: [id])
-  reviewedBy User?            @relation("EventReviewer", fields: [reviewedById], references: [id])
-  categories TicketCategory[]
-  staff      EventStaff[]
-  orders     Order[]
-  tickets    Ticket[]
-  vouchers   Voucher[]
-  scans      TicketScan[]
+  createdBy              User                     @relation("EventCreator", fields: [createdById], references: [id])
+  organizer              Organizer                @relation(fields: [organizerId], references: [id])
+  reviewedBy             User?                    @relation("EventReviewer", fields: [reviewedById], references: [id])
+  categories             TicketCategory[]
+  staff                  EventStaff[]
+  orders                 Order[]
+  tickets                Ticket[]
+  vouchers               Voucher[]
+  scans                  TicketScan[]
   commissionRules        CommissionRule[]
   commissionTransactions CommissionTransaction[]
   ledgerEntries          FinancialLedgerEntry[]
   payouts                Payout[]
   refunds                Refund[]
+  activation             EventActivation?
+  activationPayments     EventActivationPayment[]
+  quotaChanges           EventQuotaChange[]
 
   @@index([status, startAt])
   @@index([city])
@@ -445,6 +469,103 @@ model CheckoutPricingSetting {
   updatedAt         DateTime @updatedAt
 
   @@map("checkout_pricing_settings")
+}
+
+model EventActivationSetting {
+  id                Int      @id @default(1)
+  gateActivationFee Int      @default(150000)
+  freeGateAccounts  Int      @default(5)
+  additionalGateFee Int      @default(25000)
+  updatedAt         DateTime @updatedAt
+
+  @@map("event_activation_settings")
+}
+
+model EventPricingPackage {
+  id        String   @id @default(uuid())
+  name      String
+  minQuota  Int      @unique
+  maxQuota  Int
+  price     Int
+  sortOrder Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([sortOrder])
+  @@map("event_pricing_packages")
+}
+
+model EventActivation {
+  id          String   @id @default(uuid())
+  eventId     String   @unique
+  organizerId String
+  paidAmount  Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  event     Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  organizer Organizer @relation(fields: [organizerId], references: [id], onDelete: Cascade)
+
+  @@index([organizerId])
+  @@map("event_activations")
+}
+
+model EventActivationPayment {
+  id                 String                  @id @default(uuid())
+  invoiceNumber      String                  @unique
+  providerOrderId    String                  @unique
+  eventId            String
+  organizerId        String
+  kind               ActivationPaymentKind
+  status             ActivationPaymentStatus @default(PENDING)
+  grossAmount        Int
+  previousPaidAmount Int                     @default(0)
+  ticketFee          Int
+  gateActivationFee  Int
+  additionalGateFee  Int
+  ticketQuota        Int
+  categoryCount      Int
+  gateAccountCount   Int
+  pricingSnapshot    Json
+  detailsSnapshot    Json
+  snapToken          String?
+  redirectUrl        String?
+  transactionId      String?
+  paymentType        String?
+  rawNotification    Json?
+  paidAt             DateTime?
+  createdAt          DateTime                @default(now())
+  updatedAt          DateTime                @updatedAt
+
+  event       Event             @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  organizer   Organizer         @relation(fields: [organizerId], references: [id], onDelete: Cascade)
+  quotaChange EventQuotaChange?
+
+  @@index([eventId, status])
+  @@index([organizerId, createdAt])
+  @@index([status, createdAt])
+  @@map("event_activation_payments")
+}
+
+model EventQuotaChange {
+  id                  String            @id @default(uuid())
+  eventId             String
+  activationPaymentId String?           @unique
+  requestedById       String
+  status              QuotaChangeStatus
+  additionalAmount    Int               @default(0)
+  beforeSnapshot      Json
+  afterSnapshot       Json
+  appliedAt           DateTime?
+  createdAt           DateTime          @default(now())
+
+  event             Event                   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  activationPayment EventActivationPayment? @relation(fields: [activationPaymentId], references: [id], onDelete: SetNull)
+  requestedBy       User                    @relation(fields: [requestedById], references: [id])
+
+  @@index([eventId, createdAt])
+  @@index([status])
+  @@map("event_quota_changes")
 }
 
 model Payment {
@@ -641,7 +762,7 @@ model Organizer {
   createdAt    DateTime        @default(now())
   updatedAt    DateTime        @updatedAt
 
-  verifiedBy             User?                   @relation("OrganizerVerifier", fields: [verifiedById], references: [id])
+  verifiedBy             User?                    @relation("OrganizerVerifier", fields: [verifiedById], references: [id])
   members                OrganizerMember[]
   bankAccounts           OrganizerBankAccount[]
   events                 Event[]
@@ -652,6 +773,8 @@ model Organizer {
   ledgerEntries          FinancialLedgerEntry[]
   payouts                Payout[]
   refunds                Refund[]
+  activations            EventActivation[]
+  activationPayments     EventActivationPayment[]
 
   @@index([status])
   @@map("organizers")

@@ -17,6 +17,8 @@ type EventWizardModalProps = {
   onClose: () => void
   onChanged: () => void
   onFinished: (message: string) => void
+  onContinueActivation: (eventId: string) => void
+  onPaymentRequired: (paymentId: string) => void
 }
 
 const stepItems = [
@@ -32,6 +34,8 @@ export function EventWizardModal({
   onClose,
   onChanged,
   onFinished,
+  onContinueActivation,
+  onPaymentRequired,
 }: EventWizardModalProps) {
   const [step, setStep] = useState<1 | 2 | 3>(initialStep)
   const [eventId, setEventId] = useState(mode === 'edit' && event ? event.id : '')
@@ -44,6 +48,7 @@ export function EventWizardModal({
   const [startAt, setStartAt] = useState(event ? toDateTimeLocal(event.startAt) : '')
   const [endAt, setEndAt] = useState(event?.endAt ? toDateTimeLocal(event.endAt) : '')
   const [description, setDescription] = useState(event?.description ?? '')
+  const [gateAccountCount, setGateAccountCount] = useState(String(event?.gateAccountCount ?? 0))
   const [posterUrl, setPosterUrl] = useState<string | null>(event?.posterUrl ?? null)
   const [posterFile, setPosterFile] = useState<File | null>(null)
   const [posterRemoved, setPosterRemoved] = useState(false)
@@ -67,18 +72,7 @@ export function EventWizardModal({
 
   const finish = async () => {
     if (mode === 'create' && eventId) {
-      setSaving(true)
-      setStepError('')
-      try {
-        await postData<ManagedEvent>(`/manage/events/${eventId}/submit`)
-        onFinished('Event berhasil dibuat dan diajukan ke Super Admin. Event akan tampil setelah disetujui.')
-      } catch (cause) {
-        setStepError(
-          `Event tersimpan sebagai draf, tetapi belum dapat diajukan untuk approval. ${getErrorMessage(cause)} Perbaiki persyaratan tersebut, lalu pilih Ajukan review dari daftar event.`,
-        )
-      } finally {
-        setSaving(false)
-      }
+      onContinueActivation(eventId)
       return
     }
     onFinished('Perubahan event berhasil disimpan.')
@@ -100,6 +94,10 @@ export function EventWizardModal({
       }
       if (end <= start) return setStepError('Waktu selesai harus setelah waktu mulai.')
     }
+    const gateCount = Number(gateAccountCount)
+    if (!Number.isInteger(gateCount) || gateCount < 0 || gateCount > 1000) {
+      return setStepError('Jumlah akun Gate harus berupa angka antara 0 sampai 1.000.')
+    }
     setSaving(true)
     try {
       let nextPosterUrl = posterUrl
@@ -115,6 +113,7 @@ export function EventWizardModal({
         venueAddress: venueAddress.trim() ? venueAddress.trim() : null,
         description: description.trim() ? description.trim() : null,
       }
+      if (!event || !event.activation) payload.gateAccountCount = gateCount
       if (editableSchedule) {
         payload.startAt = start.toISOString()
         payload.endAt = end.toISOString()
@@ -137,6 +136,16 @@ export function EventWizardModal({
         setEventStatus(updated.status)
         setEventStartAt(updated.startAt)
         setPosterUrl(updated.posterUrl ?? null)
+        if (event?.activation && gateCount !== event.gateAccountCount) {
+          const change = await postData<{ requiresPayment: boolean; payment?: { id: string } }>(
+            `/manage/events/${eventId}/activation/quota-changes`,
+            { gateAccountCount: gateCount },
+          )
+          if (change.requiresPayment && change.payment) {
+            onPaymentRequired(change.payment.id)
+            return
+          }
+        }
       }
       setPosterFile(null)
       setPosterRemoved(false)
@@ -217,7 +226,7 @@ export function EventWizardModal({
             onClick={() => void finish()}
             disabled={saving}
           >
-            {saving ? 'Mengajukan review...' : mode === 'create' ? 'Ajukan ke Super Admin' : 'Selesai'}
+            {saving ? 'Menyimpan...' : mode === 'create' ? 'Lanjut ke pembayaran' : 'Selesai'}
           </button>
         )}
       </div>
@@ -271,6 +280,24 @@ export function EventWizardModal({
                 required
                 disabled={saving}
               />
+            </label>
+            <label>
+              Jumlah akun Gate
+              <input
+                type="number"
+                min={0}
+                max={1000}
+                step={1}
+                value={gateAccountCount}
+                onChange={(changeEvent) => setGateAccountCount(changeEvent.target.value)}
+                disabled={
+                  !['DRAFT', 'REJECTED'].includes(eventStatus) &&
+                  !(event?.activation && !['PENDING_REVIEW', 'FINISHED', 'CANCELLED'].includes(eventStatus)) ||
+                  saving
+                }
+                required
+              />
+              <small>Biaya mencakup aktivasi Gate System dan hingga lima akun.</small>
             </label>
             <label>
               Venue
@@ -365,7 +392,12 @@ export function EventWizardModal({
         <CategoryStep
           eventId={eventId}
           eventStartAt={eventStartAt}
-          editable={editableCategories}
+          editable={
+            editableCategories ||
+            Boolean(event?.activation) && !['PENDING_REVIEW', 'FINISHED', 'CANCELLED'].includes(eventStatus)
+          }
+          activated={Boolean(event?.activation)}
+          onPaymentRequired={onPaymentRequired}
           onActiveCountChange={handleActiveCountChange}
           onLoadingChange={handleCategoryLoadingChange}
           onChanged={onChanged}
@@ -376,8 +408,8 @@ export function EventWizardModal({
         <>
           {mode === 'create' && (
             <div className="workspace-message" role="status">
-              Setelah diajukan, Super Admin akan meninjau event ini. Event belum tampil di katalog dan
-              belum dapat dijual sampai disetujui.
+              Event baru dapat diajukan untuk ditinjau setelah biaya aktivasi lunas. Event belum tampil di
+              katalog dan belum dapat dijual sampai disetujui Super Admin.
             </div>
           )}
           <VoucherStep

@@ -99,6 +99,7 @@ test('super admin reads events across organizers', async () => {
 });
 test('category quota cannot fall below sold plus reserved tickets', async () => {
     const fakeTransaction = {
+        $queryRaw: async () => [{ id: eventId }],
         organizerMember: {
             findMany: async () => [{ organizerId: 'org-a' }],
         },
@@ -117,6 +118,8 @@ test('category quota cannot fall below sold plus reserved tickets', async () => 
                 throw new Error('Category should not be updated');
             },
         },
+        eventActivationPayment: { findFirst: async () => null },
+        eventActivation: { findUnique: async () => null },
     };
     const restoreMembership = replaceMethod(prisma.organizerMember, 'findMany', async () => [
         { organizerId: 'org-a' },
@@ -178,6 +181,7 @@ test('event list includes assigned gate officers', async () => {
 });
 test('assignGateOfficer rejects a user without the gate officer role', async () => {
     const fakeTransaction = {
+        $queryRaw: async () => [{ id: eventId }],
         organizerMember: { findMany: async () => [{ organizerId: 'org-a' }] },
         event: { findFirst: async () => ({ id: eventId }) },
         user: { findUnique: async () => ({ id: 'customer-id', role: { name: RoleName.CUSTOMER } }) },
@@ -202,10 +206,17 @@ test('assignGateOfficer rejects a user without the gate officer role', async () 
 test('assignGateOfficer upserts the event staff assignment', async () => {
     const calls = [];
     const fakeTransaction = {
+        $queryRaw: async () => [{ id: eventId }],
         organizerMember: { findMany: async () => [{ organizerId: 'org-a' }] },
-        event: { findFirst: async () => ({ id: eventId }) },
+        event: {
+            findFirst: async () => ({ id: eventId }),
+            findUnique: async () => ({ gateAccountCount: 1 }),
+        },
         user: { findUnique: async () => ({ id: 'gate-id', role: { name: RoleName.GATE_OFFICER } }) },
+        eventActivationPayment: { findFirst: async () => null },
         eventStaff: {
+            count: async () => 0,
+            findUnique: async () => null,
             upsert: async (args) => {
                 calls.push(args);
                 return { eventId, userId: 'gate-id' };

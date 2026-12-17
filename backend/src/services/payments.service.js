@@ -8,6 +8,7 @@ import { assertOrderAccess } from '../modules/orders/order-access.js';
 import { provisionPaidGuestAccount } from './checkout-account.service.js';
 import { completeOrderPayment, releaseOrderResources, } from './orders.service.js';
 import { getEffectivePaymentStatus, getPaymentAction, resolveMidtransOutcome, verifyMidtransSignature, } from '../modules/payments/payments.logic.js';
+import { eventActivationService } from './event-activation.service.js';
 const createSnapClient = () => {
     if (!env.MIDTRANS_SERVER_KEY || !env.MIDTRANS_CLIENT_KEY) {
         throw new AppError('PAYMENT_NOT_CONFIGURED', 'Kredensial Midtrans belum dikonfigurasi', 503);
@@ -135,6 +136,9 @@ export const paymentsService = {
         }
         if (!verifyMidtransSignature(notification, env.MIDTRANS_SIGNATURE_SECRET_KEY)) {
             throw new AppError('MIDTRANS_SIGNATURE_INVALID', 'Signature notifikasi Midtrans tidak valid', 403);
+        }
+        if (notification.order_id.startsWith('EA-')) {
+            return eventActivationService.handleVerifiedWebhook(notification);
         }
         try {
             return await this.handleMidtransStatus(notification);

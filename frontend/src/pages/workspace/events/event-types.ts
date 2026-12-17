@@ -22,10 +22,12 @@ export type ManagedEvent = {
   startAt: string
   endAt: string | null
   status: string
+  gateAccountCount: number
   reviewNote: string | null
   createdAt?: string
   staff: EventStaff[]
   _count?: { categories: number; vouchers: number }
+  activation?: { paidAmount: number } | null
 }
 
 export type GateOfficer = {

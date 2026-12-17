@@ -24,6 +24,7 @@ const eventFields = {
     city: z.string().trim().min(2).max(100),
     startAt: z.coerce.date(),
     endAt: z.coerce.date(),
+    gateAccountCount: z.number().int().min(0).max(1000).default(0),
 };
 const validateEventDates = (data, ctx) => {
     if (data.endAt && data.endAt <= data.startAt) {
@@ -89,6 +90,27 @@ export const updateCategorySchema = z
         ctx.addIssue({ code: 'custom', message: 'Minimal satu field harus diubah' });
     }
     validateSaleWindow(data, ctx);
+});
+export const eventQuotaChangeSchema = z
+    .object({
+    categoryId: z.string().uuid().optional(),
+    categoryChanges: updateCategorySchema.optional(),
+    newCategory: createCategorySchema.optional(),
+    gateAccountCount: z.number().int().min(0).max(1000).optional(),
+})
+    .superRefine((data, ctx) => {
+    if (data.categoryId !== undefined && !data.categoryChanges) {
+        ctx.addIssue({ code: 'custom', path: ['categoryChanges'], message: 'Perubahan kategori wajib diisi' });
+    }
+    if (data.categoryChanges && !data.categoryId) {
+        ctx.addIssue({ code: 'custom', path: ['categoryId'], message: 'Kategori wajib dipilih' });
+    }
+    if (!data.categoryChanges && !data.newCategory && data.gateAccountCount === undefined) {
+        ctx.addIssue({ code: 'custom', message: 'Isi perubahan kategori atau jumlah akun Gate' });
+    }
+    if (data.newCategory && data.categoryId) {
+        ctx.addIssue({ code: 'custom', message: 'Pilih kategori baru atau perubahan kategori yang ada' });
+    }
 });
 export const assignStaffSchema = z.object({
     userId: z.string().uuid(),
