@@ -30,7 +30,7 @@ const resolveAfterLogin = (nextUser: AuthUser | null, from: string) => {
   return from
 }
 
-const resolveAfterRegister = () => '/'
+const resolveAfterRegister = (from: string) => (from === '/daftar-organizer' ? from : '/')
 
 export function AuthPage({ initialMode }: AuthPageProps) {
   const { user, signIn, completeRegistration } = useAuth()
@@ -71,10 +71,20 @@ export function AuthPage({ initialMode }: AuthPageProps) {
   }, [resendCooldown])
 
   const afterLoginDestination = resolveAfterLogin(user, from)
-  const afterRegisterDestination = resolveAfterRegister()
+  const isOrganizerRegistration = from === '/daftar-organizer'
+  const afterRegisterDestination = resolveAfterRegister(from)
+  const afterRegisterState = isOrganizerRegistration
+    ? { organizationName: regName.trim() }
+    : undefined
   if (user) {
     const destination = mode === 'register' ? afterRegisterDestination : afterLoginDestination
-    return <Navigate to={destination} replace />
+    return (
+      <Navigate
+        to={destination}
+        state={mode === 'register' ? afterRegisterState : undefined}
+        replace
+      />
+    )
   }
 
   const handleLoginSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -174,7 +184,7 @@ export function AuthPage({ initialMode }: AuthPageProps) {
         ...(regPhone.trim() ? { phone: regPhone.trim() } : {}),
         password: regPassword,
       })
-      navigate(afterRegisterDestination, { replace: true })
+      navigate(afterRegisterDestination, { replace: true, state: afterRegisterState })
     } catch (cause) {
       setRegError(getErrorMessage(cause))
     } finally {
@@ -205,7 +215,9 @@ export function AuthPage({ initialMode }: AuthPageProps) {
       ? 'Masukkan email untuk menerima kode verifikasi'
       : regStep === 'otp'
         ? 'Masukkan kode OTP yang dikirim ke email'
-        : 'Lengkapi data diri untuk menyelesaikan pendaftaran'
+        : isOrganizerRegistration
+          ? 'Masukkan nama perusahaan atau organisasi yang akan didaftarkan sebagai Event Organizer'
+          : 'Lengkapi data diri untuk menyelesaikan pendaftaran'
 
   return (
     <div className="auth-stage">
@@ -313,15 +325,19 @@ export function AuthPage({ initialMode }: AuthPageProps) {
               {regStep === 'profile' && (
                 <form className="auth-form-body" onSubmit={handleCompleteRegistration}>
                   <div className="auth-input-group">
-                    <label htmlFor="reg-name">Nama lengkap</label>
+                    <label htmlFor="reg-name">
+                      {isOrganizerRegistration ? 'Nama perusahaan / organisasi' : 'Nama lengkap'}
+                    </label>
                     <div className="auth-input-wrapper">
                       <input
                         id="reg-name"
                         type="text"
-                        autoComplete="name"
+                        autoComplete={isOrganizerRegistration ? 'organization' : 'name'}
                         minLength={2}
                         maxLength={100}
-                        placeholder="Nama Lengkap"
+                        placeholder={
+                          isOrganizerRegistration ? 'Contoh: Pestapora' : 'Nama Lengkap'
+                        }
                         value={regName}
                         onChange={(e) => setRegName(e.target.value)}
                         required
