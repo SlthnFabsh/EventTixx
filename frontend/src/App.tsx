@@ -53,6 +53,7 @@ function App() {
             <Route path="/orders/:orderCode" element={<OrderStatusPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
+            <Route path="/register/organizer" element={<RegisterPage />} />
             <Route path="/kerjasama" element={<KerjasamaPage />} />
             <Route path="/daftar-organizer" element={<DaftarOrganizerPage />} />
             <Route path="/verify-email" element={<VerifyEmailPage />} />

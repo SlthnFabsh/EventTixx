@@ -17,6 +17,9 @@ export const completeRegistrationSchema = z.object({
         .regex(/^[0-9+]{8,20}$/, 'Nomor telepon tidak valid')
         .optional(),
     password: z.string().min(8, 'Password minimal 8 karakter').max(100),
+}).refine((data) => data.accountType !== 'CUSTOMER' || Boolean(data.phone), {
+    message: 'Nomor telepon wajib diisi',
+    path: ['phone'],
 });
 export const loginSchema = z.object({
     email,

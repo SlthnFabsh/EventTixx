@@ -6,7 +6,11 @@ export function KerjasamaPage() {
   const { user } = useAuth()
   const organizerActive = isOrganizerActive(user)
   const organizerPending = isOrganizerPending(user)
-  const ctaTarget = organizerActive ? '/workspace' : '/daftar-organizer'
+  const ctaTarget = organizerActive
+    ? '/workspace'
+    : user
+      ? '/daftar-organizer'
+      : '/register/organizer'
   const ctaLabel = organizerActive
     ? 'Buka Organizer Dashboard'
     : organizerPending
@@ -78,10 +82,10 @@ export function KerjasamaPage() {
             <li>
               <span className="lk-partner-step-num">01</span>
               <div>
-                <h3>Buat akun dan verifikasi email</h3>
+                <h3>Buat akun Event Organizer</h3>
                 <p>
-                  Daftar dengan email, masukkan kode OTP 6 digit, lalu lengkapi nama dan password.
-                  Akun ini langsung bisa dipakai membeli tiket.
+                  Gunakan email berbeda dari akun Customer, verifikasi dengan OTP, lalu buat akun
+                  Event Organizer menggunakan nama organisasi dan password.
                 </p>
               </div>
             </li>
