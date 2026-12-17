@@ -1,4 +1,4 @@
-export const FALLBACK_COMMISSION_RATE_BPS = 500;
+export const FALLBACK_COMMISSION_RATE_BPS = 300;
 export const computeCommissionAmount = (baseAmount, rateBps) => {
     if (!Number.isFinite(baseAmount) || !Number.isFinite(rateBps)) {
         throw new TypeError('Nominal dasar dan tarif komisi harus berupa angka');

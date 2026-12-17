@@ -58,7 +58,7 @@ export function SuperAdminPlatformFeePage() {
     if (activeGlobal) {
       setCommissionPercent(String(activeGlobal.rateBps / 100))
     } else if (rulesQuery.data) {
-      setCommissionPercent('5')
+      setCommissionPercent('3')
     }
   }, [activeGlobal, rulesQuery.data])
 
@@ -176,7 +176,7 @@ export function SuperAdminPlatformFeePage() {
         />
         <SaStatCard
           label="Komisi Global"
-          value={activeGlobal ? formatBps(activeGlobal.rateBps) : '5%'}
+          value={activeGlobal ? formatBps(activeGlobal.rateBps) : '3%'}
           hint={activeGlobal ? activeGlobal.name : 'Fallback sistem jika aturan belum dibuat'}
           tone="green"
         />
@@ -299,7 +299,7 @@ export function SuperAdminPlatformFeePage() {
             <p className="sa-form-hint">
               {activeGlobal
                 ? `Aturan aktif: ${activeGlobal.name}. Perubahan komisi berlaku untuk approval event berikutnya.`
-                : 'Belum ada aturan global aktif. Tanpa aturan, sistem memakai komisi fallback 5%.'}
+                : 'Belum ada aturan global aktif. Tanpa aturan, sistem memakai komisi fallback 3%.'}
             </p>
             <Notice message={commissionError} tone="error" />
             <Notice message={commissionNotice} />

@@ -314,9 +314,9 @@ const main = async () => {
     if (!existingCommissionRule) {
         await prisma.commissionRule.create({
             data: {
-                name: 'Komisi platform 5%',
+                name: 'Komisi platform 3%',
                 scope: 'GLOBAL',
-                rateBps: 500,
+                rateBps: 300,
                 effectiveFrom: now,
                 isActive: true,
                 createdById: admin.id,
@@ -447,7 +447,7 @@ const main = async () => {
     });
     await prisma.event.updateMany({
         where: { createdById: manager.id, status: 'PUBLISHED', commissionRateBps: 0 },
-        data: { commissionRateBps: 500 },
+        data: { commissionRateBps: 300 },
     });
     const demoCategories = [
         {

@@ -1182,8 +1182,8 @@ Unique index untuk `commission_transactions.orderId`, `payout_allocations.orderI
 2. Buat satu `organizers` demo dari user `EVENT_ORGANIZER` yang ada; jadikan user itu `OWNER` di `organizer_members`; buat satu rekening demo berstatus `PENDING`.
 3. Isi `events.organizerId` dari organizer demo; isi `orders.organizerId` dari `events.organizerId`.
 4. Set `NOT NULL` untuk kedua kolom (migration 2).
-5. Buat `commission_rules` global 5% (`500 bps`) yang aktif.
-6. Untuk event `PUBLISHED` lama, isi `commissionRateBps = 500` agar snapshot konsisten.
+5. Buat `commission_rules` global 3% (`300 bps`) yang aktif.
+6. Untuk event lama, isi `commissionRateBps = 300` agar snapshot konsisten.
 7. Untuk order `PAID` lama: isi `commission_transactions` dan ledger (disarankan untuk data demo). Untuk data produksi, tandai sebagai legacy dan jangan hitung ulang.
 8. Tambahkan permission baru dan mapping role di seed.
 
@@ -1203,7 +1203,7 @@ Jalankan sebagai migration terpisah; jangan digabung dengan transaksi besar.
 | `organizers` | Tenant EO. Event, voucher, laporan, payout selalu discope ke sini. |
 | `organizer_members` | Keanggotaan user di EO. `OWNER` hanya satu per organizer (validasi aplikasi). |
 | `organizer_bank_accounts` | Rekening tujuan payout. Hanya satu `isPrimary` per organizer. |
-| `commission_rules` | Aturan komisi. `rateBps` 500 = 5%. Snapshot ke `events.commissionRateBps` saat approve. |
+| `commission_rules` | Aturan komisi. `rateBps` 300 = 3%. Snapshot ke `events.commissionRateBps` saat approve. |
 | `commission_transactions` | Satu baris per order. `baseAmount = subtotal - discountAmount`. |
 | `financial_ledger` | Append-only. Saldo EO = `SUM(amount)` per `organizerId`; tidak ada kolom saldo. |
 | `payouts` | Satu payout aktif per event. `netAmount` tidak boleh melebihi saldo ledger. |

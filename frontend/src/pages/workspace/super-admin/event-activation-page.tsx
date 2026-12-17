@@ -8,19 +8,10 @@ import { useApiQuery } from '../../../features/workspace/use-api-query'
 import { formatCurrency, formatDate, patchData, statusLabel } from '../../../features/workspace/workspace-api'
 import { SaCard, SaCardHead, SaField, SaFilters, SaPagination } from './shared'
 
-type PricingPackage = {
-  id: string
-  name: string
-  minQuota: number
-  maxQuota: number
-  price: number
-}
-
 type ActivationPricing = {
   gateActivationFee: number
   freeGateAccounts: number
   additionalGateFee: number
-  ticketPackages: PricingPackage[]
 }
 
 type ActivationPayment = {
@@ -93,11 +84,7 @@ export function SuperAdminEventActivationPage() {
     const gateActivationFee = Number(currentPricing.gateActivationFee)
     const freeGateAccounts = Number(currentPricing.freeGateAccounts)
     const additionalGateFee = Number(currentPricing.additionalGateFee)
-    const ticketPackages = currentPricing.ticketPackages.map((item) => ({
-      id: item.id,
-      price: Number(item.price),
-    }))
-    const amounts = [gateActivationFee, additionalGateFee, ...ticketPackages.map((item) => item.price)]
+    const amounts = [gateActivationFee, additionalGateFee]
     if (!amounts.every((amount) => Number.isSafeInteger(amount) && amount >= 0)) {
       setError('Semua harga harus berupa bilangan bulat nol atau lebih.')
       return
@@ -112,7 +99,6 @@ export function SuperAdminEventActivationPage() {
         gateActivationFee,
         freeGateAccounts,
         additionalGateFee,
-        ticketPackages,
       })
       setPricingDraft(null)
       setNotice('Tarif aktivasi diperbarui. Invoice yang sudah dibuat tetap menggunakan snapshot harga sebelumnya.')
@@ -129,14 +115,14 @@ export function SuperAdminEventActivationPage() {
       <WorkspaceHeading
         eyebrow="PENGELOLAAN PEMBAYARAN"
         title="Aktivasi event"
-        description="Atur tarif aktivasi berikutnya dan pantau invoice Event Organizer. Nilai invoice memakai snapshot saat dibuat."
+        description="Atur biaya aktivasi Gate dan akun Gate tambahan. Jumlah tiket tidak memengaruhi biaya."
         aside={<Link to="/workspace/events" className="sa-btn sa-btn-outline">Kelola event</Link>}
       />
 
       <SaCard>
         <SaCardHead
           title="Pengaturan tarif aktivasi"
-          description="Perubahan berlaku untuk invoice baru. Batas kuota setiap paket tidak dapat diubah dari halaman ini."
+          description="Biaya aktivasi Gate berlaku per event. Akun Gate di atas kuota gratis dikenakan biaya tambahan."
         />
         <DataState loading={pricingQuery.loading} error={pricingQuery.error} empty={!pricing}>
           {pricing && (
@@ -181,29 +167,6 @@ export function SuperAdminEventActivationPage() {
                   required
                 />
               </SaField>
-              <div className="event-activation-package-list">
-                {pricing.ticketPackages.map((item) => (
-                  <SaField key={item.id} label={`${item.name} (${item.minQuota.toLocaleString('id-ID')}-${item.maxQuota.toLocaleString('id-ID')} tiket) · ${formatCurrency(item.price)}`}>
-                    <input
-                      type="number"
-                      min={0}
-                      step={1}
-                      value={pricingDraft?.ticketPackages.find((entry) => entry.id === item.id)?.price ?? item.price}
-                      onChange={(event) => setPricingDraft((current) => {
-                        const base = current ?? pricing
-                        return {
-                          ...base,
-                          ticketPackages: base.ticketPackages.map((entry) =>
-                            entry.id === item.id ? { ...entry, price: Number(event.target.value) } : entry,
-                          ),
-                        }
-                      })}
-                      required
-                      aria-label={`Harga paket ${item.name}`}
-                    />
-                  </SaField>
-                ))}
-              </div>
               {error && <div className="workspace-alert workspace-alert-error event-activation-form-message" role="alert">{error}</div>}
               {notice && <div className="workspace-alert workspace-alert-success event-activation-form-message" role="status">{notice}</div>}
               <div className="sa-form-actions event-activation-form-message">
@@ -312,14 +275,20 @@ export function SuperAdminEventActivationPage() {
             </div>
           </div>
           <dl className="event-activation-costs">
-            <div><dt>Kuota tiket</dt><dd>{selected.ticketQuota.toLocaleString('id-ID')}</dd></div>
+            <div>
+              <dt>{selected.pricingSnapshot.model === 'GATE_ONLY' ? 'Kuota tiket (bebas biaya)' : 'Kuota tiket invoice'}</dt>
+              <dd>{selected.ticketQuota.toLocaleString('id-ID')}</dd>
+            </div>
             <div><dt>Kategori tiket</dt><dd>{selected.categoryCount}</dd></div>
             <div><dt>Akun Gate</dt><dd>{selected.gateAccountCount}</dd></div>
-            <div><dt>Biaya penerbitan tiket</dt><dd>{formatCurrency(selected.ticketFee)}</dd></div>
+            {selected.ticketFee > 0 && <div><dt>Biaya penerbitan tiket</dt><dd>{formatCurrency(selected.ticketFee)}</dd></div>}
             <div><dt>Aktivasi Gate System</dt><dd>{formatCurrency(selected.gateActivationFee)}</dd></div>
             <div><dt>Tambahan akun Gate</dt><dd>{formatCurrency(selected.additionalGateFee)}</dd></div>
             {selected.previousPaidAmount > 0 && (
-              <div><dt>Biaya aktivasi sebelumnya</dt><dd>{formatCurrency(selected.previousPaidAmount)}</dd></div>
+              <div>
+                <dt>{selected.pricingSnapshot.model === 'GATE_ONLY' ? 'Biaya Gate sebelumnya' : 'Biaya aktivasi sebelumnya'}</dt>
+                <dd>{formatCurrency(selected.previousPaidAmount)}</dd>
+              </div>
             )}
             <div className="event-activation-total">
               <dt>{selected.previousPaidAmount > 0 ? 'Tagihan tambahan' : 'Nominal invoice'}</dt>
