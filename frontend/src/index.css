@@ -77,53 +77,55 @@
   --shadow-hover: 0 10px 24px -4px rgba(16, 24, 40, 0.12);
 }
 
-* {
-  box-sizing: border-box;
-}
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
 
-body {
-  min-width: 320px;
-  min-height: 100vh;
-  margin: 0;
-  background: var(--bg-page);
-  color: var(--text-primary);
-}
+  body {
+    min-width: 320px;
+    min-height: 100vh;
+    margin: 0;
+    background: var(--bg-page);
+    color: var(--text-primary);
+  }
 
-button,
-input,
-select,
-textarea {
-  font: inherit;
-}
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
 
-a {
-  color: inherit;
-  text-decoration: none;
-}
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
 
-img,
-svg {
-  display: block;
-  max-width: 100%;
-}
+  img,
+  svg {
+    display: block;
+    max-width: 100%;
+  }
 
-:where(a[href], button:not(:disabled), summary, select, label[for], input[type='checkbox'], input[type='radio']) {
-  cursor: pointer;
-}
+  :where(a[href], button:not(:disabled), summary, select, label[for], input[type='checkbox'], input[type='radio']) {
+    cursor: pointer;
+  }
 
-:where(button:disabled, input:disabled, select:disabled) {
-  cursor: not-allowed;
-}
+  :where(button:disabled, input:disabled, select:disabled) {
+    cursor: not-allowed;
+  }
 
-:where(a, button, input, select, textarea, summary):focus-visible {
-  outline: 2px solid var(--brand-deep);
-  outline-offset: 2px;
-  border-radius: 4px;
-}
+  :where(a, button, input, select, textarea, summary):focus-visible {
+    outline: 2px solid var(--brand-deep);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
 
-::selection {
-  color: #ffffff;
-  background: var(--brand-navy);
+  ::selection {
+    color: #ffffff;
+    background: var(--brand-navy);
+  }
 }
 
 /* Base Accessibility skip link */
