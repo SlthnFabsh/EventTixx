@@ -341,7 +341,7 @@ export function SaTrendChart({
       </svg>
 
       <details>
-        <summary>Lihat data grafik</summary>
+        <summary className="cursor-pointer py-1 text-xs font-semibold text-brand-navy">Lihat data grafik</summary>
         <div className={saTableWrapClass}>
           <table className={saTableClass}>
             <thead>
