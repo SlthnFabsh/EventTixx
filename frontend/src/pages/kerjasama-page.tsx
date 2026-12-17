@@ -26,7 +26,7 @@ export function KerjasamaPage() {
             <h1>Selenggarakan eventmu, tiket dan pembayarannya kami bantu urus.</h1>
             <p>
               Ajukan akun organizer, terbitkan event setelah ditinjau admin, lalu pantau penjualan
-              dan pencairan dana dari satu dashboard. Komisi platform 5% dari harga tiket, pembeli
+              dan pencairan dana dari satu dashboard. Komisi platform 3% dari harga tiket, pembeli
               tidak dikenakan biaya tambahan.
             </p>
             <div className="lk-partner-hero-actions">
@@ -50,7 +50,7 @@ export function KerjasamaPage() {
           <aside className="lk-partner-hero-panel" aria-label="Ringkasan skema kerjasama">
             <div className="lk-partner-fact">
               <span>Komisi platform</span>
-              <strong>5%</strong>
+              <strong>3%</strong>
               <p>Dihitung dari harga tiket setelah diskon voucher.</p>
             </div>
             <div className="lk-partner-fact">
@@ -162,7 +162,7 @@ export function KerjasamaPage() {
                 </p>
               </li>
               <li>
-                <span>Komisi 5% dicatat</span>
+                <span>Komisi 3% dicatat</span>
                 <p>
                   Komisi dihitung dari harga tiket setelah diskon voucher, lalu sisanya masuk saldo
                   organizer.

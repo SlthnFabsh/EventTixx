@@ -5,10 +5,6 @@ export const eventActivationPricingSchema = z
     gateActivationFee: z.number().int().min(0).max(100_000_000),
     freeGateAccounts: z.number().int().min(0).max(1000),
     additionalGateFee: z.number().int().min(0).max(100_000_000),
-    ticketPackages: z.array(z.object({
-        id: z.string().min(1),
-        price: z.number().int().min(0).max(100_000_000),
-    })).length(6),
 })
     .strict();
 

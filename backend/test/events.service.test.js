@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { RoleName, UserStatus } from '@prisma/client';
+import { EventStatus, RoleName, UserStatus } from '@prisma/client';
 import { prisma } from '../src/lib/prisma.js';
 import { eventsService } from '../src/services/events.service.js';
 import { AppError } from '../src/utils/app-error.js';
@@ -177,6 +177,28 @@ test('event list includes assigned gate officers', async () => {
     finally {
         restoreEvent();
         restoreMembership();
+    }
+});
+test('admin list previews the effective commission for an unapproved event', async () => {
+    const pendingEvent = {
+        id: eventId,
+        status: EventStatus.PENDING_REVIEW,
+        commissionRateBps: 0,
+        organizer: { id: 'organizer-id', name: 'Organizer', slug: 'organizer' },
+    };
+    const restoreEvents = replaceMethod(prisma.event, 'findMany', async () => [pendingEvent]);
+    const restoreCount = replaceMethod(prisma.event, 'count', async () => 1);
+    const restoreRules = replaceMethod(prisma.commissionRule, 'findFirst', async ({ where }) =>
+        where.scope === 'GLOBAL' ? { rateBps: 300 } : null,
+    );
+    try {
+        const result = await eventsService.adminList({ page: 1, limit: 10 });
+        assert.equal(result.items[0].commissionRateBps, 300);
+    }
+    finally {
+        restoreRules();
+        restoreCount();
+        restoreEvents();
     }
 });
 test('assignGateOfficer rejects a user without the gate officer role', async () => {

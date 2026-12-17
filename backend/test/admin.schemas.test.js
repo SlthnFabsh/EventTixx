@@ -77,7 +77,7 @@ test('admin payments and reports parse filters and reject reversed ranges', () =
 
 test('commission rules validate scoped targets and effective ranges', () => {
     const globalRule = createCommissionRuleSchema.parse({
-        name: 'Komisi global 5%',
+        name: 'Komisi global 3%',
         scope: 'GLOBAL',
         rateBps: 500,
         effectiveFrom: '2026-12-01',
