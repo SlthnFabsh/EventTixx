@@ -97,15 +97,25 @@ export function SiteLayout() {
 
   const organizerActive = isOrganizerActive(user)
   const organizerPending = isOrganizerPending(user)
-  const canOpenWorkspace = Boolean(user && (organizerActive || user.role !== 'CUSTOMER'))
-  const workspaceLabel = user?.role === 'GATE_OFFICER' ? 'Dashboard' : 'Buat Event'
-  const accountRoleLabel = organizerActive
-    ? 'Customer & Organizer'
-    : organizerPending
-      ? 'Customer'
-      : user && user.role !== 'CUSTOMER'
-        ? staffRoleTitles[user.role] ?? 'Staff'
-        : 'Customer'
+  const canOpenWorkspace = Boolean(
+    user &&
+      (organizerActive ||
+        (user.role !== 'CUSTOMER' && user.role !== 'EVENT_ORGANIZER')),
+  )
+  const needsOrganizerApplication = user?.role === 'EVENT_ORGANIZER' && !user.organizer
+  const workspaceLabel = needsOrganizerApplication
+    ? 'Lanjutkan Pengajuan'
+    : user?.role === 'GATE_OFFICER'
+      ? 'Dashboard'
+      : 'Buat Event'
+  const accountRoleLabel =
+    user?.role === 'EVENT_ORGANIZER'
+      ? 'Event Organizer'
+      : organizerPending || user?.role === 'CUSTOMER'
+        ? 'Customer'
+        : user
+          ? staffRoleTitles[user.role] ?? 'Staff'
+          : 'Customer'
 
   const onHeaderSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -135,10 +145,16 @@ export function SiteLayout() {
   }
 
   const organizerCard = organizerActive ? (
-    <Link to="/workspace" className="lk-account-card lk-account-card-active" onClick={closeAccountMenu}>
-      <span className="lk-account-card-tag">Organizer [Aktif]</span>
-      <strong>Buka Organizer Dashboard</strong>
-    </Link>
+    <div className="lk-account-card lk-account-card-active">
+      <Link to="/workspace" onClick={closeAccountMenu}>
+        <span className="lk-account-card-tag">Organizer [Aktif]</span>
+        <strong>Buka Organizer Dashboard</strong>
+      </Link>
+      <p>
+        Jika organisasi lama masih terhubung ke akun Customer, minta Superadmin memindahkan
+        kepemilikannya ke akun Organizer terpisah.
+      </p>
+    </div>
   ) : organizerPending ? (
     <div className="lk-account-card lk-account-card-pending">
       <span className="lk-account-card-tag">Organizer • Menunggu verifikasi</span>
@@ -148,6 +164,13 @@ export function SiteLayout() {
     <div className="lk-account-card lk-account-card-pending">
       <span className="lk-account-card-tag">Organizer ditangguhkan</span>
       <p>Hubungi admin EventTixx untuk informasi lebih lanjut.</p>
+    </div>
+  ) : needsOrganizerApplication ? (
+    <div className="lk-account-card">
+      <p>Akun Event Organizer belum memiliki profil organisasi.</p>
+      <Link to="/daftar-organizer" className="lk-account-card-link" onClick={closeAccountMenu}>
+        Lanjutkan Pengajuan
+      </Link>
     </div>
   ) : (
     <div className="lk-account-card">
@@ -220,7 +243,10 @@ export function SiteLayout() {
                     {workspaceLabel}
                   </Link>
                 ) : (
-                  <Link to="/kerjasama" className="lk-nav-cta">
+                  <Link
+                    to={needsOrganizerApplication ? '/daftar-organizer' : '/kerjasama'}
+                    className="lk-nav-cta"
+                  >
                     {workspaceLabel}
                   </Link>
                 )}

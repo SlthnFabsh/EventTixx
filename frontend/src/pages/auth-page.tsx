@@ -24,6 +24,9 @@ type AuthPageProps = {
 }
 
 const resolveAfterLogin = (nextUser: AuthUser | null, from: string) => {
+  if (nextUser?.role === 'EVENT_ORGANIZER' && !isOrganizerActive(nextUser)) {
+    return '/daftar-organizer'
+  }
   if (nextUser && (nextUser.role !== 'CUSTOMER' || isOrganizerActive(nextUser))) {
     return '/workspace'
   }
@@ -180,6 +183,7 @@ export function AuthPage({ initialMode }: AuthPageProps) {
     try {
       await completeRegistration({
         registrationToken,
+        accountType: isOrganizerRegistration ? 'EVENT_ORGANIZER' : 'CUSTOMER',
         name: regName.trim(),
         ...(regPhone.trim() ? { phone: regPhone.trim() } : {}),
         password: regPassword,
@@ -212,7 +216,9 @@ export function AuthPage({ initialMode }: AuthPageProps) {
 
   const registerSubtitle =
     regStep === 'email'
-      ? 'Masukkan email untuk menerima kode verifikasi'
+      ? isOrganizerRegistration
+        ? 'Gunakan email berbeda dari akun Customer. Akun Event Organizer berdiri sendiri.'
+        : 'Masukkan email untuk menerima kode verifikasi'
       : regStep === 'otp'
         ? 'Masukkan kode OTP yang dikirim ke email'
         : isOrganizerRegistration
@@ -234,17 +240,26 @@ export function AuthPage({ initialMode }: AuthPageProps) {
             <span className="auth-visual-tag">EventTixx</span>
             <p>
               {isRegister
-                ? 'Daftar sekali, checkout event kapan saja'
+                ? isOrganizerRegistration
+                  ? 'Akun organizer mandiri untuk mengelola organisasi dan event.'
+                  : 'Daftar sekali, checkout event kapan saja'
                 : 'Pesan tiket mudah & cepat'}
             </p>
           </div>
         </div>
 
         <div className="auth-panel-form">
+          {locationState?.message && (
+            <div className="auth-notice notice-error" role="alert">
+              {locationState.message}
+            </div>
+          )}
           {isRegister ? (
             <div className="auth-form-content">
               <div className="auth-form-header">
-                <h1 className="auth-title">Daftar Akun</h1>
+                <h1 className="auth-title">
+                  {isOrganizerRegistration ? 'Daftar Akun Event Organizer' : 'Daftar Akun'}
+                </h1>
                 <p className="auth-subtitle">{registerSubtitle}</p>
                 <p className="auth-step-indicator">
                   Langkah {regStep === 'email' ? 1 : regStep === 'otp' ? 2 : 3} dari 3

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { prisma } from '../src/lib/prisma.js';
+import { invalidateRbacCache } from '../src/lib/rbac.js';
 import { authService } from '../src/services/auth.service.js';
 import { AppError } from '../src/utils/app-error.js';
 import {
@@ -54,10 +55,18 @@ test('registration schemas validate email, OTP format, and password', () => {
         name: 'New User',
         password: 'short',
     }).success, false);
-    assert.equal(completeRegistrationSchema.safeParse({
+    const customerRegistration = completeRegistrationSchema.safeParse({
         registrationToken: 'a'.repeat(64),
         name: 'New User',
         phone: '08123456789',
+        password: 'password123',
+    });
+    assert.equal(customerRegistration.success, true);
+    assert.equal(customerRegistration.data.accountType, 'CUSTOMER');
+    assert.equal(completeRegistrationSchema.safeParse({
+        registrationToken: 'a'.repeat(64),
+        accountType: 'EVENT_ORGANIZER',
+        name: 'Pestapora',
         password: 'password123',
     }).success, true);
 });
@@ -197,6 +206,70 @@ test('completeRegistration creates a verified customer and signs them in', async
         assert.deepEqual(result.permissions, ['order.create']);
     }
     finally {
+        restoreOtp();
+        restoreUser();
+        restoreRole();
+        restorePermissions();
+        restoreTransaction();
+    }
+});
+
+test('completeRegistration creates an independent Event Organizer account when selected', async () => {
+    let createdUser;
+    let orderUpdateCalled = false;
+    const fakeTransaction = {
+        user: {
+            create: async (args) => {
+                createdUser = args.data;
+                return {
+                    id: 'organizer-user-new',
+                    ...args.data,
+                    status: 'ACTIVE',
+                    pointBalance: 0,
+                    createdAt: new Date(),
+                    role: { id: 2, name: 'EVENT_ORGANIZER' },
+                };
+            },
+        },
+        order: {
+            updateMany: async () => {
+                orderUpdateCalled = true;
+                return { count: 0 };
+            },
+        },
+        registrationOtp: { deleteMany: async () => ({ count: 1 }) },
+        refreshToken: { create: async () => ({}) },
+    };
+    const restoreOtp = replaceMethod(prisma.registrationOtp, 'findUnique', async () => otpRecord({
+        verifiedAt: new Date(),
+        tokenExpiresAt: new Date(Date.now() + 15 * 60 * 1000),
+    }));
+    const restoreUser = replaceMethod(prisma.user, 'findUnique', async () => null);
+    const restoreRole = replaceMethod(prisma.role, 'findUnique', async (args) => ({
+        id: args.where.name === 'EVENT_ORGANIZER' ? 2 : 4,
+        name: args.where.name,
+    }));
+    const restorePermissions = replaceMethod(prisma.rolePermission, 'findMany', async () => [
+        { roleId: 2, permission: { code: 'organizer.manage' } },
+    ]);
+    const restoreTransaction = replaceMethod(prisma, '$transaction', async (...args) => args[0](fakeTransaction));
+    try {
+        invalidateRbacCache();
+        const result = await authService.completeRegistration({
+            registrationToken: 'a'.repeat(64),
+            accountType: 'EVENT_ORGANIZER',
+            name: 'Pestapora',
+            password: 'password123',
+        });
+        assert.equal(createdUser.email, 'new@example.com');
+        assert.equal(createdUser.name, 'Pestapora');
+        assert.equal(createdUser.roleId, 2);
+        assert.equal(result.user.role, 'EVENT_ORGANIZER');
+        assert.equal(orderUpdateCalled, false);
+        assert.deepEqual(result.permissions, ['organizer.manage']);
+    }
+    finally {
+        invalidateRbacCache();
         restoreOtp();
         restoreUser();
         restoreRole();

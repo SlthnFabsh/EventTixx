@@ -9,6 +9,7 @@ export const verifyRegistrationOtpSchema = z.object({
 });
 export const completeRegistrationSchema = z.object({
     registrationToken: z.string().min(16, 'Token pendaftaran tidak valid').max(256),
+    accountType: z.enum(['CUSTOMER', 'EVENT_ORGANIZER']).default('CUSTOMER'),
     name: z.string().trim().min(2, 'Nama minimal 2 karakter').max(100),
     phone: z
         .string()

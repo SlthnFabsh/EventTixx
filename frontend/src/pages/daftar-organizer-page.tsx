@@ -70,12 +70,18 @@ function TermsContent() {
 }
 
 export function DaftarOrganizerPage() {
-  const { user, syncProfile } = useAuth()
+  const { user, syncProfile, signOut } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
-  const locationState = location.state as { organizationName?: string } | null
+  const locationState = location.state as { organizationName?: string; message?: string } | null
+  const initialOrganizationName =
+    typeof locationState?.organizationName === 'string'
+      ? locationState.organizationName
+      : user?.role === 'EVENT_ORGANIZER'
+        ? user.name
+        : ''
   const [organizerName, setOrganizerName] = useState(
-    typeof locationState?.organizationName === 'string' ? locationState.organizationName : '',
+    initialOrganizationName,
   )
   const [organizerPhone, setOrganizerPhone] = useState('')
   const [acceptedTerms, setAcceptedTerms] = useState(false)
@@ -83,11 +89,27 @@ export function DaftarOrganizerPage() {
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
 
+  const handleCreateSeparateAccount = async () => {
+    let message: string | undefined
+    try {
+      await signOut()
+    } catch (cause) {
+      message = `Sesi lokal sudah ditutup, tetapi server gagal mencatat logout: ${getErrorMessage(cause)}`
+    }
+    navigate('/register', {
+      replace: true,
+      state: {
+        from: '/daftar-organizer',
+        ...(message ? { message } : {}),
+      },
+    })
+  }
+
   if (!user) {
     return <Navigate to="/register" state={{ from: '/daftar-organizer' }} replace />
   }
 
-  if (isOrganizerActive(user) || user.role !== 'CUSTOMER') {
+  if (isOrganizerActive(user)) {
     return <Navigate to="/workspace" replace />
   }
 
@@ -103,7 +125,9 @@ export function DaftarOrganizerPage() {
               sudah kami terima. Kami akan mengabari lewat email setelah pengajuanmu diverifikasi.
             </p>
             <p className="apply-state-note">
-              Selama menunggu, kamu tetap bisa membeli tiket event sebagai customer.
+              {user.role === 'CUSTOMER'
+                ? 'Akun ini tetap dapat digunakan sebagai Customer selama pengajuan ditinjau.'
+                : 'Akun Customer terpisah. Keluar lalu masuk dengan akun Customer untuk membeli tiket.'}
             </p>
             <div className="apply-state-actions">
               <Link to="/" className="auth-submit-btn">
@@ -141,6 +165,43 @@ export function DaftarOrganizerPage() {
     )
   }
 
+  if (user.role === 'CUSTOMER') {
+    return (
+      <div className="apply-stage">
+        <div className="lk-container">
+          <div className="apply-state-card">
+            <span className="apply-status-tag">Akun Event Organizer terpisah</span>
+            <h1>Buat akun khusus Event Organizer</h1>
+            <p>
+              Akun Customer dan Event Organizer berdiri sendiri. Buat akun organizer dengan email
+              berbeda; akun Customer ini tetap tersimpan dan bisa digunakan kembali setelah login.
+            </p>
+            <p className="apply-state-note">
+              Jika organisasi lama masih terhubung ke akun Customer, minta Superadmin memindahkan
+              kepemilikannya secara manual setelah akun organizer baru dibuat.
+            </p>
+            <div className="apply-state-actions">
+              <button
+                type="button"
+                className="auth-submit-btn"
+                onClick={handleCreateSeparateAccount}
+              >
+                Keluar dan Buat Akun Organizer
+              </button>
+              <Link to="/kerjasama" className="apply-btn-outline">
+                Kembali ke Halaman Kerjasama
+              </Link>
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (user.role !== 'EVENT_ORGANIZER') {
+    return <Navigate to="/workspace" replace />
+  }
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!acceptedTerms) {
@@ -172,7 +233,7 @@ export function DaftarOrganizerPage() {
           <span className="apply-aside-kicker">Kerjasama dengan EventTixx</span>
           <h2>Jadi organizer EventTixx</h2>
           <ul className="apply-aside-list">
-            <li>Akun customer kamu tetap aktif selama pengajuan ditinjau admin.</li>
+            <li>Akun ini khusus Event Organizer dan terpisah dari akun Customer.</li>
             <li>Dashboard organizer terbuka setelah pengajuan disetujui.</li>
             <li>Kabar verifikasi dikirim ke email {user.email}.</li>
             <li>Komisi platform 5% dari harga tiket, pembeli tidak dikenakan biaya tambahan.</li>
@@ -184,9 +245,10 @@ export function DaftarOrganizerPage() {
 
         <section className="apply-card" aria-labelledby="apply-title">
           <span className="apply-card-kicker">Pengajuan organizer</span>
-          <h1 id="apply-title">Ajukan akun organizer</h1>
+          <h1 id="apply-title">Lengkapi profil organisasi</h1>
           <p className="apply-card-subtitle">
-            Isi data organizer. Pengajuan akan ditinjau admin sebelum dashboard organizer terbuka.
+            Akun Event Organizer sudah dibuat. Lengkapi data organisasi untuk ditinjau admin sebelum
+            dashboard organizer terbuka.
           </p>
 
           {error && (

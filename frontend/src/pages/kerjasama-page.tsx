@@ -35,11 +35,10 @@ export function KerjasamaPage() {
             </div>
             {!user && (
               <p className="lk-partner-hero-note">
-                Sudah punya akun customer?{' '}
+                Sudah punya akun Customer? Masuk dahulu untuk membuat akun Organizer terpisah.{' '}
                 <Link to="/login" state={{ from: '/daftar-organizer' }}>
                   Masuk di sini
-                </Link>{' '}
-                untuk melanjutkan pengajuan organizer.
+                </Link>
               </p>
             )}
           </div>
