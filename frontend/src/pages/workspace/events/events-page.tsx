@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { apiClient, getErrorMessage, resolveAssetUrl } from '../../../api/client'
 import { Modal } from '../../../components/modal'
 import { useAuth } from '../../../features/auth/auth-hook'
@@ -48,6 +48,7 @@ type WizardState = {
 
 export function EventWorkspacePage() {
   const { user } = useAuth()
+  const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const [events, setEvents] = useState<ManagedEvent[]>([])
   const [gateOfficers, setGateOfficers] = useState<GateOfficer[]>([])
@@ -241,20 +242,19 @@ export function EventWorkspacePage() {
     }
   }
 
-  const submitForReview = async (event: ManagedEvent) => {
+  const continueActivation = (eventId: string) => {
+    setWizard(null)
+    navigate(`/workspace/events/${eventId}/activation`)
+  }
+
+  const openActivationPayment = (paymentId: string) => {
+    setWizard(null)
+    navigate(`/workspace/activation/${paymentId}`)
+  }
+
+  const submitForReview = (event: ManagedEvent) => {
     setMenuState(null)
-    setActionError('')
-    setNotice('')
-    setBusyEventId(event.id)
-    try {
-      await apiClient.post(`/manage/events/${event.id}/submit`)
-      setNotice(`Event "${event.title}" diajukan. Admin akan meninjau sebelum event terbit.`)
-      reloadEvents()
-    } catch (cause) {
-      setActionError(getErrorMessage(cause))
-    } finally {
-      setBusyEventId('')
-    }
+    navigate(`/workspace/events/${event.id}/activation`)
   }
 
   const confirmCancel = async () => {
@@ -748,6 +748,8 @@ export function EventWorkspacePage() {
           onClose={closeWizard}
           onChanged={reloadEvents}
           onFinished={finishWizard}
+          onContinueActivation={continueActivation}
+          onPaymentRequired={openActivationPayment}
         />
       )}
 

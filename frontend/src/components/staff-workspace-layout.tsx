@@ -21,6 +21,7 @@ const navigation: Record<string, NavItem[]> = {
     { label: 'Settlement', href: '/workspace/settlements', permissions: ['payout.approve'] },
     { label: 'Refund Management', href: '/workspace/refunds', permissions: ['refund.approve'] },
     { label: 'Platform Fee', href: '/workspace/platform-fee', permissions: ['commission.manage'] },
+    { label: 'Aktivasi Event', href: '/workspace/event-activation', permissions: ['report.view_all'] },
     { label: 'Reports', href: '/workspace/reports', permissions: ['report.view_all'] },
     { group: 'Sistem', label: 'Settings', href: '/workspace/settings', permissions: ['report.view_all'] },
     { label: 'Audit Logs', href: '/workspace/audit-logs', permissions: ['audit_log.view'] },

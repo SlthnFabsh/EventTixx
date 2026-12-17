@@ -107,6 +107,13 @@ const assertEventReadyForPublish = async (tx, event) => {
     if (organizer.bankAccounts.length === 0) {
         throw new AppError('PRIMARY_BANK_REQUIRED', 'Tambahkan rekening utama yang sudah diverifikasi admin', 409);
     }
+    const activation = await tx.eventActivation.findUnique({
+        where: { eventId: event.id },
+        select: { paidAmount: true },
+    });
+    if (!activation || activation.paidAmount <= 0) {
+        throw new AppError('EVENT_ACTIVATION_REQUIRED', 'Lunasi biaya aktivasi event sebelum mengajukan review publikasi', 409);
+    }
     const activeCategories = await tx.ticketCategory.count({
         where: { eventId: event.id, isActive: true },
     });
@@ -151,6 +158,25 @@ const assertEventIsManageableInTransaction = async (tx, actor, eventId) => {
         throw new AppError('EVENT_NOT_FOUND', 'Event tidak ditemukan', 404);
     }
 };
+const assertNoPendingActivationPayment = async (tx, eventId) => {
+    const pending = await tx.eventActivationPayment.findFirst({
+        where: { eventId, status: 'PENDING' },
+        select: { id: true },
+    });
+    if (pending) {
+        throw new AppError('ACTIVATION_PAYMENT_PENDING', 'Selesaikan atau tunggu status invoice aktivasi sebelum mengubah kuota atau akun Gate', 409, {
+            paymentId: pending.id,
+        });
+    }
+};
+const lockEventForActivationChange = async (tx, eventId) => {
+    const [event] = await tx.$queryRaw`
+    SELECT "id" FROM "events" WHERE "id" = ${eventId} FOR UPDATE
+  `;
+    if (!event) {
+        throw new AppError('EVENT_NOT_FOUND', 'Event tidak ditemukan', 404);
+    }
+};
 export const eventsService = {
     async list(actor) {
         return prisma.event.findMany({
@@ -170,6 +196,7 @@ export const eventsService = {
                 _count: {
                     select: { categories: true, vouchers: true },
                 },
+                activation: { select: { paidAmount: true } },
             },
             orderBy: [{ startAt: 'asc' }, { createdAt: 'desc' }],
         });
@@ -284,6 +311,7 @@ export const eventsService = {
                         },
                     },
                 },
+                activation: { select: { paidAmount: true } },
             },
         });
         if (!event) {
@@ -331,6 +359,19 @@ export const eventsService = {
             (input.startAt !== undefined || input.endAt !== undefined)) {
             throw new AppError('EVENT_SCHEDULE_LOCKED', 'Jadwal event hanya dapat diubah saat event masih draft atau ditolak admin', 409);
         }
+        if (input.gateAccountCount !== undefined) {
+            if (![EventStatus.DRAFT, EventStatus.REJECTED].includes(current.status)) {
+                throw new AppError('EVENT_GATE_COUNT_LOCKED', 'Jumlah akun Gate hanya dapat diubah saat event masih draft atau ditolak', 409);
+            }
+            const assignedGateCount = await prisma.eventStaff.count({ where: { eventId } });
+            if (input.gateAccountCount < assignedGateCount) {
+                throw new AppError('GATE_ASSIGNMENTS_EXCEED_LIMIT', 'Jumlah akun Gate tidak boleh lebih kecil dari petugas yang sudah ditugaskan', 400);
+            }
+            const activation = await prisma.eventActivation.findUnique({ where: { eventId } });
+            if (activation && input.gateAccountCount !== current.gateAccountCount) {
+                throw new AppError('EVENT_GATE_CHANGE_REQUIRES_ACTIVATION_FLOW', 'Ubah jumlah akun Gate melalui alur perubahan aktivasi agar biaya tambahan dapat dihitung', 409);
+            }
+        }
         const nextStartAt = input.startAt ?? current.startAt;
         const nextEndAt = input.endAt === undefined ? current.endAt : input.endAt;
         assertDateRange(nextStartAt, nextEndAt);
@@ -362,6 +403,14 @@ export const eventsService = {
             try {
                 const updatedEvent = await prisma.$transaction(async (tx) => {
                     await assertEventIsManageableInTransaction(tx, actor, eventId);
+                    if (input.gateAccountCount !== undefined) {
+                        await lockEventForActivationChange(tx, eventId);
+                        await assertNoPendingActivationPayment(tx, eventId);
+                        const activation = await tx.eventActivation.findUnique({ where: { eventId } });
+                        if (activation && input.gateAccountCount !== current.gateAccountCount) {
+                            throw new AppError('EVENT_GATE_CHANGE_REQUIRES_ACTIVATION_FLOW', 'Ubah jumlah akun Gate melalui alur perubahan aktivasi agar biaya tambahan dapat dihitung', 409);
+                        }
+                    }
                     const data = {
                         ...(input.title !== undefined ? { title: input.title } : {}),
                         ...(input.description !== undefined
@@ -379,6 +428,7 @@ export const eventsService = {
                         ...(input.city !== undefined ? { city: input.city } : {}),
                         ...(input.startAt !== undefined ? { startAt: input.startAt } : {}),
                         ...(input.endAt !== undefined ? { endAt: input.endAt } : {}),
+                        ...(input.gateAccountCount !== undefined ? { gateAccountCount: input.gateAccountCount } : {}),
                         ...(input.status !== undefined ? { status: input.status } : {}),
                         ...(titleChanged ? { slug: candidate.slug } : {}),
                     };
@@ -649,7 +699,12 @@ export const eventsService = {
         assertNotUnderReview(event);
         assertSaleWindow(input.saleStartAt ?? null, input.saleEndAt ?? null, event.startAt);
         return prisma.$transaction(async (tx) => {
+            await lockEventForActivationChange(tx, eventId);
             await assertEventIsManageableInTransaction(tx, actor, eventId);
+            await assertNoPendingActivationPayment(tx, eventId);
+            if (await tx.eventActivation.findUnique({ where: { eventId } })) {
+                throw new AppError('ACTIVATION_QUOTA_CHANGE_REQUIRED', 'Tambahkan kategori melalui alur perubahan kuota aktivasi event', 409);
+            }
             const category = await tx.ticketCategory.create({
                 data: { ...input, eventId },
             });
@@ -665,12 +720,20 @@ export const eventsService = {
             throw new AppError('CATEGORY_SALE_WINDOW_LOCKED', 'Jadwal penjualan kategori hanya dapat diubah saat event masih draft atau ditolak admin', 409);
         }
         return prisma.$transaction(async (tx) => {
+            await lockEventForActivationChange(tx, eventId);
             await assertEventIsManageableInTransaction(tx, actor, eventId);
             const current = await tx.ticketCategory.findFirst({
                 where: { id: categoryId, eventId },
             });
             if (!current) {
                 throw new AppError('TICKET_CATEGORY_NOT_FOUND', 'Kategori tiket tidak ditemukan', 404);
+            }
+            await assertNoPendingActivationPayment(tx, eventId);
+            const activation = await tx.eventActivation.findUnique({ where: { eventId } });
+            if (activation &&
+                ((input.quota !== undefined && input.quota > current.quota) ||
+                    (input.isActive === true && !current.isActive))) {
+                throw new AppError('ACTIVATION_QUOTA_CHANGE_REQUIRED', 'Gunakan alur perubahan kuota aktivasi untuk menambah kuota tiket', 409);
             }
             const quota = input.quota ?? current.quota;
             if (quota < current.sold + current.reserved) {
@@ -685,6 +748,19 @@ export const eventsService = {
                 where: { id: categoryId },
                 data: input,
             });
+            if (input.quota !== undefined && input.quota !== current.quota ||
+                input.isActive !== undefined && input.isActive !== current.isActive) {
+                await tx.eventQuotaChange.create({
+                    data: {
+                        eventId,
+                        requestedById: actor.id,
+                        status: 'APPLIED',
+                        beforeSnapshot: { categoryId, quota: current.quota, isActive: current.isActive },
+                        afterSnapshot: { categoryId, quota: category.quota, isActive: category.isActive },
+                        appliedAt: new Date(),
+                    },
+                });
+            }
             await createAuditLog(tx, actor.id, 'TICKET_CATEGORY_UPDATED', 'ticket_category', category.id, { eventId, fields: Object.keys(input) });
             return category;
         });
@@ -692,6 +768,7 @@ export const eventsService = {
     async deactivateCategory(actor, eventId, categoryId) {
         assertNotUnderReview(await findManagedEvent(actor, eventId));
         await prisma.$transaction(async (tx) => {
+            await lockEventForActivationChange(tx, eventId);
             await assertEventIsManageableInTransaction(tx, actor, eventId);
             const current = await tx.ticketCategory.findFirst({
                 where: { id: categoryId, eventId },
@@ -699,10 +776,25 @@ export const eventsService = {
             if (!current) {
                 throw new AppError('TICKET_CATEGORY_NOT_FOUND', 'Kategori tiket tidak ditemukan', 404);
             }
+            await assertNoPendingActivationPayment(tx, eventId);
             if (current.isActive) {
+                const activation = await tx.eventActivation.findUnique({ where: { eventId } });
+                if (activation) {
+                    throw new AppError('ACTIVATION_QUOTA_CHANGE_REQUIRED', 'Ubah kategori melalui alur perubahan kuota aktivasi event', 409);
+                }
                 await tx.ticketCategory.update({
                     where: { id: categoryId },
                     data: { isActive: false },
+                });
+                await tx.eventQuotaChange.create({
+                    data: {
+                        eventId,
+                        requestedById: actor.id,
+                        status: 'APPLIED',
+                        beforeSnapshot: { categoryId, quota: current.quota, isActive: current.isActive },
+                        afterSnapshot: { categoryId, quota: current.quota, isActive: false },
+                        appliedAt: new Date(),
+                    },
                 });
                 await createAuditLog(tx, actor.id, 'TICKET_CATEGORY_DEACTIVATED', 'ticket_category', categoryId, { eventId, name: current.name });
             }
@@ -710,6 +802,7 @@ export const eventsService = {
     },
     async assignGateOfficer(actor, eventId, userId) {
         return prisma.$transaction(async (tx) => {
+            await lockEventForActivationChange(tx, eventId);
             await assertEventIsManageableInTransaction(tx, actor, eventId);
             const user = await tx.user.findUnique({
                 where: { id: userId },
@@ -720,6 +813,18 @@ export const eventsService = {
             }
             if (user.role.name !== RoleName.GATE_OFFICER) {
                 throw new AppError('INVALID_STAFF_ROLE', 'User yang ditugaskan harus memiliki role GATE_OFFICER', 400);
+            }
+            const event = await tx.event.findUnique({
+                where: { id: eventId },
+                select: { gateAccountCount: true },
+            });
+            await assertNoPendingActivationPayment(tx, eventId);
+            const assignedCount = await tx.eventStaff.count({ where: { eventId } });
+            const alreadyAssigned = await tx.eventStaff.findUnique({
+                where: { eventId_userId: { eventId, userId } },
+            });
+            if (!alreadyAssigned && assignedCount >= (event?.gateAccountCount ?? 0)) {
+                throw new AppError('GATE_CAPACITY_REQUIRES_ACTIVATION', 'Tingkatkan jumlah akun Gate melalui pengaturan aktivasi event sebelum menugaskan petugas tambahan', 409);
             }
             return tx.eventStaff.upsert({
                 where: { eventId_userId: { eventId, userId } },

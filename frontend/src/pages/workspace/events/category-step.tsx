@@ -16,6 +16,8 @@ type CategoryStepProps = {
   eventId: string
   eventStartAt: string
   editable: boolean
+  activated: boolean
+  onPaymentRequired: (paymentId: string) => void
   onActiveCountChange: (count: number) => void
   onLoadingChange: (loading: boolean) => void
   onChanged: () => void
@@ -34,6 +36,8 @@ export function CategoryStep({
   eventId,
   eventStartAt,
   editable,
+  activated,
+  onPaymentRequired,
   onActiveCountChange,
   onLoadingChange,
   onChanged,
@@ -126,7 +130,19 @@ export function CategoryStep({
         saleStartAt: saleStart.toISOString(),
         saleEndAt: saleEnd.toISOString(),
       }
-      if (editingId) {
+      if (activated) {
+        const change = await postData<{ requiresPayment: boolean; payment?: { id: string } }>(
+          `/manage/events/${eventId}/activation/quota-changes`,
+          editingId
+            ? { categoryId: editingId, categoryChanges: payload }
+            : { newCategory: payload },
+        )
+        if (change.requiresPayment && change.payment) {
+          onPaymentRequired(change.payment.id)
+          return
+        }
+        setNotice('Perubahan kategori tiket berhasil diterapkan.')
+      } else if (editingId) {
         await patchData(`/manage/events/${eventId}/categories/${editingId}`, payload)
         setNotice('Perubahan kategori tiket berhasil disimpan.')
       } else {
@@ -148,7 +164,18 @@ export function CategoryStep({
     setNotice('')
     setBusyCategoryId(category.id)
     try {
-      await deleteData(`/manage/events/${eventId}/categories/${category.id}`)
+      if (activated) {
+        const change = await postData<{ requiresPayment: boolean; payment?: { id: string } }>(
+          `/manage/events/${eventId}/activation/quota-changes`,
+          { categoryId: category.id, categoryChanges: { isActive: false } },
+        )
+        if (change.requiresPayment && change.payment) {
+          onPaymentRequired(change.payment.id)
+          return
+        }
+      } else {
+        await deleteData(`/manage/events/${eventId}/categories/${category.id}`)
+      }
       setNotice(`Kategori "${category.name}" dinonaktifkan.`)
       if (editingId === category.id) resetForm()
       reload()
@@ -166,7 +193,9 @@ export function CategoryStep({
         <h3>Kategori tiket</h3>
         <p>
           {editable
-            ? 'Tambahkan minimal satu kategori aktif. Kategori hanya tersimpan untuk event ini.'
+            ? activated
+              ? 'Perubahan kuota setelah aktivasi akan dihitung sebagai selisih biaya, dan berlaku setelah pembayaran tambahan lunas.'
+              : 'Tambahkan minimal satu kategori aktif. Kategori hanya tersimpan untuk event ini.'
             : 'Kategori tiket dikunci karena event sudah diajukan atau terbit. Kategori hanya dapat diubah saat event masih draft atau ditolak admin.'}
         </p>
       </div>

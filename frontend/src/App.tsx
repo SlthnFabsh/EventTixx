@@ -30,6 +30,8 @@ import { SuperAdminReportsPage } from './pages/workspace/super-admin/reports-pag
 import { SuperAdminSettingsPage } from './pages/workspace/super-admin/settings-page'
 import { SuperAdminAuditLogsPage } from './pages/workspace/super-admin/audit-logs-page'
 import { EventWorkspacePage } from './pages/workspace/events/events-page'
+import { EventActivationPage } from './pages/workspace/events/event-activation-page'
+import { SuperAdminEventActivationPage } from './pages/workspace/super-admin/event-activation-page'
 import { ManagerOrdersAttendeesPage } from './pages/workspace/event-organizer/orders-attendees-page'
 import { ManagerGateManagementPage } from './pages/workspace/event-organizer/gate-management-page'
 import { ManagerReportsPage } from './pages/workspace/event-organizer/reports-page'
@@ -63,6 +65,8 @@ function App() {
             <Route path="members" element={<OrganizerMembersPage />} />
             <Route path="finance" element={<OrganizerFinancePage />} />
             <Route path="my-events" element={<EventWorkspacePage />} />
+            <Route path="events/:eventId/activation" element={<EventActivationPage />} />
+            <Route path="activation/:paymentId" element={<EventActivationPage />} />
             <Route path="customer-orders" element={<ManagerOrdersAttendeesPage />} />
             <Route path="attendees" element={<ManagerOrdersAttendeesPage />} />
             <Route path="gate-management" element={<ManagerGateManagementPage />} />
@@ -77,6 +81,7 @@ function App() {
             <Route path="settlements" element={<AdminPayoutsPage />} />
             <Route path="refunds" element={<AdminRefundsPage />} />
             <Route path="platform-fee" element={<SuperAdminPlatformFeePage />} />
+            <Route path="event-activation" element={<SuperAdminEventActivationPage />} />
             <Route path="reports" element={<SuperAdminReportsPage />} />
             <Route path="settings" element={<SuperAdminSettingsPage />} />
             <Route path="audit-logs" element={<SuperAdminAuditLogsPage />} />

@@ -96,11 +96,14 @@ test('submit requires a verified primary bank account', async () => {
 });
 test('submit moves a draft event to pending review', async () => {
     let updateData;
+    let updateCount = 0;
+    let activationPaid = false;
     const fakeTransaction = {
         organizerMember: { findMany: async () => [{ organizerId }] },
         event: {
             findFirst: async () => ({ id: eventId }),
             updateMany: async (...args) => {
+                updateCount += 1;
                 updateData = args[0].data;
                 return { count: 1 };
             },
@@ -112,12 +115,21 @@ test('submit moves a draft event to pending review', async () => {
                 bankAccounts: [{ id: 'bank-id', status: BankAccountStatus.VERIFIED }],
             }),
         },
+        eventActivation: {
+            findUnique: async () => activationPaid ? { paidAmount: 75000 } : null,
+        },
         ticketCategory: { count: async () => 1 },
         auditLog: { create: async () => ({}) },
     };
     const restoreManaged = mockManagedEvent(draftEvent);
     const restoreTransaction = replaceMethod(prisma, '$transaction', async (...args) => args[0](fakeTransaction));
     try {
+        await assert.rejects(
+            eventsService.submit(manager, eventId),
+            (error) => error instanceof AppError && error.code === 'EVENT_ACTIVATION_REQUIRED',
+        );
+        assert.equal(updateCount, 0);
+        activationPaid = true;
         const result = await eventsService.submit(manager, eventId);
         assert.equal(result.status, EventStatus.PENDING_REVIEW);
         assert.equal(updateData.status, EventStatus.PENDING_REVIEW);
@@ -148,6 +160,7 @@ test('approve snapshots the organizer commission rule', async () => {
                 bankAccounts: [{ id: 'bank-id' }],
             }),
         },
+        eventActivation: { findUnique: async () => ({ paidAmount: 75000 }) },
         ticketCategory: { count: async () => 2 },
         commissionRule: {
             findFirst: async (...args) => args[0].where.scope === CommissionScope.ORGANIZER
@@ -188,6 +201,7 @@ test('approve falls back to the default rate when no rule matches', async () => 
                 bankAccounts: [{ id: 'bank-id' }],
             }),
         },
+        eventActivation: { findUnique: async () => ({ paidAmount: 75000 }) },
         ticketCategory: { count: async () => 1 },
         commissionRule: { findFirst: async () => null },
         auditLog: { create: async () => ({}) },
