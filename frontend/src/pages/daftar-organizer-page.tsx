@@ -96,7 +96,7 @@ export function DaftarOrganizerPage() {
     } catch (cause) {
       message = `Sesi lokal sudah ditutup, tetapi server gagal mencatat logout: ${getErrorMessage(cause)}`
     }
-    navigate('/register', {
+    navigate('/register/organizer', {
       replace: true,
       state: {
         from: '/daftar-organizer',
@@ -106,7 +106,7 @@ export function DaftarOrganizerPage() {
   }
 
   if (!user) {
-    return <Navigate to="/register" state={{ from: '/daftar-organizer' }} replace />
+    return <Navigate to="/register/organizer" state={{ from: '/daftar-organizer' }} replace />
   }
 
   if (isOrganizerActive(user)) {

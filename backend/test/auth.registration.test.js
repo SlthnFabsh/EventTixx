@@ -65,6 +65,11 @@ test('registration schemas validate email, OTP format, and password', () => {
     assert.equal(customerRegistration.data.accountType, 'CUSTOMER');
     assert.equal(completeRegistrationSchema.safeParse({
         registrationToken: 'a'.repeat(64),
+        name: 'New User',
+        password: 'password123',
+    }).success, false);
+    assert.equal(completeRegistrationSchema.safeParse({
+        registrationToken: 'a'.repeat(64),
         accountType: 'EVENT_ORGANIZER',
         name: 'Pestapora',
         password: 'password123',
