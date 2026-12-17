@@ -245,24 +245,6 @@ const legacyAliasTargets: Record<string, string> = {
   '/workspace/admin/refunds': '/workspace/refunds',
 }
 
-const legacyPageTitles: Record<string, string> = {
-  '/workspace/admin/events': 'Event Management',
-  '/workspace/admin/payouts': 'Settlement',
-  '/workspace/admin/refunds': 'Refund Management',
-  '/workspace/admin/organizers': 'Verifikasi Organizer',
-  '/workspace/keamanan': 'Keamanan',
-  '/workspace/organizer': 'Profil Organizer',
-  '/workspace/my-events': 'My Events',
-  '/workspace/customer-orders': 'Customer Orders',
-  '/workspace/attendees': 'Attendee List',
-  '/workspace/gate-management': 'Gate Management',
-  '/workspace/sales-reports': 'Sales Reports',
-  '/workspace/financial-reports': 'Financial Reports',
-  '/workspace/settlement': 'Settlement',
-  '/workspace/bank-accounts': 'Rekening Pencairan',
-  '/workspace/members': 'Anggota Organizer',
-}
-
 const normalizeActivePath = (pathname: string) => legacyAliasTargets[pathname] ?? pathname
 
 const isNavItemActive = (href: string, pathname: string, hash: string) => {
@@ -280,14 +262,6 @@ const isNavItemActive = (href: string, pathname: string, hash: string) => {
   }
   return currentPath === path || currentPath.startsWith(`${path}/`)
 }
-
-const getInitials = (name: string) =>
-  name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toUpperCase())
-    .join('')
 
 export function StaffWorkspaceLayout() {
   const { user, signOut } = useAuth()
@@ -406,13 +380,6 @@ export function StaffWorkspaceLayout() {
   )
   const roleTitle = roleTitles[user.role] ?? 'Staff'
   const canOpenOrganizerProfile = Boolean(user.organizer) || hasPermission(user, 'organizer.manage')
-  const activeNavItem = links.find((item) =>
-    isNavItemActive(item.href, location.pathname, location.hash),
-  )
-  const topbarContext =
-    user.role === 'SUPER_ADMIN'
-      ? legacyPageTitles[location.pathname] ?? activeNavItem?.label ?? 'Workspace'
-      : user.organizer?.name ?? roleTitle
 
   const handleSignOut = async () => {
     setProfileOpen(false)
@@ -565,10 +532,6 @@ export function StaffWorkspaceLayout() {
                   )}
                 </svg>
               </button>
-              <Link to="/workspace" className="workspace-brand workspace-topbar-brand" aria-label="EventTixx workspace">
-                <img src="/Logo.webp" alt="EventTixx" className="workspace-brand-logo" />
-              </Link>
-              <span className="workspace-topbar-context">{topbarContext}</span>
             </div>
 
             <div className="workspace-profile" ref={profileRef}>
@@ -581,11 +544,10 @@ export function StaffWorkspaceLayout() {
                 onClick={() => setProfileOpen((open) => !open)}
               >
                 <span className="workspace-profile-avatar" aria-hidden="true">
-                  {getInitials(user.name)}
-                </span>
-                <span className="workspace-profile-meta">
-                  <strong>{user.name}</strong>
-                  <small>{roleTitle}</small>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="8" r="4" />
+                    <path d="M4 21a8 8 0 0 1 16 0" />
+                  </svg>
                 </span>
                 <svg className="workspace-profile-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                   <path d="m5 8 5 5 5-5" strokeLinecap="round" strokeLinejoin="round" />

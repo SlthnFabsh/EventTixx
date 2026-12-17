@@ -33,19 +33,6 @@
   min-width: 0;
 }
 
-.workspace-topbar-brand {
-  display: none;
-}
-
-.workspace-topbar-context {
-  overflow: hidden;
-  color: var(--brand-navy);
-  font-size: 13px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .workspace-menu-toggle {
   display: none;
   align-items: center;
@@ -69,21 +56,14 @@
 .workspace-profile-btn {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
   min-height: 44px;
-  padding: 4px 10px 4px 4px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: #ffffff;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   color: var(--ink);
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
-}
-
-.workspace-profile-btn:hover,
-.workspace-profile-btn[aria-expanded='true'] {
-  border-color: var(--brand-border);
-  background: var(--brand-light);
 }
 
 .workspace-profile-avatar {
@@ -92,36 +72,15 @@
   width: 34px;
   height: 34px;
   flex: 0 0 auto;
-  border-radius: 50%;
-  background: var(--brand-light);
+  background: transparent;
   color: var(--brand-deep);
   font-size: 12px;
   font-weight: 700;
 }
 
-.workspace-profile-btn[aria-expanded='true'] .workspace-profile-avatar {
-  background: #ffffff;
-}
-
-.workspace-profile-meta {
-  display: grid;
-  text-align: left;
-  min-width: 0;
-}
-
-.workspace-profile-meta strong {
-  max-width: 160px;
-  overflow: hidden;
-  color: var(--brand-navy);
-  font-size: 12px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.workspace-profile-meta small {
-  color: var(--text-muted);
-  font-size: 10px;
+.workspace-profile-avatar svg {
+  width: 20px;
+  height: 20px;
 }
 
 .workspace-profile-chevron {
@@ -129,6 +88,11 @@
   height: 16px;
   flex: 0 0 auto;
   color: var(--text-muted);
+  transition: transform .2s ease;
+}
+
+.workspace-profile-btn[aria-expanded='true'] .workspace-profile-chevron {
+  transform: rotate(180deg);
 }
 
 .workspace-profile-menu {
@@ -1413,14 +1377,6 @@
     padding: 8px 16px;
   }
 
-  .workspace-topbar-brand {
-    display: inline-flex;
-  }
-
-  .workspace-topbar-context {
-    display: none;
-  }
-
   .workspace-menu-toggle {
     display: flex;
   }
@@ -1489,10 +1445,6 @@
 }
 
 @media (max-width: 560px) {
-  .workspace-profile-meta {
-    display: none;
-  }
-
   .workspace-profile-btn {
     padding: 4px 8px 4px 4px;
   }
