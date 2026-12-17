@@ -232,21 +232,23 @@
 
 /* Left Sidebar */
 .workspace-sidebar {
-  width: 250px;
+  width: 264px;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  background: #ffffff;
-  border-right: 1px solid var(--line);
   position: sticky;
   top: 0;
   height: 100vh;
-  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  border-right: 1px solid var(--line);
+  background: #ffffff;
+  overflow: hidden;
 }
 
 .workspace-sidebar-head {
-  padding: 20px 20px 16px;
-  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+  padding: 20px 22px 12px;
 }
 
 .workspace-brand {
@@ -263,68 +265,116 @@
   display: block;
 }
 
-.workspace-sidebar-account {
-  padding: 14px 18px;
-  border-bottom: 1px solid var(--line);
-}
-
-.workspace-account-badge {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.workspace-role-pill {
-  display: inline-flex;
-  align-self: flex-start;
-  padding: 2px 8px;
-  border-radius: 4px;
-  background: var(--brand-light);
-  color: var(--brand-deep);
-  font-size: 11px;
-  font-weight: 500;
-}
-
-.workspace-account-name {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--ink);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.workspace-account-email {
-  font-size: 11px;
-  color: var(--muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.workspace-nav-label {
-  padding: 16px 20px 6px;
-  font-size: 10px;
-  font-weight: 500;
-  letter-spacing: .06em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
 .workspace-nav {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 0 10px;
   flex: 1;
+  min-height: 0;
+  padding: 4px 10px 18px;
+  overflow-y: auto;
 }
 
-.workspace-nav-link {
+.workspace-nav-link,
+.workspace-nav-group-toggle {
+  position: relative;
   display: flex;
   align-items: center;
-  min-height: 36px;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
   padding: 0 12px;
-  border-radius: 6px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color .15s ease, color .15s ease;
+}
+
+.workspace-nav-link:hover,
+.workspace-nav-link:focus-visible,
+.workspace-nav-group-toggle:hover,
+.workspace-nav-group-toggle:focus-visible {
+  background: #f1f5f9;
+  color: var(--ink);
+}
+
+.workspace-nav-link.is-active {
+  background: #eef5ff;
+  color: var(--brand-deep);
+  font-weight: 600;
+}
+
+.workspace-nav-link.is-active::before {
+  content: '';
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: 0;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--brand-deep);
+}
+
+.workspace-nav-icon {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+  color: currentColor;
+  opacity: .72;
+}
+
+.workspace-nav-link.is-active .workspace-nav-icon,
+.workspace-nav-group-toggle.has-active .workspace-nav-icon,
+.workspace-nav-group-toggle[aria-expanded='true'] .workspace-nav-icon {
+  opacity: 1;
+}
+
+.workspace-nav-group {
+  display: grid;
+  gap: 2px;
+}
+
+.workspace-nav-group-toggle.has-active {
+  color: var(--brand-deep);
+  font-weight: 600;
+}
+
+.workspace-nav-chevron {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: var(--text-muted);
+  transition: transform .2s ease;
+}
+
+.workspace-nav-chevron.is-open {
+  transform: rotate(180deg);
+}
+
+.workspace-nav-children {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  margin: 2px 0 6px 22px;
+  padding-left: 14px;
+  border-left: 1px solid var(--line);
+}
+
+.workspace-nav-child {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: 8px;
   color: var(--text-secondary);
   font-size: 13px;
   font-weight: 450;
@@ -332,42 +382,25 @@
   transition: background-color .15s ease, color .15s ease;
 }
 
-.workspace-nav-link:hover,
-.workspace-nav-link:focus-visible {
+.workspace-nav-child::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: -15px;
+  width: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.workspace-nav-child:hover,
+.workspace-nav-child:focus-visible {
   background: #f1f5f9;
   color: var(--ink);
 }
 
-.workspace-nav-link.is-active {
-  background: var(--brand-light);
+.workspace-nav-child.is-active {
+  background: #eef5ff;
   color: var(--brand-deep);
-  font-weight: 500;
-}
-
-.workspace-sidebar-foot {
-  padding: 14px 16px;
-  border-top: 1px solid var(--line);
-  margin-top: auto;
-}
-
-.workspace-signout {
-  width: 100%;
-  min-height: 34px;
-  padding: 0 12px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: #fff;
-  color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  text-align: center;
-  transition: background-color .15s ease, color .15s ease;
-}
-
-.workspace-signout:hover {
-  background: #f8fafc;
-  color: var(--ink);
+  font-weight: 600;
 }
 
 /* Content Area */
@@ -1356,13 +1389,13 @@
   font-size: 11px;
 }
 
-.workspace-signout:hover,
 .workspace-button:hover,
 .workspace-text-button:hover {
   filter: brightness(.96);
 }
 
-.workspace-signout:focus-visible,
+.workspace-nav-group-toggle:focus-visible,
+.workspace-nav-child:focus-visible,
 .workspace-nav-link:focus-visible,
 .workspace-button:focus-visible,
 .workspace-text-button:focus-visible,
@@ -1404,12 +1437,17 @@
     position: fixed;
     top: 0;
     left: 0;
-    bottom: 0;
     z-index: 40;
-    width: 270px;
+    width: min(280px, calc(100vw - 48px));
+    height: 100dvh;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-right: 1px solid var(--line);
+    border-radius: 0;
     transform: translateX(-100%);
     transition: transform .2s ease-in-out;
-    box-shadow: 4px 0 16px rgba(0, 0, 0, .08);
+    box-shadow: 4px 0 20px rgba(0, 0, 0, .12);
   }
 
   .workspace-sidebar.is-open {
@@ -3981,7 +4019,8 @@
 .sa-text-link:focus-visible,
 .sa-card-foot-link:focus-visible,
 .workspace-nav-link:focus-visible,
-.workspace-signout:focus-visible,
+.workspace-nav-group-toggle:focus-visible,
+.workspace-nav-child:focus-visible,
 .workspace-text-button:focus-visible,
 .workspace-button:focus-visible {
   outline: 3px solid rgba(11, 98, 168, 0.24);
@@ -4096,7 +4135,8 @@
 
 @media (max-width: 900px) {
   .workspace-nav-link,
-  .workspace-signout,
+  .workspace-nav-group-toggle,
+  .workspace-nav-child,
   .workspace-profile-item {
     min-height: 44px;
   }
