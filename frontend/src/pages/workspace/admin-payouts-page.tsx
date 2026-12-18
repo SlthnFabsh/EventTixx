@@ -1,14 +1,74 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { getErrorMessage } from '../../api/client'
+import { ArrowRightIcon, SearchIcon } from '../../components/icons'
 import { PayoutProofImage } from '../../components/payout-proof-image'
-import { DataState, DetailGrid, DetailItem, Notice, StatusPill, Toolbar, WorkspaceHeading, WorkspacePage } from '../../components/workspace-ui'
+import { WorkspacePagination } from '../../components/workspace-pagination'
+import { WorkspaceSelect, type WorkspaceSelectOption } from '../../components/workspace-select'
+import { StatusPill } from '../../components/workspace-ui'
 import { useAuth } from '../../features/auth/auth-hook'
 import { hasPermission } from '../../features/auth/auth-session'
 import type { AdminPayoutSummary, PageResult, PayoutSummary } from '../../features/workspace/types'
 import { useApiQuery } from '../../features/workspace/use-api-query'
 import { formatCurrency, formatDate, postData } from '../../features/workspace/workspace-api'
+import {
+  OrganizerDetailGrid,
+  OrganizerDetailItem,
+  OrganizerEmptyState,
+  OrganizerErrorState,
+  OrganizerPageHeader,
+  OrganizerPanelLoading,
+} from './event-organizer/ui-components'
+import {
+  eoAlertErrorClass,
+  eoAlertSuccessClass,
+  eoButtonDanger,
+  eoButtonPrimary,
+  eoButtonSecondary,
+  eoCardClass,
+  eoCardFootClass,
+  eoCardListClass,
+  eoCardMetaClass,
+  eoCardTitleClass,
+  eoCellStrongClass,
+  eoFormActionsClass,
+  eoFormHintClass,
+  eoFormInputClass,
+  eoFormLabelClass,
+  eoFormTextareaClass,
+  eoHintClass,
+  eoMessageClass,
+  eoMetricClass,
+  eoMetricsTwoClass,
+  eoPageClass,
+  eoPanelBodyClass,
+  eoPanelClass,
+  eoPanelDescClass,
+  eoPanelHeadClass,
+  eoPanelTitleClass,
+  eoTableClass,
+  eoTableWrapClass,
+  eoTextLinkClass,
+} from './event-organizer/ui'
+import {
+  financeDetailHeadActionsClass,
+  financeDetailSectionClass,
+  financeDetailSectionTitleClass,
+  financeErrorWrapClass,
+  financeNestedCardListClass,
+  financeNestedTableWrapClass,
+  financePaginationClass,
+  financePanelMessageClass,
+  financeScrollToPanel,
+  financeSearchClass,
+  financeSearchIconClass,
+  financeSearchInputClass,
+  financeSpinnerClass,
+  financeToolbarClass,
+  financeToolbarRightClass,
+} from './super-admin/finance-ui'
 
+const PAGE_SIZE = 10
 const statusFilters = [
   { value: 'REQUESTED', label: 'Diajukan' },
   { value: 'UNDER_REVIEW', label: 'Ditinjau' },
@@ -17,42 +77,13 @@ const statusFilters = [
   { value: 'PAID', label: 'Lunas' },
   { value: 'REJECTED', label: 'Ditolak' },
   { value: 'FAILED', label: 'Gagal' },
+]
+const statusOptions: WorkspaceSelectOption[] = [
   { value: '', label: 'Semua status' },
+  ...statusFilters,
 ]
 
-const metricsCompactClass =
-  'grid grid-cols-2 gap-[14px] [@media(max-width:680px)]:grid-cols-1'
-const metricClass =
-  'grid min-h-24 content-center gap-[6px] rounded-[8px] border border-line bg-white p-[16px_18px] shadow-[0_1px_3px_rgba(0,0,0,0.03)] [@media(max-width:680px)]:min-h-20'
-const metricLabelClass = 'text-[11px] font-[450] text-subtle'
-const metricValueClass = 'text-[22px] font-semibold tracking-[-0.02em] text-brand-navy'
-const panelClass =
-  'min-w-0 scroll-mt-[126px] rounded-[8px] border border-line bg-white p-[22px] shadow-[0_1px_3px_rgba(0,0,0,0.03)] [@media(max-width:680px)]:p-4'
-const sectionHeadingClass = 'mb-[18px]'
-const sectionTitleClass = 'my-1 text-[17px] font-semibold tracking-[-0.01em] text-brand-navy'
-const sectionTextClass = 'm-0 text-[13px] font-normal leading-[1.5] text-subtle'
-const tableWrapClass = 'w-full overflow-x-auto'
-const tableClass =
-  'w-full border-collapse text-left text-[11px] [@media(max-width:680px)]:min-w-[650px]'
-const thClass =
-  'whitespace-nowrap border-b border-[#edf1f5] px-[10px] py-3 align-middle text-[10px] font-[750] text-subtle'
-const tdClass = 'border-b border-[#edf1f5] px-[10px] py-3 align-middle text-secondary'
-const textButtonClass =
-  'cursor-pointer border-0 bg-transparent px-1 py-[7px] text-[11px] font-[750] text-brand-deep hover:brightness-[0.96] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[rgba(11,98,168,0.24)] disabled:cursor-not-allowed disabled:opacity-55'
-const buttonClass =
-  'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[7px] border border-line bg-white px-[14px] text-xs font-[650] text-secondary no-underline transition-[background-color,border-color,color] duration-150 hover:brightness-[0.96] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[rgba(11,98,168,0.24)] disabled:cursor-not-allowed disabled:opacity-55'
-const primaryButtonClass =
-  'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[7px] border border-[#2877a8] bg-[#2877a8] px-[14px] text-xs font-[650] text-white no-underline transition-[background-color,border-color,color] duration-150 hover:border-[#1f658f] hover:bg-[#1f658f] hover:brightness-[0.96] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[rgba(11,98,168,0.24)] disabled:cursor-not-allowed disabled:opacity-55'
-const dangerButtonClass =
-  'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[7px] border border-[#a63d42] bg-[#a63d42] px-[14px] text-xs font-[650] text-white no-underline transition-[background-color,border-color,color] duration-150 hover:brightness-[0.96] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[rgba(11,98,168,0.24)] disabled:cursor-not-allowed disabled:opacity-55'
-const paginationClass =
-  'mt-[14px] flex items-center justify-end gap-3 text-[11px] text-subtle'
-const rowActionsClass = 'flex flex-wrap items-center justify-end gap-2'
-const hintClass =
-  'm-0 rounded-[6px] bg-[#edf5fd] px-[14px] py-3 text-xs leading-[1.5] text-[#345b7e]'
-const messageClass = 'm-0 rounded-[6px] bg-[#edf5fd] px-[14px] py-3 text-xs text-[#345b7e]'
-const reviewNoteClass =
-  'mx-0 my-[14px] grid min-w-[150px] gap-[6px] text-[11px] font-[650] text-subtle [&_input]:box-border [&_input]:min-h-11 [&_input]:w-full [&_input]:rounded-[7px] [&_input]:border [&_input]:border-line [&_input]:bg-white [&_input]:px-[10px] [&_input]:py-2 [&_input]:text-ink [&_textarea]:box-border [&_textarea]:min-h-[82px] [&_textarea]:w-full [&_textarea]:resize-y [&_textarea]:rounded-[7px] [&_textarea]:border [&_textarea]:border-line [&_textarea]:bg-white [&_textarea]:px-[10px] [&_textarea]:py-2 [&_textarea]:text-ink [&_input:focus-visible]:border-[#2877a8] [&_input:focus-visible]:outline-3 [&_input:focus-visible]:outline-offset-2 [&_input:focus-visible]:outline-[rgba(11,98,168,0.24)] [&_textarea:focus-visible]:border-[#2877a8] [&_textarea:focus-visible]:outline-3 [&_textarea:focus-visible]:outline-offset-2 [&_textarea:focus-visible]:outline-[rgba(11,98,168,0.24)]'
+const fileInputClass = `${eoFormInputClass} py-2 file:mr-3 file:cursor-pointer file:rounded-[6px] file:border-0 file:bg-[#eef2f6] file:px-3 file:py-[6px] file:text-[11px] file:font-semibold file:text-secondary`
 
 export function AdminPayoutsPage() {
   const { user } = useAuth()
@@ -60,40 +91,101 @@ export function AdminPayoutsPage() {
   const [search, setSearch] = useState('')
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(1)
-  const [selectedId, setSelectedId] = useState('')
+  const [selectedPayout, setSelectedPayout] = useState<PayoutSummary | null>(null)
   const [reason, setReason] = useState('')
   const [providerRef, setProviderRef] = useState('')
   const [transferProof, setTransferProof] = useState<File | null>(null)
   const [saving, setSaving] = useState(false)
   const [actionError, setActionError] = useState('')
   const [notice, setNotice] = useState('')
+  const detailPanelRef = useRef<HTMLElement>(null)
 
-  const listPath = `/admin/payouts?page=${page}&limit=10${status ? `&status=${status}` : ''}${query ? `&q=${encodeURIComponent(query)}` : ''}`
+  useEffect(() => {
+    if (!selectedPayout) return
+    financeScrollToPanel(detailPanelRef.current)
+  }, [selectedPayout])
+
+  useEffect(() => {
+    const nextQuery = search.trim()
+    if (nextQuery === query) return
+    const timer = window.setTimeout(() => {
+      setQuery(nextQuery)
+      setPage(1)
+      setSelectedPayout(null)
+      setActionError('')
+    }, 300)
+    return () => window.clearTimeout(timer)
+  }, [search, query])
+
+  const params = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE) })
+  if (status) params.set('status', status)
+  if (query) params.set('q', query)
+  const listPath = `/admin/payouts?${params.toString()}`
   const summaryQuery = useApiQuery<AdminPayoutSummary>('/admin/payouts/summary')
   const listQuery = useApiQuery<PageResult<PayoutSummary>>(listPath)
-  const detailQuery = useApiQuery<PayoutSummary>(selectedId ? `/admin/payouts/${selectedId}` : null)
+  const detailQuery = useApiQuery<PayoutSummary>(
+    selectedPayout ? `/admin/payouts/${selectedPayout.id}` : null,
+  )
 
   if (!hasPermission(user, 'payout.approve')) {
     return <Navigate to="/workspace" replace />
   }
 
-  const payouts = listQuery.data?.items ?? []
-  const pagination = listQuery.data?.pagination
+  const list = listQuery.data
+  const payouts = list?.items ?? []
+  const pagination = list?.pagination
+  const summary = summaryQuery.data
   const detail = detailQuery.data
+  const initialLoading = listQuery.loading && !list
+  const reloading = listQuery.loading && Boolean(list)
+  const activeDetail =
+    selectedPayout && detail && detail.id === selectedPayout.id ? detail : null
+  const hasFilters = Boolean(status || query || search)
+
+  const closeDetail = () => {
+    setSelectedPayout(null)
+    setActionError('')
+    setReason('')
+    setProviderRef('')
+    setTransferProof(null)
+  }
+
+  const resetFilters = () => {
+    setStatus('')
+    setSearch('')
+    setQuery('')
+    setPage(1)
+    closeDetail()
+  }
+
+  const changeStatus = (nextStatus: string) => {
+    setStatus(nextStatus)
+    setPage(1)
+    closeDetail()
+  }
+
+  const changePage = (nextPage: number) => {
+    setPage(nextPage)
+    closeDetail()
+  }
 
   const refresh = () => {
     summaryQuery.reload()
     listQuery.reload()
-    if (selectedId) detailQuery.reload()
+    if (selectedPayout) detailQuery.reload()
   }
 
-  const openPayout = (payoutId: string) => {
-    setSelectedId(payoutId)
+  const openPayout = (payout: PayoutSummary) => {
+    const alreadyOpen = selectedPayout?.id === payout.id
+    setSelectedPayout(payout)
     setReason('')
     setProviderRef('')
     setTransferProof(null)
     setActionError('')
     setNotice('')
+    if (alreadyOpen) {
+      window.requestAnimationFrame(() => financeScrollToPanel(detailPanelRef.current))
+    }
   }
 
   const approve = async (payout: PayoutSummary) => {
@@ -152,132 +244,269 @@ export function AdminPayoutsPage() {
   }
 
   return (
-    <WorkspacePage>
-      <WorkspaceHeading
-        eyebrow="KEUANGAN"
+    <div className={eoPageClass}>
+      <OrganizerPageHeader
         title="Settlement"
         description="Tinjau dana yang ditahan dan kelola pengajuan pencairan Event Organizer."
       />
 
-      <DataState loading={summaryQuery.loading} error={summaryQuery.error} empty={!summaryQuery.data}>
-        {summaryQuery.data && (
-          <section className={metricsCompactClass} aria-label="Ringkasan settlement">
-            <article className={metricClass}>
-              <span className={metricLabelClass}>Dana ditahan</span>
-              <strong className={metricValueClass}>{formatCurrency(summaryQuery.data.heldAmount)}</strong>
-              <small className={metricLabelClass}>{summaryQuery.data.heldCount} pengajuan belum selesai</small>
-            </article>
-            <article className={metricClass}>
-              <span className={metricLabelClass}>Menunggu keputusan</span>
-              <strong className={metricValueClass}>{formatCurrency(summaryQuery.data.pendingAmount)}</strong>
-              <small className={metricLabelClass}>{summaryQuery.data.pendingCount} pengajuan menunggu review</small>
-            </article>
-          </section>
-        )}
-      </DataState>
+      {notice && (
+        <p className={eoAlertSuccessClass} role="status">
+          {notice}
+        </p>
+      )}
+      {!selectedPayout && actionError && (
+        <p className={eoAlertErrorClass} role="alert">
+          {actionError}
+        </p>
+      )}
 
-      <section className={panelClass}>
-        <Toolbar>
-          <label>
-            Status
-            <select value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); setSelectedId('') }}>
-              {statusFilters.map((filter) => (
-                <option key={filter.value} value={filter.value}>{filter.label}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Cari kode
-            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="PAY-..." />
-          </label>
-          <button className={buttonClass} type="button" onClick={() => { setQuery(search.trim()); setPage(1) }}>
-            Terapkan
-          </button>
-        </Toolbar>
-
-        <DataState loading={listQuery.loading} error={listQuery.error}>
-          <div className={tableWrapClass}>
-            <table className={tableClass}>
-              <thead>
-                <tr>
-                  <th className={thClass}>Kode</th>
-                  <th className={thClass}>Organizer</th>
-                  <th className={thClass}>Event</th>
-                  <th className={thClass}>Jumlah</th>
-                  <th className={thClass}>Order</th>
-                  <th className={thClass}>Status</th>
-                  <th className={thClass}>Diajukan</th>
-                  <th className={thClass}>Aksi</th>
-                </tr>
-              </thead>
-              <tbody>
-                {payouts.map((payout) => (
-                  <tr key={payout.id}>
-                    <td className={tdClass}>{payout.payoutCode}</td>
-                    <td className={tdClass}>{payout.organizer?.name ?? '-'}</td>
-                    <td className={tdClass}>{payout.event.title}</td>
-                    <td className={tdClass}>{formatCurrency(payout.netAmount)}</td>
-                    <td className={tdClass}>{payout._count?.allocations ?? 0}</td>
-                    <td className={tdClass}><StatusPill status={payout.status} /></td>
-                    <td className={tdClass}>{formatDate(payout.createdAt)}</td>
-                    <td className={tdClass}>
-                      <button className={textButtonClass} type="button" onClick={() => openPayout(payout.id)}>
-                        Buka
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-                {payouts.length === 0 && (
-                  <tr><td className={tdClass} colSpan={8}>Tidak ada pencairan pada filter ini.</td></tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          {pagination && pagination.totalPages > 1 && (
-            <div className={paginationClass}>
-              <button className={textButtonClass} type="button" disabled={page <= 1} onClick={() => setPage(page - 1)}>
-                Sebelumnya
-              </button>
-              <span>Halaman {pagination.page} dari {pagination.totalPages}</span>
-              <button className={textButtonClass} type="button" disabled={page >= pagination.totalPages} onClick={() => setPage(page + 1)}>
-                Berikutnya
-              </button>
-            </div>
-          )}
-        </DataState>
+      <section className={eoMetricsTwoClass} aria-label="Ringkasan settlement" aria-busy={summaryQuery.loading}>
+        <article className={eoMetricClass}>
+          <span>Dana ditahan</span>
+          <strong>{summary ? formatCurrency(summary.heldAmount) : '-'}</strong>
+          <small>{summary ? `${summary.heldCount} pengajuan belum selesai` : 'Memuat ringkasan...'}</small>
+        </article>
+        <article className={eoMetricClass}>
+          <span>Menunggu keputusan</span>
+          <strong>{summary ? formatCurrency(summary.pendingAmount) : '-'}</strong>
+          <small>{summary ? `${summary.pendingCount} pengajuan menunggu review` : 'Memuat ringkasan...'}</small>
+        </article>
       </section>
 
-      {selectedId && (
-        <DataState loading={detailQuery.loading} error={detailQuery.error} empty={!detail}>
-          {detail && (
-            <section className={panelClass}>
-              <div className={sectionHeadingClass}>
-                <div>
-                  <span>DETAIL PENCAIRAN</span>
-                  <h2 className={sectionTitleClass}>{detail.payoutCode}</h2>
-                  <p className={sectionTextClass}>{detail.organizer?.name} · {detail.event.title}</p>
-                </div>
-                <StatusPill status={detail.status} />
+      {!summaryQuery.loading && summaryQuery.error && (
+        <div className={`${financeErrorWrapClass} rounded-[8px] border border-line-light bg-white`}>
+          <OrganizerErrorState message={summaryQuery.error} onRetry={summaryQuery.reload} />
+        </div>
+      )}
+
+      <section className={eoPanelClass}>
+        <div className={financeToolbarClass}>
+          <div className={financeSearchClass}>
+            <SearchIcon className={financeSearchIconClass} />
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Cari kode pencairan"
+              aria-label="Cari pencairan"
+              className={financeSearchInputClass}
+            />
+          </div>
+          <div className={financeToolbarRightClass}>
+            <WorkspaceSelect
+              value={status}
+              options={statusOptions}
+              onChange={changeStatus}
+              ariaLabel="Filter status pencairan"
+            />
+            {hasFilters && (
+              <button type="button" className={eoButtonSecondary} onClick={resetFilters}>
+                Reset
+              </button>
+            )}
+          </div>
+        </div>
+
+        {listQuery.error && !listQuery.loading && (
+          <div className={financeErrorWrapClass}>
+            <OrganizerErrorState message={listQuery.error} onRetry={listQuery.reload} />
+          </div>
+        )}
+
+        {reloading && (
+          <p className={financePanelMessageClass} role="status">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className={financeSpinnerClass}>
+              <path d="M12 3a9 9 0 1 0 9 9" strokeLinecap="round" />
+            </svg>
+            Memuat ulang daftar pencairan...
+          </p>
+        )}
+
+        {initialLoading && <OrganizerPanelLoading message="Memuat daftar pencairan..." />}
+
+        {!initialLoading && !listQuery.error && payouts.length === 0 && (
+          <OrganizerEmptyState
+            title="Tidak ada pencairan"
+            description="Belum ada pengajuan pencairan yang cocok dengan filter ini."
+          />
+        )}
+
+        {!initialLoading && !listQuery.error && payouts.length > 0 && (
+          <>
+            <div className={eoTableWrapClass}>
+              <table className={eoTableClass}>
+                <thead>
+                  <tr>
+                    <th>Kode</th>
+                    <th>Organizer</th>
+                    <th>Event</th>
+                    <th>Jumlah</th>
+                    <th>Order</th>
+                    <th>Status</th>
+                    <th>Diajukan</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {payouts.map((payout) => (
+                    <tr key={payout.id}>
+                      <td>
+                        <strong className={eoCellStrongClass}>{payout.payoutCode}</strong>
+                      </td>
+                      <td>{payout.organizer?.name ?? '-'}</td>
+                      <td>{payout.event.title}</td>
+                      <td>{formatCurrency(payout.netAmount)}</td>
+                      <td>{payout._count?.allocations ?? 0}</td>
+                      <td>
+                        <StatusPill status={payout.status} />
+                      </td>
+                      <td>{formatDate(payout.createdAt)}</td>
+                      <td>
+                        <button
+                          type="button"
+                          className={eoTextLinkClass}
+                          aria-pressed={selectedPayout?.id === payout.id}
+                          onClick={() => openPayout(payout)}
+                        >
+                          {selectedPayout?.id === payout.id ? (
+                            'Sedang dibuka'
+                          ) : (
+                            <>
+                              <span>Lihat detail</span>
+                              <ArrowRightIcon />
+                            </>
+                          )}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className={eoCardListClass}>
+              {payouts.map((payout) => (
+                <article key={payout.id} className={eoCardClass}>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className={eoCardTitleClass}>
+                      <strong>{payout.event.title}</strong>
+                      <span>{payout.payoutCode}</span>
+                      <span>{payout.organizer?.name ?? '-'}</span>
+                    </div>
+                    <StatusPill status={payout.status} />
+                  </div>
+                  <div className={eoCardMetaClass}>
+                    <span>{payout._count?.allocations ?? 0} order dialokasikan</span>
+                  </div>
+                  <div className={eoCardFootClass}>
+                    <span>{formatDate(payout.createdAt)}</span>
+                    <strong className="text-xs font-semibold text-brand-navy">
+                      {formatCurrency(payout.netAmount)}
+                    </strong>
+                  </div>
+                  <button
+                    type="button"
+                    className={`${eoButtonSecondary} w-full`}
+                    aria-pressed={selectedPayout?.id === payout.id}
+                    onClick={() => openPayout(payout)}
+                  >
+                    {selectedPayout?.id === payout.id ? (
+                      'Sedang dibuka'
+                    ) : (
+                      <>
+                        <span>Lihat detail</span>
+                        <ArrowRightIcon />
+                      </>
+                    )}
+                  </button>
+                </article>
+              ))}
+            </div>
+
+            {pagination && (
+              <div className={financePaginationClass}>
+                <span>
+                  Menampilkan {(pagination.page - 1) * PAGE_SIZE + 1}-
+                  {Math.min(pagination.page * PAGE_SIZE, pagination.total)} dari{' '}
+                  {pagination.total.toLocaleString('id-ID')} pencairan
+                </span>
+                <WorkspacePagination
+                  page={pagination.page}
+                  totalPages={pagination.totalPages}
+                  ariaLabel="Navigasi halaman pencairan"
+                  onPage={changePage}
+                />
               </div>
+            )}
+          </>
+        )}
+      </section>
 
-              <DetailGrid>
-                <DetailItem label="Penjualan">{formatCurrency(detail.grossSales)}</DetailItem>
-                <DetailItem label="Komisi">{formatCurrency(detail.commissionTotal)}</DetailItem>
-                <DetailItem label="Biaya gateway">{formatCurrency(detail.gatewayFeeTotal)}</DetailItem>
-                <DetailItem label="Refund">{formatCurrency(detail.refundTotal)}</DetailItem>
-                <DetailItem label="Jumlah transfer">{formatCurrency(detail.netAmount)}</DetailItem>
-                <DetailItem label="Diajukan">{formatDate(detail.createdAt)}</DetailItem>
-                <DetailItem label="Rekening">
-                  {detail.bankAccount.bankName} {detail.bankAccount.accountNumber}
-                </DetailItem>
-                <DetailItem label="Pemilik rekening">{detail.bankAccount.accountHolderName ?? '-'}</DetailItem>
-                <DetailItem label="Referensi transfer">{detail.providerRef ?? '-'}</DetailItem>
-              </DetailGrid>
+      {selectedPayout && (
+        <section ref={detailPanelRef} className={eoPanelClass}>
+          <div className={eoPanelHeadClass}>
+            <div>
+              <h2 className={eoPanelTitleClass}>
+                {activeDetail ? activeDetail.payoutCode : selectedPayout.payoutCode}
+              </h2>
+              <p className={eoPanelDescClass}>
+                {activeDetail
+                  ? `${activeDetail.organizer?.name ?? '-'} - ${activeDetail.event.title}`
+                  : `${selectedPayout.organizer?.name ?? '-'} - ${selectedPayout.event.title}`}
+              </p>
+            </div>
+            <div className={financeDetailHeadActionsClass}>
+              <StatusPill status={activeDetail ? activeDetail.status : selectedPayout.status} />
+              <button type="button" className={eoButtonSecondary} onClick={closeDetail}>
+                Tutup
+              </button>
+            </div>
+          </div>
 
-              {detail.status === 'REQUESTED' || detail.status === 'UNDER_REVIEW' ? (
-                <>
-                  <label className={reviewNoteClass}>
+          {detailQuery.loading && <OrganizerPanelLoading message="Memuat detail pencairan..." />}
+
+          {!detailQuery.loading && detailQuery.error && (
+            <div className={financeErrorWrapClass}>
+              <OrganizerErrorState message={detailQuery.error} onRetry={detailQuery.reload} />
+            </div>
+          )}
+
+          {!detailQuery.loading && !detailQuery.error && activeDetail && (
+            <div className={eoPanelBodyClass}>
+              <OrganizerDetailGrid>
+                <OrganizerDetailItem label="Penjualan">
+                  {formatCurrency(activeDetail.grossSales)}
+                </OrganizerDetailItem>
+                <OrganizerDetailItem label="Komisi">
+                  {formatCurrency(activeDetail.commissionTotal)}
+                </OrganizerDetailItem>
+                <OrganizerDetailItem label="Biaya gateway">
+                  {formatCurrency(activeDetail.gatewayFeeTotal)}
+                </OrganizerDetailItem>
+                <OrganizerDetailItem label="Refund">
+                  {formatCurrency(activeDetail.refundTotal)}
+                </OrganizerDetailItem>
+                <OrganizerDetailItem label="Jumlah transfer">
+                  {formatCurrency(activeDetail.netAmount)}
+                </OrganizerDetailItem>
+                <OrganizerDetailItem label="Diajukan">
+                  {formatDate(activeDetail.createdAt)}
+                </OrganizerDetailItem>
+                <OrganizerDetailItem label="Rekening">
+                  {activeDetail.bankAccount.bankName} {activeDetail.bankAccount.accountNumber}
+                </OrganizerDetailItem>
+                <OrganizerDetailItem label="Pemilik rekening">
+                  {activeDetail.bankAccount.accountHolderName ?? '-'}
+                </OrganizerDetailItem>
+                <OrganizerDetailItem label="Referensi transfer">
+                  {activeDetail.providerRef ?? '-'}
+                </OrganizerDetailItem>
+              </OrganizerDetailGrid>
+
+              {activeDetail.status === 'REQUESTED' || activeDetail.status === 'UNDER_REVIEW' ? (
+                <div className={financeDetailSectionClass}>
+                  <label className={eoFormLabelClass}>
                     Alasan penolakan
                     <textarea
                       value={reason}
@@ -286,29 +515,35 @@ export function AdminPayoutsPage() {
                       maxLength={500}
                       rows={2}
                       placeholder="Wajib diisi minimal 5 karakter bila menolak."
+                      className={`${eoFormTextareaClass} font-normal`}
                     />
                   </label>
-                  <div className={rowActionsClass}>
-                    <button className={primaryButtonClass} type="button" disabled={saving} onClick={() => void approve(detail)}>
+                  <div className={eoFormActionsClass}>
+                    <button
+                      type="button"
+                      className={eoButtonPrimary}
+                      disabled={saving}
+                      onClick={() => void approve(activeDetail)}
+                    >
                       Setujui pencairan
                     </button>
                     <button
-                      className={dangerButtonClass}
                       type="button"
+                      className={eoButtonDanger}
                       disabled={saving || reason.trim().length < 5}
-                      onClick={() => void reject(detail)}
+                      onClick={() => void reject(activeDetail)}
                     >
                       Tolak
                     </button>
                   </div>
-                </>
-              ) : detail.status === 'APPROVED' || detail.status === 'PROCESSING' ? (
-                <>
-                  <div className={messageClass} role="status">
-                    Lakukan transfer manual dari Midtrans ke rekening terverifikasi Event Organizer. Form ini hanya
-                    mencatat transfer yang sudah berhasil, bukan mengirim dana.
-                  </div>
-                  <label className={reviewNoteClass}>
+                </div>
+              ) : activeDetail.status === 'APPROVED' || activeDetail.status === 'PROCESSING' ? (
+                <div className={financeDetailSectionClass}>
+                  <p className={eoMessageClass}>
+                    Lakukan transfer manual dari Midtrans ke rekening terverifikasi Event Organizer.
+                    Form ini hanya mencatat transfer yang sudah berhasil, bukan mengirim dana.
+                  </p>
+                  <label className={eoFormLabelClass}>
                     Referensi transfer Midtrans atau bank
                     <input
                       value={providerRef}
@@ -316,16 +551,18 @@ export function AdminPayoutsPage() {
                       minLength={3}
                       maxLength={100}
                       placeholder="Masukkan referensi transfer yang berhasil"
+                      className={eoFormInputClass}
                     />
                   </label>
-                  <label className={reviewNoteClass}>
+                  <label className={eoFormLabelClass}>
                     Foto bukti transfer
                     <input
-                      key={detail.id}
+                      key={activeDetail.id}
                       type="file"
                       accept="image/jpeg,image/png,image/webp"
                       required
                       disabled={saving}
+                      className={fileInputClass}
                       onChange={(event) => {
                         const file = event.target.files?.[0] ?? null
                         if (file && !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
@@ -344,65 +581,94 @@ export function AdminPayoutsPage() {
                         setActionError('')
                       }}
                     />
-                    <small className={sectionTextClass}>JPG, PNG, atau WebP; maksimal 5 MB.</small>
                   </label>
-                  <div className={rowActionsClass}>
+                  <p className={eoFormHintClass}>JPG, PNG, atau WebP; maksimal 5 MB.</p>
+                  <div className={eoFormActionsClass}>
                     <button
-                      className={primaryButtonClass}
                       type="button"
+                      className={eoButtonPrimary}
                       disabled={saving || providerRef.trim().length < 3 || !transferProof}
-                      onClick={() => void markPaid(detail)}
+                      onClick={() => void markPaid(activeDetail)}
                     >
                       Catat transfer berhasil
                     </button>
                   </div>
-                </>
-              ) : detail.status === 'PAID' && detail.hasTransferProof ? (
-                <PayoutProofImage key={detail.id} endpoint={`/admin/payouts/${detail.id}/transfer-proof`} />
+                </div>
+              ) : activeDetail.status === 'PAID' && activeDetail.hasTransferProof ? (
+                <PayoutProofImage
+                  key={activeDetail.id}
+                  endpoint={`/admin/payouts/${activeDetail.id}/transfer-proof`}
+                />
               ) : (
-                <p className={hintClass}>Pencairan ini sudah selesai diproses.</p>
+                <p className={eoHintClass}>Pencairan ini sudah selesai diproses.</p>
               )}
 
-              <div className={sectionHeadingClass}>
-                <div>
-                  <span>ALOKASI ORDER</span>
-                  <h3 className="my-[1em] text-[1.17em] font-bold">Order yang dicairkan</h3>
-                </div>
-              </div>
-              <div className={tableWrapClass}>
-                <table className={tableClass}>
-                  <thead>
-                    <tr>
-                      <th className={thClass}>Kode order</th>
-                      <th className={thClass}>Pembeli</th>
-                      <th className={thClass}>Total order</th>
-                      <th className={thClass}>Bagian organizer</th>
-                      <th className={thClass}>Dialokasikan</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(detail.allocations ?? []).map((allocation) => (
-                      <tr key={allocation.id}>
-                        <td className={tdClass}>{allocation.order.orderCode}</td>
-                        <td className={tdClass}>{allocation.order.buyerName}</td>
-                        <td className={tdClass}>{formatCurrency(allocation.order.totalAmount)}</td>
-                        <td className={tdClass}>{formatCurrency(allocation.order.organizerNetAmount ?? 0)}</td>
-                        <td className={tdClass}>{formatCurrency(allocation.amount)}</td>
-                      </tr>
-                    ))}
-                    {(detail.allocations ?? []).length === 0 && (
-                      <tr><td className={tdClass} colSpan={5}>Tidak ada alokasi.</td></tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
+              {actionError && (
+                <p className={eoAlertErrorClass} role="alert">
+                  {actionError}
+                </p>
+              )}
 
-              <Notice message={actionError} tone="error" />
-              <Notice message={notice} />
-            </section>
+              <div className={financeDetailSectionClass}>
+                <h3 className={financeDetailSectionTitleClass}>Order yang dicairkan</h3>
+                {(activeDetail.allocations ?? []).length === 0 ? (
+                  <p className={eoHintClass}>Tidak ada alokasi.</p>
+                ) : (
+                  <>
+                    <div className={financeNestedTableWrapClass}>
+                      <table className={eoTableClass}>
+                        <thead>
+                          <tr>
+                            <th>Kode order</th>
+                            <th>Pembeli</th>
+                            <th>Total order</th>
+                            <th>Bagian organizer</th>
+                            <th>Dialokasikan</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {(activeDetail.allocations ?? []).map((allocation) => (
+                            <tr key={allocation.id}>
+                              <td>
+                                <strong className={eoCellStrongClass}>
+                                  {allocation.order.orderCode}
+                                </strong>
+                              </td>
+                              <td>{allocation.order.buyerName}</td>
+                              <td>{formatCurrency(allocation.order.totalAmount)}</td>
+                              <td>{formatCurrency(allocation.order.organizerNetAmount ?? 0)}</td>
+                              <td>{formatCurrency(allocation.amount)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    <div className={financeNestedCardListClass}>
+                      {(activeDetail.allocations ?? []).map((allocation) => (
+                        <article key={allocation.id} className={eoCardClass}>
+                          <div className={eoCardTitleClass}>
+                            <strong>{allocation.order.orderCode}</strong>
+                            <span>{allocation.order.buyerName}</span>
+                          </div>
+                          <div className={eoCardMetaClass}>
+                            <span>Total order {formatCurrency(allocation.order.totalAmount)}</span>
+                          </div>
+                          <div className={eoCardFootClass}>
+                            <span>Bagian organizer {formatCurrency(allocation.order.organizerNetAmount ?? 0)}</span>
+                            <strong className="text-xs font-semibold text-brand-navy">
+                              {formatCurrency(allocation.amount)}
+                            </strong>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
           )}
-        </DataState>
+        </section>
       )}
-    </WorkspacePage>
+    </div>
   )
 }
