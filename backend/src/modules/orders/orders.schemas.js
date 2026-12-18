@@ -103,6 +103,13 @@ export const memberOrderSchema = z.object({
     buyer: memberBuyerSchema,
 }).superRefine(validateAttendeeQuantities);
 
+export const quoteOrderSchema = z.object({
+    eventId: z.string().uuid(),
+    items: orderItemsSchema,
+    voucherCode: z.string().trim().min(1).max(64).optional().or(z.literal('')),
+    pointsToUse: z.number().int().min(0).max(1_000_000_000).default(0),
+});
+
 export const guestOrderSchema = z.object({
     ...orderFields,
     buyer: z.object({

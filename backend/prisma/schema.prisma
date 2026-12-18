@@ -86,6 +86,7 @@ enum PointType {
   EARN
   REDEEM
   REFUND
+  EARN_REVERSAL
   EXPIRE
   ADJUST
 }

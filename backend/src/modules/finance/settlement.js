@@ -8,11 +8,14 @@ export const computeCommissionAmount = (baseAmount, rateBps) => {
     return Math.floor((baseAmount * rateBps) / 10000);
 };
 export const buildSettlement = ({ subtotal, discountAmount, rateBps, gatewayFeeAmount = 0, }) => {
-    const baseAmount = Math.max(subtotal - discountAmount, 0);
-    const commissionAmount = computeCommissionAmount(baseAmount, rateBps);
-    const organizerNetAmount = baseAmount - commissionAmount - gatewayFeeAmount;
+    const saleBaseAmount = Math.max(subtotal - discountAmount, 0);
+    const commissionBaseAmount = Math.max(subtotal, 0);
+    const commissionAmount = computeCommissionAmount(commissionBaseAmount, rateBps);
+    const organizerNetAmount = saleBaseAmount - commissionAmount - gatewayFeeAmount;
     return {
-        baseAmount,
+        saleBaseAmount,
+        commissionBaseAmount,
+        baseAmount: commissionBaseAmount,
         commissionAmount,
         gatewayFeeAmount,
         organizerNetAmount,

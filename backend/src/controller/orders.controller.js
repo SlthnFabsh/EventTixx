@@ -5,4 +5,8 @@ export const ordersController = {
         const order = await ordersService.create(req.user, req.body);
         ok(res, order, 'Order berhasil dibuat', 201);
     },
+    async quote(req, res) {
+        const quote = await ordersService.quote(req.user, req.body);
+        ok(res, quote, 'Quote checkout berhasil dihitung');
+    },
 };

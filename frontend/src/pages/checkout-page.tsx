@@ -6,7 +6,9 @@ import { getEvent, type PublicEvent, type TicketCategory } from '../features/eve
 import {
   createOrder,
   createSnapPayment,
+  quoteCheckout,
   validateVoucher,
+  type CheckoutQuote,
   type CreatedOrder,
   type VoucherQuote,
 } from '../features/checkout/checkout-api'
@@ -92,6 +94,8 @@ export function CheckoutPage() {
   const [event, setEvent] = useState<PublicEvent | null>(null)
   const [categoryId, setCategoryId] = useState('')
   const [quantity, setQuantity] = useState(1)
+  const [usePoints, setUsePoints] = useState(false)
+  const [checkoutQuote, setCheckoutQuote] = useState<CheckoutQuote | null>(null)
   const [attendees, setAttendees] = useState<AttendeeForm[]>([])
   const [email, setEmail] = useState(user?.email ?? '')
   const [phone, setPhone] = useState(user?.phone ?? '')
@@ -196,6 +200,26 @@ export function CheckoutPage() {
     )))
   }
 
+  useEffect(() => {
+    if (order || !event || !selectedCategory) return
+    let active = true
+    quoteCheckout({
+      eventId: event.id,
+      items: [{ ticketCategoryId: selectedCategory.id, quantity }],
+      voucherCode: voucherQuote?.voucherCode || undefined,
+      pointsToUse: usePoints ? 1_000_000_000 : 0,
+    })
+      .then((quote) => {
+        if (active) setCheckoutQuote(quote)
+      })
+      .catch(() => {
+        if (active) setCheckoutQuote(null)
+      })
+    return () => {
+      active = false
+    }
+  }, [order, event, selectedCategory, quantity, voucherQuote?.voucherCode, usePoints])
+
   const handleApplyVoucher = async () => {
     if (!event || !selectedCategory || !voucherCode.trim()) {
       setVoucherMessage('Masukkan kode voucher terlebih dahulu.')
@@ -245,7 +269,7 @@ export function CheckoutPage() {
           gender,
         })),
         ...(voucherQuote ? { voucherCode: voucherQuote.voucherCode } : {}),
-        pointsToUse: 0,
+        pointsToUse: usePoints && checkoutQuote?.canRedeem ? checkoutQuote.pointsDiscountAmount : 0,
         buyer: {
           ...(!user ? { name: attendees[0]?.fullName ?? '' } : {}),
           email,
@@ -597,9 +621,58 @@ export function CheckoutPage() {
               </div>
             )}
 
+            {!order && (
+              <div className="grid gap-1.5 border-b border-line py-[13px]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-ink">Poin</span>
+                  {checkoutQuote?.canRedeem ? (
+                    <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-brand-navy">
+                      <input
+                        type="checkbox"
+                        checked={usePoints}
+                        onChange={(e) => setUsePoints(e.target.checked)}
+                        className="h-4 w-4 accent-[var(--brand-deep)]"
+                      />
+                      Gunakan poin
+                    </label>
+                  ) : (
+                    <span className="text-[11px] font-medium text-subtle">Poin tidak dapat ditukarkan</span>
+                  )}
+                </div>
+                {checkoutQuote?.canRedeem ? (
+                  <p className="m-0 text-[11px] leading-[1.45] text-subtle">
+                    Saldo: {rupiah.format(checkoutQuote.pointBalance)} · Maks pakai:{' '}
+                    {rupiah.format(checkoutQuote.maxPointsAllowed)}
+                  </p>
+                ) : (
+                  checkoutQuote?.cannotRedeemReason && (
+                    <p className="m-0 text-[11px] leading-[1.45] text-subtle" role="note">
+                      {checkoutQuote.cannotRedeemReason}
+                    </p>
+                  )
+                )}
+              </div>
+            )}
+
+            {!order && checkoutQuote && checkoutQuote.pointsDiscountAmount > 0 && (
+              <div className="flex items-baseline justify-between gap-3 text-xs text-[#147d52]">
+                <span>Potongan poin</span>
+                <strong>-{rupiah.format(checkoutQuote.pointsDiscountAmount)}</strong>
+              </div>
+            )}
+
+            {!order && checkoutQuote && checkoutQuote.estimatedPointsEarned > 0 && (
+              <div className="flex items-baseline justify-between gap-3 text-xs text-subtle">
+                <span>Estimasi poin didapat</span>
+                <strong className="text-brand-navy">+{rupiah.format(checkoutQuote.estimatedPointsEarned)}</strong>
+              </div>
+            )}
+
             <div className="flex items-baseline justify-between gap-3 border-t border-line pt-[14px] text-[13px] font-bold text-ink">
               <span>Total pembayaran</span>
-              <strong className="text-right text-base">{rupiah.format(order?.totalAmount ?? previewTotal)}</strong>
+              <strong className="text-right text-base">
+                {rupiah.format(order?.totalAmount ?? checkoutQuote?.totalAmount ?? previewTotal)}
+              </strong>
             </div>
 
             {order ? (
