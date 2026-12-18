@@ -48,7 +48,7 @@ export const eoButtonDanger = wsButtonDanger
 export const eoDangerTextButtonClass =
   'inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center border-0 bg-transparent px-0 text-xs font-semibold text-[#a63d42] hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[rgba(11,98,168,0.24)] disabled:cursor-not-allowed disabled:opacity-55'
 export const eoTextLinkClass =
-  'inline-flex min-h-11 cursor-pointer items-center rounded-[7px] px-2 text-xs font-semibold whitespace-nowrap text-brand-deep no-underline hover:bg-brand-light focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[rgba(11,98,168,0.24)]'
+  'inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-[7px] px-2 text-xs font-semibold whitespace-nowrap text-brand-deep no-underline hover:bg-brand-light focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[rgba(11,98,168,0.24)]'
 
 export const eoFormGridClass =
   'grid grid-cols-2 gap-x-4 gap-y-[14px] [@media(max-width:680px)]:grid-cols-1'
