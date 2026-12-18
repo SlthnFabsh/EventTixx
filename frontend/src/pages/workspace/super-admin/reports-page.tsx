@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate } from 'react-router-dom'
+import { WorkspaceSelect, type WorkspaceSelectOption } from '../../../components/workspace-select'
 import { StatusPill } from '../../../components/workspace-ui'
 import { useAuth } from '../../../features/auth/auth-hook'
 import { hasPermission } from '../../../features/auth/auth-session'
@@ -79,6 +80,10 @@ export function SuperAdminReportsPage() {
 
   const report = reportQuery.data
   const eventOptions = eventsQuery.data?.items ?? []
+  const eventSelectOptions: WorkspaceSelectOption[] = [
+    { value: '', label: 'Semua event' },
+    ...eventOptions.map((event) => ({ value: event.id, label: event.title })),
+  ]
   const hasFilters = Boolean(
     from || to || eventId || applied.from || applied.to || applied.eventId,
   )
@@ -217,21 +222,16 @@ export function SuperAdminReportsPage() {
                 className={eoFormInputClass}
               />
             </label>
-            <label className={`${eoFormLabelClass} ${eoFieldWideClass}`}>
-              Event
-              <select
+            <div className={`${eoFormLabelClass} ${eoFieldWideClass}`}>
+              <span>Event</span>
+              <WorkspaceSelect
                 value={eventId}
-                onChange={(event) => setEventId(event.target.value)}
-                className={eoFormInputClass}
-              >
-                <option value="">Semua event</option>
-                {eventOptions.map((event) => (
-                  <option key={event.id} value={event.id}>
-                    {event.title}
-                  </option>
-                ))}
-              </select>
-            </label>
+                options={eventSelectOptions}
+                onChange={setEventId}
+                ariaLabel="Filter event laporan"
+                className="w-full"
+              />
+            </div>
           </div>
 
           {eventsQuery.loading && (
