@@ -298,7 +298,7 @@ const createOrderTransaction = async (actor, input, orderCode, accessToken) => p
             data: {
                 actorId: member.id,
                 action: 'POINTS_REDEEMED',
-                entityType: 'order',
+                entity: 'order',
                 entityId: order.id,
                 metadata: {
                     orderCode: order.orderCode,
@@ -388,7 +388,7 @@ export const releaseOrderResources = async (tx, order) => {
             data: {
                 actorId: order.userId,
                 action: 'POINTS_RELEASED',
-                entityType: 'order',
+                entity: 'order',
                 entityId: order.id,
                 metadata: {
                     orderCode: order.orderCode,
@@ -497,7 +497,7 @@ export const completeOrderPayment = async (tx, order) => {
         data: {
             actorId: order.userId,
             action: 'POINTS_EARNED',
-            entityType: 'order',
+            entity: 'order',
             entityId: order.id,
             metadata: {
                 orderCode: order.orderCode,
@@ -555,7 +555,7 @@ export const quoteCheckout = async (actor, input) => {
     }
     const categoryIds = input.items.map((item) => item.ticketCategoryId);
     const categories = await prisma.ticketCategory.findMany({
-        where: { id: { in: categoryIds }, eventId: input.eventId, deletedAt: null },
+        where: { id: { in: categoryIds }, eventId: input.eventId, isActive: true },
         select: { id: true, price: true },
     });
     const categoryMap = new Map(categories.map((c) => [c.id, c]));

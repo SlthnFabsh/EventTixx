@@ -572,7 +572,7 @@ export const adminService = {
                     note: true,
                     createdAt: true,
                     order: { select: { id: true, orderCode: true } },
-                    user: { select: { id: true, fullName: true, email: true } },
+                    user: { select: { id: true, name: true, email: true } },
                 },
             }),
         ]);

@@ -104,18 +104,10 @@ export const memberOrderSchema = z.object({
 }).superRefine(validateAttendeeQuantities);
 
 export const quoteOrderSchema = z.object({
-    eventId: z.string().cuid(),
-    items: z
-        .array(
-            z.object({
-                ticketCategoryId: z.string().cuid(),
-                quantity: z.number().int().min(1).max(20),
-            })
-        )
-        .min(1)
-        .max(20),
-    voucherCode: z.string().trim().min(2).max(50).optional().or(z.literal('')),
-    pointsToUse: z.number().int().min(0).default(0),
+    eventId: z.string().uuid(),
+    items: orderItemsSchema,
+    voucherCode: z.string().trim().min(1).max(64).optional().or(z.literal('')),
+    pointsToUse: z.number().int().min(0).max(1_000_000_000).default(0),
 });
 
 export const guestOrderSchema = z.object({
