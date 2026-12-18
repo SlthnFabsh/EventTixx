@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { getErrorMessage } from '../../../api/client'
 import { ArrowRightIcon } from '../../../components/icons'
+import { WorkspaceSelect, type WorkspaceSelectOption } from '../../../components/workspace-select'
 import { useAuth } from '../../../features/auth/auth-hook'
 import { hasPermission } from '../../../features/auth/auth-session'
 import type { CheckoutPricing, CommissionRule } from '../../../features/workspace/types'
@@ -58,6 +59,11 @@ const statsGridClass =
   'grid grid-cols-4 gap-3 [@media(max-width:1024px)]:grid-cols-2 [@media(max-width:680px)]:grid-cols-1'
 const checkboxClass = 'h-4 w-4 accent-[#2877a8]'
 const checkboxLabelClass = 'flex min-h-11 items-center gap-2 text-xs font-normal text-secondary'
+const taxBasisOptions: WorkspaceSelectOption[] = [
+  { value: 'TICKET_SUBTOTAL', label: 'Subtotal tiket' },
+  { value: 'AFTER_DISCOUNT', label: 'Setelah diskon' },
+  { value: 'AFTER_SERVICE_FEE', label: 'Setelah biaya layanan' },
+]
 
 type PricingForm = {
   serviceFee: string
@@ -293,18 +299,16 @@ export function SuperAdminPlatformFeePage() {
                   className={eoFormInputClass}
                 />
               </label>
-              <label className={eoFormLabelClass}>
-                Dasar perhitungan pajak
-                <select
+              <div className={eoFormLabelClass}>
+                <span>Dasar perhitungan pajak</span>
+                <WorkspaceSelect
                   value={pricingForm.taxBasis}
-                  onChange={(event) => changePricing({ taxBasis: event.target.value })}
-                  className={eoFormInputClass}
-                >
-                  <option value="TICKET_SUBTOTAL">Subtotal tiket</option>
-                  <option value="AFTER_DISCOUNT">Setelah diskon</option>
-                  <option value="AFTER_SERVICE_FEE">Setelah biaya layanan</option>
-                </select>
-              </label>
+                  options={taxBasisOptions}
+                  onChange={(nextTaxBasis) => changePricing({ taxBasis: nextTaxBasis })}
+                  ariaLabel="Dasar perhitungan pajak"
+                  className="w-full"
+                />
+              </div>
               <label className={eoFormLabelClass}>
                 Nominal perlindungan (Rp)
                 <input
