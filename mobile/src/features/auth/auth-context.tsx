@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 
-import { getErrorMessage, setUnauthorizedHandler } from '@/lib/api';
+import { getErrorMessage, isNetworkError, setUnauthorizedHandler } from '@/lib/api';
 import {
   clearSessionTokens,
   loadSessionTokens,
@@ -125,10 +125,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } catch (error) {
         return {
           ok: false,
-          message: getErrorMessage(
-            error,
-            'Login gagal. Periksa email dan password.',
-          ),
+          message: isNetworkError(error)
+            ? 'Tidak dapat terhubung ke server. Periksa koneksi internet lalu coba lagi.'
+            : getErrorMessage(error, 'Login gagal. Periksa email dan password.'),
         };
       }
     },
