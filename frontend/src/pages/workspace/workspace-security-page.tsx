@@ -1,18 +1,18 @@
-import { WorkspaceHeading, WorkspacePage } from '../../components/workspace-ui'
 import { useAuth } from '../../features/auth/auth-hook'
 import { PasswordSettings } from '../../features/auth/password-settings'
+import { eoPageClass } from './event-organizer/ui'
+import { OrganizerPageHeader } from './event-organizer/ui-components'
 
 export function WorkspaceSecurityPage() {
   const { updateUser } = useAuth()
 
   return (
-    <WorkspacePage>
-      <WorkspaceHeading
-        eyebrow="KEAMANAN AKUN"
+    <div className={eoPageClass}>
+      <OrganizerPageHeader
         title="Keamanan"
         description="Perbarui password akun untuk menjaga akses ke dashboard organizer."
       />
-      <PasswordSettings onUserUpdated={updateUser} />
-    </WorkspacePage>
+      <PasswordSettings onUserUpdated={updateUser} variant="workspace" />
+    </div>
   )
 }
