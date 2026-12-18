@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { getErrorMessage } from '../../api/client'
+import { ArrowRightIcon } from '../../components/icons'
 import { WorkspacePagination } from '../../components/workspace-pagination'
 import { WorkspaceSelect, type WorkspaceSelectOption } from '../../components/workspace-select'
 import { StatusPill } from '../../components/workspace-ui'
@@ -226,6 +227,7 @@ export function AdminEventsPage() {
         action={
           <Link to="/workspace/admin/organizers" className={pageActionClass}>
             Verifikasi organizer
+            <ArrowRightIcon />
           </Link>
         }
       />

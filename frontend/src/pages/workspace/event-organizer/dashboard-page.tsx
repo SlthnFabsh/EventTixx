@@ -1,4 +1,5 @@
 import { Link, Navigate } from 'react-router-dom'
+import { ArrowRightIcon, PlusIcon } from '../../../components/icons'
 import { StatusPill } from '../../../components/workspace-ui'
 import { useAuth } from '../../../features/auth/auth-hook'
 import { hasPermission } from '../../../features/auth/auth-session'
@@ -95,6 +96,7 @@ export function EventOrganizerDashboardPage() {
         description="Ringkasan event, penjualan, keuangan, dan pencairan organizer."
         action={
           <Link to="/workspace/my-events?create=1" className={createButtonClass}>
+            <PlusIcon />
             Buat event
           </Link>
         }
@@ -152,7 +154,10 @@ export function EventOrganizerDashboardPage() {
                   <h2 className={eoPanelTitleClass}>Ringkasan penjualan</h2>
                   <p className={eoPanelDescClass}>Komposisi pendapatan dari seluruh event organizer.</p>
                 </div>
-                <Link to="/workspace/sales-reports" className={eoTextLinkClass}>Lihat laporan</Link>
+                <Link to="/workspace/sales-reports" className={eoTextLinkClass}>
+                  Lihat laporan
+                  <ArrowRightIcon />
+                </Link>
               </div>
               <div className={salesBodyClass}>
                 <div className={donutClass} aria-label={`Pendapatan bersih ${formatCurrency(netRevenue)}`}>
@@ -208,7 +213,10 @@ export function EventOrganizerDashboardPage() {
                 <h2 className={eoPanelTitleClass}>Event terbaru</h2>
                 <p className={eoPanelDescClass}>Status dan jadwal seluruh event milik organizer.</p>
               </div>
-              <Link to="/workspace/my-events" className={eoTextLinkClass}>Kelola event</Link>
+              <Link to="/workspace/my-events" className={eoTextLinkClass}>
+                Kelola event
+                <ArrowRightIcon />
+              </Link>
             </div>
             {recentEvents.length > 0 ? (
               <div className={eventGridClass}>
@@ -240,7 +248,10 @@ export function EventOrganizerDashboardPage() {
                   <h2 className={eoPanelTitleClass}>Pencairan terbaru</h2>
                   <p className={eoPanelDescClass}>Riwayat pengajuan dana organizer.</p>
                 </div>
-                <Link to="/workspace/settlement" className={eoTextLinkClass}>Lihat settlement</Link>
+                <Link to="/workspace/settlement" className={eoTextLinkClass}>
+                  Lihat settlement
+                  <ArrowRightIcon />
+                </Link>
               </div>
               <div className={payoutListClass}>
                 {payouts.slice(0, 4).map((payout) => (
