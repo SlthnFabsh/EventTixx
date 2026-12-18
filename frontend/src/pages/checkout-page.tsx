@@ -207,7 +207,7 @@ export function CheckoutPage() {
       eventId: event.id,
       items: [{ ticketCategoryId: selectedCategory.id, quantity }],
       voucherCode: voucherQuote?.voucherCode || undefined,
-      pointsToUse: usePoints ? Number.MAX_SAFE_INTEGER : 0,
+      pointsToUse: usePoints ? 1_000_000_000 : 0,
     })
       .then((quote) => {
         if (active) setCheckoutQuote(quote)

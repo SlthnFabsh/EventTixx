@@ -303,7 +303,7 @@ export const refundsService = {
                     data: {
                         actorId: actor.id,
                         action: 'POINTS_REFUND_RETURNED',
-                        entityType: 'order',
+                        entity: 'order',
                         entityId: order.id,
                         metadata: {
                             orderCode: order.orderCode,
@@ -346,7 +346,7 @@ export const refundsService = {
                     data: {
                         actorId: actor.id,
                         action: 'POINTS_EARNED_REVERSAL',
-                        entityType: 'order',
+                        entity: 'order',
                         entityId: order.id,
                         metadata: {
                             orderCode: order.orderCode,
