@@ -1,38 +1,40 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate } from 'react-router-dom'
 import { getErrorMessage } from '../../api/client'
-import { DataState, Notice, StatusPill, WorkspaceHeading, WorkspacePage } from '../../components/workspace-ui'
+import { StatusPill } from '../../components/workspace-ui'
 import { useAuth } from '../../features/auth/auth-hook'
 import { hasPermission } from '../../features/auth/auth-session'
 import type { OrganizerDetail } from '../../features/workspace/types'
 import { useApiQuery } from '../../features/workspace/use-api-query'
 import { formatDate, patchData } from '../../features/workspace/workspace-api'
-
-const panelClass =
-  'min-w-0 scroll-mt-[126px] rounded-[8px] border border-line bg-white p-[22px] shadow-[0_1px_3px_rgba(0,0,0,0.03)] [@media(max-width:680px)]:p-4'
-const sectionHeadingClass = 'mb-[18px]'
-const sectionTitleClass = 'my-1 text-[17px] font-semibold tracking-[-0.01em] text-brand-navy'
-const sectionTextClass = 'm-0 text-[13px] font-normal leading-[1.5] text-subtle'
-const formGridClass =
-  'mx-0 mt-0 mb-5 grid grid-cols-3 gap-[13px] rounded-[8px] bg-[#f6f8fb] p-4 [@media(max-width:680px)]:grid-cols-1 [@media(max-width:680px)]:p-3'
-const formLabelClass = 'text-[11px] font-bold'
-const formInputClass =
-  'mt-[6px] min-h-[42px] w-full rounded-[6px] border border-[#dce4ee] bg-white px-[11px] py-[9px] text-xs text-primary focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[rgba(11,98,168,0.24)]'
-const fieldWideClass = 'col-span-2 [@media(max-width:680px)]:col-auto'
-const primaryButtonClass =
-  'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[7px] border border-[#2877a8] bg-[#2877a8] px-[14px] text-xs font-[650] text-white no-underline transition-[background-color,border-color,color] duration-150 hover:border-[#1f658f] hover:bg-[#1f658f] hover:brightness-[0.96] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[rgba(11,98,168,0.24)] disabled:cursor-not-allowed disabled:opacity-55'
-const alertBaseClass = 'm-0 rounded-[6px] px-[14px] py-3 text-xs'
-const alertWarningClass = `${alertBaseClass} border border-[#f0dfb8] bg-[#fff8e8] text-[#8d5c08]`
-const alertErrorClass = `${alertBaseClass} border border-[#f1caca] bg-[#fff3f3] text-[#9c3438]`
-const alertSuccessClass = `${alertBaseClass} border border-[#cce8d8] bg-[#effaf4] text-[#236942]`
-const hintClass =
-  'm-0 rounded-[6px] bg-[#edf5fd] px-[14px] py-3 text-xs leading-[1.5] text-[#345b7e]'
-const metricsCompactClass =
-  'grid grid-cols-2 gap-[14px] [@media(max-width:680px)]:grid-cols-1'
-const metricClass =
-  'grid min-h-24 content-center gap-[6px] rounded-[8px] border border-line bg-white p-[16px_18px] shadow-[0_1px_3px_rgba(0,0,0,0.03)] [@media(max-width:680px)]:min-h-20'
-const metricLabelClass = 'text-[11px] font-[450] text-subtle'
-const metricValueClass = 'text-[22px] font-semibold tracking-[-0.02em] text-brand-navy'
+import {
+  eoAlertErrorClass,
+  eoAlertSuccessClass,
+  eoAlertWarningClass,
+  eoButtonPrimary,
+  eoFieldWideClass,
+  eoFormFooterClass,
+  eoFormGridClass,
+  eoFormHintClass,
+  eoFormInputClass,
+  eoFormLabelClass,
+  eoFormTextareaClass,
+  eoHintClass,
+  eoMetricClass,
+  eoMetricsTwoClass,
+  eoPageClass,
+  eoPanelBodyClass,
+  eoPanelClass,
+  eoPanelDescClass,
+  eoPanelHeadClass,
+  eoPanelTitleClass,
+} from './event-organizer/ui'
+import {
+  OrganizerEmptyState,
+  OrganizerErrorState,
+  OrganizerPageHeader,
+  OrganizerPanelLoading,
+} from './event-organizer/ui-components'
 
 function OrganizerProfileForm({
   organizer,
@@ -81,9 +83,9 @@ function OrganizerProfileForm({
   }
 
   return (
-    <>
-      <form className={formGridClass} onSubmit={saveProfile}>
-        <label className={formLabelClass}>
+    <form className="grid gap-4" onSubmit={saveProfile}>
+      <div className={eoFormGridClass}>
+        <label className={eoFormLabelClass}>
           Nama perusahaan / organisasi
           <input
             value={name}
@@ -92,10 +94,10 @@ function OrganizerProfileForm({
             maxLength={150}
             disabled={!canEdit}
             required
-            className={formInputClass}
+            className={eoFormInputClass}
           />
         </label>
-        <label className={formLabelClass}>
+        <label className={eoFormLabelClass}>
           Email kontak
           <input
             type="email"
@@ -103,10 +105,10 @@ function OrganizerProfileForm({
             onChange={(event) => setContactEmail(event.target.value)}
             disabled={!canEdit}
             required
-            className={formInputClass}
+            className={eoFormInputClass}
           />
         </label>
-        <label className={formLabelClass}>
+        <label className={eoFormLabelClass}>
           Telepon kontak
           <input
             value={contactPhone}
@@ -115,10 +117,10 @@ function OrganizerProfileForm({
             pattern="[0-9+]{8,20}"
             title="Masukkan 8 sampai 20 angka atau tanda +."
             disabled={!canEdit}
-            className={formInputClass}
+            className={eoFormInputClass}
           />
         </label>
-        <label className={formLabelClass}>
+        <label className={eoFormLabelClass}>
           URL logo
           <input
             type="url"
@@ -126,10 +128,10 @@ function OrganizerProfileForm({
             onChange={(event) => setLogoUrl(event.target.value)}
             placeholder="https://..."
             disabled={!canEdit}
-            className={formInputClass}
+            className={eoFormInputClass}
           />
         </label>
-        <label className={`${formLabelClass} ${fieldWideClass}`}>
+        <label className={`${eoFormLabelClass} ${eoFieldWideClass}`}>
           Deskripsi
           <textarea
             value={description}
@@ -137,19 +139,23 @@ function OrganizerProfileForm({
             maxLength={2000}
             rows={3}
             disabled={!canEdit}
-            className={`${formInputClass} resize-y`}
+            className={eoFormTextareaClass}
           />
         </label>
-        {canEdit && (
-          <button className={primaryButtonClass} type="submit" disabled={saving}>
+      </div>
+
+      {actionError && <div className={eoAlertErrorClass} role="alert">{actionError}</div>}
+      {notice && <div className={eoAlertSuccessClass} role="status">{notice}</div>}
+
+      {canEdit && (
+        <div className={eoFormFooterClass}>
+          <p className={eoFormHintClass}>Perubahan hanya mencakup data yang Anda ubah.</p>
+          <button className={eoButtonPrimary} type="submit" disabled={saving}>
             {saving ? 'Menyimpan...' : 'Simpan profil'}
           </button>
-        )}
-      </form>
-
-      <Notice message={actionError} tone="error" />
-      <Notice message={notice} />
-    </>
+        </div>
+      )}
+    </form>
   )
 }
 
@@ -162,46 +168,61 @@ export function OrganizerProfilePage() {
   }
 
   const canEdit = user?.organizer?.memberRole === 'OWNER' || user?.organizer?.memberRole === 'MANAGER'
+  const initialLoading = loading && !data
+  const initialError = error && !data
 
   return (
-    <WorkspacePage>
-      <WorkspaceHeading
-        eyebrow="IDENTITAS ORGANIZER"
+    <div className={eoPageClass}>
+      <OrganizerPageHeader
         title="Profil organizer"
         description="Data ini tampil pada halaman event dan dipakai admin untuk verifikasi."
       />
 
-      <DataState loading={loading} error={error} empty={!data}>
-        {data && (
-          <>
-            <section className={panelClass}>
-              <div className={sectionHeadingClass}>
-                <div>
-                  <span>STATUS AKUN</span>
-                  <h2 className={sectionTitleClass}>{data.name}</h2>
-                  <p className={sectionTextClass}>Slug publik: {data.slug}</p>
-                </div>
-                <StatusPill status={data.status} />
-              </div>
+      {initialLoading ? (
+        <section className={eoPanelClass}>
+          <OrganizerPanelLoading message="Memuat profil organizer..." />
+        </section>
+      ) : initialError ? (
+        <OrganizerErrorState message={error} onRetry={reload} />
+      ) : !data ? (
+        <section className={eoPanelClass}>
+          <OrganizerEmptyState
+            title="Profil organizer belum tersedia"
+            description="Data organizer tidak ditemukan untuk akun ini."
+          />
+        </section>
+      ) : (
+        <>
+          {error && <OrganizerErrorState message={error} onRetry={reload} />}
 
+          <section className={eoPanelClass}>
+            <div className={eoPanelHeadClass}>
+              <div>
+                <h2 className={eoPanelTitleClass}>{data.name}</h2>
+                <p className={eoPanelDescClass}>Slug publik: {data.slug}</p>
+              </div>
+              <StatusPill status={data.status} className="self-start" />
+            </div>
+
+            <div className={eoPanelBodyClass}>
               {data.status === 'PENDING' && (
-                <div className={alertWarningClass} role="status">
+                <div className={eoAlertWarningClass} role="status">
                   Menunggu verifikasi admin. Event belum dapat dibuat sebelum organizer disetujui.
                 </div>
               )}
               {data.status === 'SUSPENDED' && (
-                <div className={alertErrorClass} role="status">
+                <div className={eoAlertErrorClass} role="status">
                   Akun organizer ditangguhkan. Hubungi admin untuk mengaktifkan kembali.
                 </div>
               )}
               {data.status === 'VERIFIED' && (
-                <div className={alertSuccessClass} role="status">
+                <div className={eoAlertSuccessClass} role="status">
                   Terverifikasi{data.verifiedAt ? ` pada ${formatDate(data.verifiedAt)}` : ''}.
                 </div>
               )}
 
               {!canEdit && (
-                <p className={hintClass}>
+                <p className={eoHintClass}>
                   Hanya owner dan manager organizer yang dapat mengubah profil ini.
                 </p>
               )}
@@ -215,23 +236,23 @@ export function OrganizerProfilePage() {
                   void syncProfile().catch(() => undefined)
                 }}
               />
-            </section>
+            </div>
+          </section>
 
-            <section className={metricsCompactClass}>
-              <article className={metricClass}>
-                <span className={metricLabelClass}>Anggota</span>
-                <strong className={metricValueClass}>{data.members?.length ?? 0}</strong>
-                <small className={metricLabelClass}>Termasuk owner</small>
-              </article>
-              <article className={metricClass}>
-                <span className={metricLabelClass}>Rekening</span>
-                <strong className={metricValueClass}>{data.bankAccounts?.length ?? 0}</strong>
-                <small className={metricLabelClass}>Dipakai untuk pencairan</small>
-              </article>
-            </section>
-          </>
-        )}
-      </DataState>
-    </WorkspacePage>
+          <section className={eoMetricsTwoClass} aria-label="Ringkasan organizer">
+            <article className={eoMetricClass}>
+              <span>Anggota</span>
+              <strong>{data.members?.length ?? 0}</strong>
+              <small>Termasuk owner</small>
+            </article>
+            <article className={eoMetricClass}>
+              <span>Rekening</span>
+              <strong>{data.bankAccounts?.length ?? 0}</strong>
+              <small>Dipakai untuk pencairan</small>
+            </article>
+          </section>
+        </>
+      )}
+    </div>
   )
 }
