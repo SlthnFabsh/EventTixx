@@ -1,28 +1,48 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate } from 'react-router-dom'
-import { DataState, DetailGrid, DetailItem, StatusPill, WorkspaceHeading, WorkspacePage } from '../../../components/workspace-ui'
+import { StatusPill } from '../../../components/workspace-ui'
 import { useAuth } from '../../../features/auth/auth-hook'
 import { hasPermission } from '../../../features/auth/auth-session'
 import type { AdminEvent, AdminReport, PageResult } from '../../../features/workspace/types'
 import { useApiQuery } from '../../../features/workspace/use-api-query'
 import { formatCurrency, formatDateOnly } from '../../../features/workspace/workspace-api'
 import {
-  downloadCsv,
-  SaCard,
-  SaCardHead,
-  SaField,
-  SaFilters,
-  SaStatCard,
-  SaTrendChart,
-  saButtonPrimary,
-  saButtonQuiet,
-  saCellStrongClass,
-  saFieldGrowClass,
-  saFilterActionsClass,
-  saTableClass,
-  saTableWrapClass,
-  type SaTrendPoint,
-} from './shared'
+  OrganizerDetailGrid,
+  OrganizerDetailItem,
+  OrganizerEmptyState,
+  OrganizerErrorState,
+  OrganizerPageHeader,
+  OrganizerPanelLoading,
+} from '../event-organizer/ui-components'
+import {
+  eoButtonPrimary,
+  eoButtonSecondary,
+  eoCardClass,
+  eoCardListClass,
+  eoCardMetaClass,
+  eoCardTitleClass,
+  eoCellStrongClass,
+  eoFieldWideClass,
+  eoFormActionsClass,
+  eoFormGridClass,
+  eoFormHintClass,
+  eoFormInputClass,
+  eoFormLabelClass,
+  eoMetricClass,
+  eoPageClass,
+  eoPanelBodyClass,
+  eoPanelClass,
+  eoPanelDescClass,
+  eoPanelHeadClass,
+  eoPanelTitleClass,
+  eoTableClass,
+  eoTableWrapClass,
+} from '../event-organizer/ui'
+import {
+  financeErrorWrapClass,
+  financePagePrimaryActionClass,
+} from './finance-ui'
+import { downloadCsv, SaTrendChart, type SaTrendPoint } from './shared'
 
 const formatChartDay = (value: string) =>
   new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short' }).format(
@@ -30,7 +50,13 @@ const formatChartDay = (value: string) =>
   )
 
 const statsGridClass =
-  'grid grid-cols-4 gap-[14px] [@media(max-width:1100px)]:grid-cols-2 [@media(max-width:680px)]:grid-cols-1'
+  'grid grid-cols-4 gap-3 [@media(max-width:1024px)]:grid-cols-2 [@media(max-width:680px)]:grid-cols-1'
+const summaryGridClass =
+  'grid grid-cols-2 items-start gap-3 [@media(max-width:1100px)]:grid-cols-1'
+const cardMetricsClass =
+  'm-0 grid grid-cols-2 gap-x-3 gap-y-[10px] [@media(max-width:400px)]:grid-cols-1'
+const cardMetricLabelClass = 'text-[10px] font-medium text-subtle'
+const cardMetricValueClass = 'm-0 mt-[2px] text-xs font-semibold text-brand-navy'
 
 export function SuperAdminReportsPage() {
   const { user } = useAuth()
@@ -53,6 +79,9 @@ export function SuperAdminReportsPage() {
 
   const report = reportQuery.data
   const eventOptions = eventsQuery.data?.items ?? []
+  const hasFilters = Boolean(
+    from || to || eventId || applied.from || applied.to || applied.eventId,
+  )
 
   const applyFilters = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -143,15 +172,14 @@ export function SuperAdminReportsPage() {
   }
 
   return (
-    <WorkspacePage>
-      <WorkspaceHeading
-        eyebrow="LAPORAN"
+    <div className={eoPageClass}>
+      <OrganizerPageHeader
         title="Reports"
         description="Laporan penjualan dan keuangan seluruh event, lengkap dengan komisi, biaya layanan, refund, dan settlement."
-        aside={
+        action={
           <button
             type="button"
-            className={saButtonPrimary}
+            className={financePagePrimaryActionClass}
             onClick={exportReport}
             disabled={!report}
           >
@@ -160,132 +188,240 @@ export function SuperAdminReportsPage() {
         }
       />
 
-      <SaCard>
-        <SaCardHead
-          title="Filter laporan"
-          description="Pilih periode dan event. Kosongkan filter untuk melihat seluruh data."
-        />
-        <SaFilters
-          onSubmit={applyFilters}
-          label="Filter laporan penjualan"
-        >
-          <SaField label="Dari tanggal">
-            <input type="date" value={from} onChange={(event) => setFrom(event.target.value)} />
-          </SaField>
-          <SaField label="Sampai tanggal">
-            <input type="date" value={to} onChange={(event) => setTo(event.target.value)} />
-          </SaField>
-          <SaField label="Event" className={saFieldGrowClass}>
-            <select value={eventId} onChange={(event) => setEventId(event.target.value)}>
-              <option value="">Semua event</option>
-              {eventOptions.map((event) => (
-                <option key={event.id} value={event.id}>
-                  {event.title}
-                </option>
-              ))}
-            </select>
-          </SaField>
-          <div className={saFilterActionsClass}>
-            <button type="submit" className={saButtonPrimary} disabled={reportQuery.loading}>
+      <section className={eoPanelClass}>
+        <div className={eoPanelHeadClass}>
+          <div>
+            <h2 className={eoPanelTitleClass}>Filter laporan</h2>
+            <p className={eoPanelDescClass}>
+              Pilih periode dan event. Kosongkan filter untuk melihat seluruh data.
+            </p>
+          </div>
+        </div>
+        <form className={eoPanelBodyClass} onSubmit={applyFilters}>
+          <div className={eoFormGridClass}>
+            <label className={eoFormLabelClass}>
+              Dari tanggal
+              <input
+                type="date"
+                value={from}
+                onChange={(event) => setFrom(event.target.value)}
+                className={eoFormInputClass}
+              />
+            </label>
+            <label className={eoFormLabelClass}>
+              Sampai tanggal
+              <input
+                type="date"
+                value={to}
+                onChange={(event) => setTo(event.target.value)}
+                className={eoFormInputClass}
+              />
+            </label>
+            <label className={`${eoFormLabelClass} ${eoFieldWideClass}`}>
+              Event
+              <select
+                value={eventId}
+                onChange={(event) => setEventId(event.target.value)}
+                className={eoFormInputClass}
+              >
+                <option value="">Semua event</option>
+                {eventOptions.map((event) => (
+                  <option key={event.id} value={event.id}>
+                    {event.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          {eventsQuery.loading && (
+            <p className={eoFormHintClass}>Memuat daftar event...</p>
+          )}
+          {!eventsQuery.loading && eventsQuery.error && (
+            <p className={eoFormHintClass}>
+              Daftar event gagal dimuat: {eventsQuery.error}
+            </p>
+          )}
+
+          <div className={eoFormActionsClass}>
+            <button type="submit" className={eoButtonPrimary} disabled={reportQuery.loading}>
               Terapkan
             </button>
-            {(applied.from || applied.to || applied.eventId) && (
-              <button type="button" className={saButtonQuiet} onClick={resetFilters}>
+            {hasFilters && (
+              <button type="button" className={eoButtonSecondary} onClick={resetFilters}>
                 Reset
               </button>
             )}
           </div>
-        </SaFilters>
-      </SaCard>
+        </form>
+      </section>
 
-      <DataState loading={reportQuery.loading} error={reportQuery.error} empty={!report}>
-        {report && (
-          <>
-            <div className={statsGridClass}>
-              <SaStatCard
-                label="Pendapatan Kotor"
-                value={formatCurrency(report.summary.grossRevenue)}
-                hint={`${report.summary.paidOrders.toLocaleString('id-ID')} order lunas`}
-                tone="green"
-              />
-              <SaStatCard
-                label="Tiket Terjual"
-                value={report.summary.ticketsSold.toLocaleString('id-ID')}
-                hint="Dari order berstatus lunas"
-                tone="blue"
-              />
-              <SaStatCard
-                label="Pendapatan Platform"
-                value={formatCurrency(report.summary.platformRevenue)}
-                hint="Komisi platform dan biaya layanan"
-                tone="blue"
-              />
-              <SaStatCard
-                label="Bagian Organizer"
-                value={formatCurrency(report.summary.organizerNetAmount)}
-                hint="Setelah komisi dan biaya gateway"
-                tone="amber"
-              />
+      {reportQuery.loading && (
+        <section className={eoPanelClass}>
+          <OrganizerPanelLoading message="Memuat laporan penjualan..." />
+        </section>
+      )}
+
+      {!reportQuery.loading && reportQuery.error && (
+        <section className={eoPanelClass}>
+          <div className={financeErrorWrapClass}>
+            <OrganizerErrorState message={reportQuery.error} onRetry={reportQuery.reload} />
+          </div>
+        </section>
+      )}
+
+      {!reportQuery.loading && !reportQuery.error && !report && (
+        <section className={eoPanelClass}>
+          <OrganizerEmptyState
+            title="Laporan belum tersedia"
+            description="Data laporan penjualan belum dapat dimuat."
+          />
+        </section>
+      )}
+
+      {!reportQuery.loading && !reportQuery.error && report && (
+        <>
+          <div className={statsGridClass}>
+            <article className={eoMetricClass}>
+              <span>Pendapatan Kotor</span>
+              <strong>{formatCurrency(report.summary.grossRevenue)}</strong>
+              <small>{report.summary.paidOrders.toLocaleString('id-ID')} order lunas</small>
+            </article>
+            <article className={eoMetricClass}>
+              <span>Tiket Terjual</span>
+              <strong>{report.summary.ticketsSold.toLocaleString('id-ID')}</strong>
+              <small>Dari order berstatus lunas</small>
+            </article>
+            <article className={eoMetricClass}>
+              <span>Pendapatan Platform</span>
+              <strong>{formatCurrency(report.summary.platformRevenue)}</strong>
+              <small>Komisi platform dan biaya layanan</small>
+            </article>
+            <article className={eoMetricClass}>
+              <span>Bagian Organizer</span>
+              <strong>{formatCurrency(report.summary.organizerNetAmount)}</strong>
+              <small>Setelah komisi dan biaya gateway</small>
+            </article>
+          </div>
+
+          <section className={eoPanelClass}>
+            <div className={eoPanelHeadClass}>
+              <div>
+                <h2 className={eoPanelTitleClass}>Tren penjualan harian</h2>
+                <p className={eoPanelDescClass}>
+                  Pendapatan kotor dari order lunas pada periode terpilih.
+                </p>
+              </div>
+            </div>
+            <SaTrendChart
+              points={chartPoints}
+              ariaLabel="Grafik pendapatan kotor harian"
+              formatValue={formatCurrency}
+              emptyText="Belum ada penjualan pada periode ini."
+            />
+          </section>
+
+          <div className={summaryGridClass}>
+            <section className={eoPanelClass}>
+              <div className={eoPanelHeadClass}>
+                <div>
+                  <h2 className={eoPanelTitleClass}>Rincian pendapatan</h2>
+                  <p className={eoPanelDescClass}>Komposisi nilai transaksi lunas.</p>
+                </div>
+              </div>
+              <div className={eoPanelBodyClass}>
+                <OrganizerDetailGrid>
+                  <OrganizerDetailItem label="Subtotal tiket">
+                    {formatCurrency(report.summary.subtotal)}
+                  </OrganizerDetailItem>
+                  <OrganizerDetailItem label="Diskon">
+                    {formatCurrency(report.summary.discountAmount)}
+                  </OrganizerDetailItem>
+                  <OrganizerDetailItem label="Biaya layanan">
+                    {formatCurrency(report.summary.serviceFeeAmount)}
+                  </OrganizerDetailItem>
+                  <OrganizerDetailItem label="Pajak lokal">
+                    {formatCurrency(report.summary.localTaxAmount)}
+                  </OrganizerDetailItem>
+                  <OrganizerDetailItem label="Perlindungan">
+                    {formatCurrency(report.summary.protectionAmount)}
+                  </OrganizerDetailItem>
+                  <OrganizerDetailItem label="Komisi platform">
+                    {formatCurrency(report.summary.commissionAmount)}
+                  </OrganizerDetailItem>
+                  <OrganizerDetailItem label="Biaya gateway">
+                    {formatCurrency(report.summary.gatewayFeeAmount)}
+                  </OrganizerDetailItem>
+                  <OrganizerDetailItem label="Dana organizer">
+                    {formatCurrency(report.summary.organizerNetAmount)}
+                  </OrganizerDetailItem>
+                  <OrganizerDetailItem label="Refund order">
+                    {formatCurrency(report.summary.refundedOrderAmount)}
+                  </OrganizerDetailItem>
+                </OrganizerDetailGrid>
+              </div>
+            </section>
+
+            <section className={eoPanelClass}>
+              <div className={eoPanelHeadClass}>
+                <div>
+                  <h2 className={eoPanelTitleClass}>Refund dan settlement</h2>
+                  <p className={eoPanelDescClass}>Ringkasan kewajiban dana pada periode ini.</p>
+                </div>
+              </div>
+              <div className={eoPanelBodyClass}>
+                <OrganizerDetailGrid>
+                  <OrganizerDetailItem label="Total permintaan refund">
+                    {report.refunds.totalCount.toLocaleString('id-ID')}
+                  </OrganizerDetailItem>
+                  <OrganizerDetailItem label="Nilai refund">
+                    {formatCurrency(report.refunds.totalAmount)}
+                  </OrganizerDetailItem>
+                  <OrganizerDetailItem label="Refund selesai">
+                    {formatCurrency(report.refunds.completedAmount)}
+                  </OrganizerDetailItem>
+                  <OrganizerDetailItem label="Refund menunggu">
+                    {report.refunds.pendingCount.toLocaleString('id-ID')}
+                  </OrganizerDetailItem>
+                  <OrganizerDetailItem label="Pengajuan settlement">
+                    {report.payouts.totalCount.toLocaleString('id-ID')}
+                  </OrganizerDetailItem>
+                  <OrganizerDetailItem label="Total net settlement">
+                    {formatCurrency(report.payouts.totalNetAmount)}
+                  </OrganizerDetailItem>
+                  <OrganizerDetailItem label="Settlement dibayar">
+                    {formatCurrency(report.payouts.paidAmount)}
+                  </OrganizerDetailItem>
+                  <OrganizerDetailItem label="Settlement menunggu">
+                    {formatCurrency(report.payouts.pendingAmount)}
+                  </OrganizerDetailItem>
+                  <OrganizerDetailItem label="Jumlah menunggu">
+                    {report.payouts.pendingCount.toLocaleString('id-ID')}
+                  </OrganizerDetailItem>
+                </OrganizerDetailGrid>
+              </div>
+            </section>
+          </div>
+
+          <section className={eoPanelClass}>
+            <div className={eoPanelHeadClass}>
+              <div>
+                <h2 className={eoPanelTitleClass}>Laporan per event</h2>
+                <p className={eoPanelDescClass}>
+                  {report.events.length.toLocaleString('id-ID')} event ditampilkan.
+                </p>
+              </div>
             </div>
 
-            <SaCard>
-              <SaCardHead
-                title="Tren penjualan harian"
-                description="Pendapatan kotor dari order lunas pada periode terpilih."
+            {report.events.length === 0 ? (
+              <OrganizerEmptyState
+                title="Belum ada event"
+                description="Belum ada event sesuai filter."
               />
-              <SaTrendChart
-                points={chartPoints}
-                ariaLabel="Grafik pendapatan kotor harian"
-                formatValue={formatCurrency}
-                emptyText="Belum ada penjualan pada periode ini."
-              />
-            </SaCard>
-
-            <div>
-              <SaCard>
-                <SaCardHead title="Rincian pendapatan" description="Komposisi nilai transaksi lunas." />
-                <DetailGrid>
-                  <DetailItem label="Subtotal tiket">{formatCurrency(report.summary.subtotal)}</DetailItem>
-                  <DetailItem label="Diskon">{formatCurrency(report.summary.discountAmount)}</DetailItem>
-                  <DetailItem label="Biaya layanan">{formatCurrency(report.summary.serviceFeeAmount)}</DetailItem>
-                  <DetailItem label="Pajak lokal">{formatCurrency(report.summary.localTaxAmount)}</DetailItem>
-                  <DetailItem label="Perlindungan">{formatCurrency(report.summary.protectionAmount)}</DetailItem>
-                  <DetailItem label="Komisi platform">{formatCurrency(report.summary.commissionAmount)}</DetailItem>
-                  <DetailItem label="Biaya gateway">{formatCurrency(report.summary.gatewayFeeAmount)}</DetailItem>
-                  <DetailItem label="Dana organizer">{formatCurrency(report.summary.organizerNetAmount)}</DetailItem>
-                  <DetailItem label="Refund order">{formatCurrency(report.summary.refundedOrderAmount)}</DetailItem>
-                </DetailGrid>
-              </SaCard>
-
-              <SaCard>
-                <SaCardHead title="Refund dan settlement" description="Ringkasan kewajiban dana pada periode ini." />
-                <DetailGrid>
-                  <DetailItem label="Total permintaan refund">{report.refunds.totalCount.toLocaleString('id-ID')}</DetailItem>
-                  <DetailItem label="Nilai refund">{formatCurrency(report.refunds.totalAmount)}</DetailItem>
-                  <DetailItem label="Refund selesai">{formatCurrency(report.refunds.completedAmount)}</DetailItem>
-                  <DetailItem label="Refund menunggu">{report.refunds.pendingCount.toLocaleString('id-ID')}</DetailItem>
-                  <DetailItem label="Pengajuan settlement">{report.payouts.totalCount.toLocaleString('id-ID')}</DetailItem>
-                  <DetailItem label="Total net settlement">{formatCurrency(report.payouts.totalNetAmount)}</DetailItem>
-                  <DetailItem label="Settlement dibayar">{formatCurrency(report.payouts.paidAmount)}</DetailItem>
-                  <DetailItem label="Settlement menunggu">{formatCurrency(report.payouts.pendingAmount)}</DetailItem>
-                  <DetailItem label="Jumlah menunggu">{report.payouts.pendingCount.toLocaleString('id-ID')}</DetailItem>
-                </DetailGrid>
-              </SaCard>
-            </div>
-
-            <SaCard>
-              <SaCardHead
-                title="Laporan per event"
-                description={`${report.events.length.toLocaleString('id-ID')} event ditampilkan.`}
-              />
-              <DataState
-                loading={false}
-                error=""
-                empty={report.events.length === 0}
-                emptyText="Belum ada event sesuai filter."
-              >
-                <div className={saTableWrapClass}>
-                  <table className={saTableClass}>
+            ) : (
+              <>
+                <div className={eoTableWrapClass}>
+                  <table className={eoTableClass}>
                     <thead>
                       <tr>
                         <th>Event</th>
@@ -305,30 +441,99 @@ export function SuperAdminReportsPage() {
                     <tbody>
                       {report.events.map((row) => (
                         <tr key={row.eventId}>
-                          <td data-label="Event">
-                            <strong className={saCellStrongClass}>{row.title}</strong>
+                          <td>
+                            <strong className={eoCellStrongClass}>{row.title}</strong>
                           </td>
-                          <td data-label="Organizer">{row.organizerName}</td>
-                          <td data-label="Status"><StatusPill status={row.status} /></td>
-                          <td data-label="Mulai">{formatDateOnly(row.startAt)}</td>
-                          <td data-label="Order">{row.orders.toLocaleString('id-ID')}</td>
-                          <td data-label="Tiket">{row.ticketsSold.toLocaleString('id-ID')}</td>
-                          <td data-label="Pendapatan kotor">{formatCurrency(row.grossRevenue)}</td>
-                          <td data-label="Biaya layanan">{formatCurrency(row.serviceFeeAmount)}</td>
-                          <td data-label="Komisi">{formatCurrency(row.commissionAmount)}</td>
-                          <td data-label="Biaya gateway">{formatCurrency(row.gatewayFeeAmount)}</td>
-                          <td data-label="Bagian organizer">{formatCurrency(row.organizerNetAmount)}</td>
-                          <td data-label="Refund">{formatCurrency(row.refundedOrderAmount)}</td>
+                          <td>{row.organizerName}</td>
+                          <td>
+                            <StatusPill status={row.status} />
+                          </td>
+                          <td>{formatDateOnly(row.startAt)}</td>
+                          <td>{row.orders.toLocaleString('id-ID')}</td>
+                          <td>{row.ticketsSold.toLocaleString('id-ID')}</td>
+                          <td>{formatCurrency(row.grossRevenue)}</td>
+                          <td>{formatCurrency(row.serviceFeeAmount)}</td>
+                          <td>{formatCurrency(row.commissionAmount)}</td>
+                          <td>{formatCurrency(row.gatewayFeeAmount)}</td>
+                          <td>{formatCurrency(row.organizerNetAmount)}</td>
+                          <td>{formatCurrency(row.refundedOrderAmount)}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
-              </DataState>
-            </SaCard>
-          </>
-        )}
-      </DataState>
-    </WorkspacePage>
+
+                <div className={eoCardListClass}>
+                  {report.events.map((row) => (
+                    <article key={row.eventId} className={eoCardClass}>
+                      <div className="flex items-start justify-between gap-3">
+                        <div className={eoCardTitleClass}>
+                          <strong>{row.title}</strong>
+                          <span>{row.organizerName}</span>
+                        </div>
+                        <StatusPill status={row.status} />
+                      </div>
+                      <div className={eoCardMetaClass}>
+                        <span>Mulai {formatDateOnly(row.startAt)}</span>
+                      </div>
+                      <dl className={cardMetricsClass}>
+                        <div>
+                          <dt className={cardMetricLabelClass}>Order</dt>
+                          <dd className={cardMetricValueClass}>
+                            {row.orders.toLocaleString('id-ID')}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className={cardMetricLabelClass}>Tiket</dt>
+                          <dd className={cardMetricValueClass}>
+                            {row.ticketsSold.toLocaleString('id-ID')}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className={cardMetricLabelClass}>Pendapatan kotor</dt>
+                          <dd className={cardMetricValueClass}>
+                            {formatCurrency(row.grossRevenue)}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className={cardMetricLabelClass}>Biaya layanan</dt>
+                          <dd className={cardMetricValueClass}>
+                            {formatCurrency(row.serviceFeeAmount)}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className={cardMetricLabelClass}>Komisi</dt>
+                          <dd className={cardMetricValueClass}>
+                            {formatCurrency(row.commissionAmount)}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className={cardMetricLabelClass}>Biaya gateway</dt>
+                          <dd className={cardMetricValueClass}>
+                            {formatCurrency(row.gatewayFeeAmount)}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className={cardMetricLabelClass}>Bagian organizer</dt>
+                          <dd className={cardMetricValueClass}>
+                            {formatCurrency(row.organizerNetAmount)}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className={cardMetricLabelClass}>Refund</dt>
+                          <dd className={cardMetricValueClass}>
+                            {formatCurrency(row.refundedOrderAmount)}
+                          </dd>
+                        </div>
+                      </dl>
+                    </article>
+                  ))}
+                </div>
+              </>
+            )}
+          </section>
+        </>
+      )}
+    </div>
   )
 }
