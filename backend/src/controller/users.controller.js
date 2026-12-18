@@ -18,9 +18,9 @@ export const usersController = {
         const result = await usersService.update(req.user.id, userId, updateAdminUserSchema.parse(req.body));
         ok(res, result, 'User berhasil diperbarui');
     },
-    async suspend(req, res) {
+    async delete(req, res) {
         const { userId } = userIdParamsSchema.parse(req.params);
-        await usersService.suspend(req.user.id, userId);
-        ok(res, null, 'User dinonaktifkan');
+        await usersService.delete(req.user.id, userId);
+        ok(res, null, 'User berhasil dihapus');
     },
 };

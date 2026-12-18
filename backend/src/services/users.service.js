@@ -13,6 +13,71 @@ const userSelect = {
     createdAt: true,
     role: { select: { id: true, name: true } },
 };
+const userDeleteRelationCounts = {
+    eventsCreated: true,
+    staffAssignments: true,
+    orders: true,
+    scans: true,
+    pointTransactions: true,
+    voucherRedemptions: true,
+    vouchersCreated: true,
+    auditLogs: true,
+    organizerMemberships: true,
+    verifiedOrganizers: true,
+    bankAccountsCreated: true,
+    bankAccountsVerified: true,
+    commissionRulesCreated: true,
+    eventsReviewed: true,
+    payoutsRequested: true,
+    payoutsApproved: true,
+    refundsRequested: true,
+    refundsApproved: true,
+    ledgerEntriesCreated: true,
+    requestedQuotaChanges: true,
+};
+export async function deleteUserAccount(tx, actorId, userId) {
+    if (userId === actorId) {
+        throw new AppError('CANNOT_DELETE_SELF', 'Super Admin tidak dapat menghapus akunnya sendiri', 409);
+    }
+    const target = await tx.user.findUnique({
+        where: { id: userId },
+        select: {
+            id: true,
+            status: true,
+            pointBalance: true,
+            role: { select: { name: true } },
+            _count: { select: userDeleteRelationCounts },
+        },
+    });
+    if (!target) {
+        throw new AppError('USER_NOT_FOUND', 'User tidak ditemukan', 404);
+    }
+    if (target.pointBalance > 0 || Object.values(target._count).some((count) => count > 0)) {
+        throw new AppError(
+            'USER_HAS_RELATED_DATA',
+            'Akun masih terhubung dengan data transaksi atau operasional dan tidak dapat dihapus agar riwayat tetap utuh. Tangguhkan akun jika ingin mencabut akses.',
+            409,
+        );
+    }
+    if (target.role.name === RoleName.SUPER_ADMIN && target.status === UserStatus.ACTIVE) {
+        const otherActiveSuperAdmins = await tx.user.count({
+            where: {
+                id: { not: userId },
+                status: UserStatus.ACTIVE,
+                role: { name: RoleName.SUPER_ADMIN },
+            },
+        });
+        if (otherActiveSuperAdmins === 0) {
+            throw new AppError(
+                'CANNOT_DELETE_LAST_SUPER_ADMIN',
+                'Super Admin aktif terakhir tidak dapat dihapus.',
+                409,
+            );
+        }
+    }
+    await tx.user.delete({ where: { id: userId } });
+}
+
 export const usersService = {
     async createStaff(input) {
         const existing = await prisma.user.findUnique({
@@ -156,13 +221,9 @@ export const usersService = {
         });
         return { ...user, role: user.role.name };
     },
-    async suspend(actorId, userId) {
-        if (userId === actorId) {
-            throw new AppError('CANNOT_SUSPEND_SELF', 'Super Admin tidak dapat menonaktifkan akunnya sendiri', 409);
-        }
-        await prisma.user.update({
-            where: { id: userId },
-            data: { status: UserStatus.SUSPENDED },
+    async delete(actorId, userId) {
+        await prisma.$transaction(async (tx) => {
+            await deleteUserAccount(tx, actorId, userId);
         });
     },
 };
