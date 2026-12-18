@@ -208,6 +208,7 @@ export const refundsService = {
                             discountAmount: true,
                             commissionAmount: true,
                             pointsUsed: true,
+                            pointsEarned: true,
                         },
                     },
                 },
@@ -298,6 +299,65 @@ export const refundsService = {
                         note: `Pengembalian poin refund order ${order.orderCode}`,
                     },
                 });
+                await tx.auditLog.create({
+                    data: {
+                        actorId: actor.id,
+                        action: 'POINTS_REFUND_RETURNED',
+                        entityType: 'order',
+                        entityId: order.id,
+                        metadata: {
+                            orderCode: order.orderCode,
+                            refundId: refund.id,
+                            pointsReturned: order.pointsUsed,
+                            balanceAfter: user.pointBalance,
+                        },
+                    },
+                });
+            }
+            let cashRefundDeduction = 0;
+            if (order.pointsEarned > 0 && order.userId) {
+                const currentUser = await tx.user.findUnique({
+                    where: { id: order.userId },
+                    select: { pointBalance: true },
+                });
+                const currentBalance = currentUser?.pointBalance ?? 0;
+                const clawbackFromBalance = Math.min(currentBalance, order.pointsEarned);
+                cashRefundDeduction = order.pointsEarned - clawbackFromBalance;
+                let balanceAfter = currentBalance;
+                if (clawbackFromBalance > 0) {
+                    const updatedUser = await tx.user.update({
+                        where: { id: order.userId },
+                        data: { pointBalance: { decrement: clawbackFromBalance } },
+                        select: { pointBalance: true },
+                    });
+                    balanceAfter = updatedUser.pointBalance;
+                    await tx.pointTransaction.create({
+                        data: {
+                            userId: order.userId,
+                            orderId: order.id,
+                            type: PointType.EARN_REVERSAL,
+                            points: -clawbackFromBalance,
+                            balanceAfter,
+                            note: `Penarikan kembali poin refund order ${order.orderCode}`,
+                        },
+                    });
+                }
+                await tx.auditLog.create({
+                    data: {
+                        actorId: actor.id,
+                        action: 'POINTS_EARNED_REVERSAL',
+                        entityType: 'order',
+                        entityId: order.id,
+                        metadata: {
+                            orderCode: order.orderCode,
+                            refundId: refund.id,
+                            pointsEarned: order.pointsEarned,
+                            clawbackFromBalance,
+                            cashRefundDeduction,
+                            balanceAfter,
+                        },
+                    },
+                });
             }
             const changed = await tx.refund.updateMany({
                 where: { id: refundId, status: RefundStatus.REQUESTED },
@@ -308,6 +368,7 @@ export const refundsService = {
                     processedAt: now,
                     provider: 'MANUAL',
                     commissionReversalAmount,
+                    ...(cashRefundDeduction > 0 ? { amount: Math.max(refund.amount - cashRefundDeduction, 0) } : {}),
                     gatewayFeeReversalAmount: 0,
                 },
             });

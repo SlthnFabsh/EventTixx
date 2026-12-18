@@ -10,7 +10,7 @@ export type CreateOrderInput = {
     gender: 'MALE' | 'FEMALE'
   }>
   voucherCode?: string
-  pointsToUse: 0
+  pointsToUse: number
   buyer: { name?: string; email?: string; phone?: string }
 }
 
@@ -37,6 +37,26 @@ export type VoucherQuote = {
   subtotal: number
   discountAmount: number
   totalAfterDiscount: number
+}
+
+export type CheckoutQuoteInput = {
+  eventId: string
+  items: Array<{ ticketCategoryId: string; quantity: number }>
+  voucherCode?: string
+  pointsToUse: number
+}
+
+export type CheckoutQuote = {
+  subtotal: number
+  discountAmount: number
+  subtotalAfterVoucher: number
+  pointBalance: number
+  maxPointsAllowed: number
+  pointsDiscountAmount: number
+  totalAmount: number
+  estimatedPointsEarned: number
+  canRedeem: boolean
+  cannotRedeemReason: string | null
 }
 
 export type SnapPayment = {
@@ -73,6 +93,11 @@ export const validateVoucher = async (input: {
   items: Array<{ ticketCategoryId: string; quantity: number }>
 }): Promise<VoucherQuote> => {
   const response = await apiClient.post<ApiResponse<VoucherQuote>>('/vouchers/validate', input)
+  return response.data.data
+}
+
+export const quoteCheckout = async (input: CheckoutQuoteInput): Promise<CheckoutQuote> => {
+  const response = await apiClient.post<ApiResponse<CheckoutQuote>>('/orders/quote', input)
   return response.data.data
 }
 

@@ -9,17 +9,19 @@ test('commission floors to whole rupiah', () => {
     assert.equal(computeCommissionAmount(0, 500), 0);
     assert.equal(computeCommissionAmount(100000, 0), 0);
 });
-test('settlement uses ticket revenue after voucher discount', () => {
+test('settlement uses subtotal for commission and post-voucher for organizer net', () => {
     const settlement = buildSettlement({
         subtotal: 100000,
         discountAmount: 10000,
         rateBps: 300,
     });
     assert.deepEqual(settlement, {
-        baseAmount: 90000,
-        commissionAmount: 2700,
+        saleBaseAmount: 90000,
+        commissionBaseAmount: 100000,
+        baseAmount: 100000,
+        commissionAmount: 3000,
         gatewayFeeAmount: 0,
-        organizerNetAmount: 87300,
+        organizerNetAmount: 87000,
         rateBps: 300,
     });
 });
