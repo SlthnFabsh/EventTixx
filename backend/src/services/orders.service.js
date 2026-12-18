@@ -1,7 +1,7 @@
 import { DiscountType, EventStatus, OrderStatus, PointType, Prisma, RoleName, TaxBasis, UserStatus, } from '@prisma/client';
 import crypto from 'node:crypto';
 import { customAlphabet, nanoid } from 'nanoid';
-import { MAX_POINT_DISCOUNT_RATIO, ORDER_EXPIRY_MINUTES, POINT_EARN_PER_RUPIAH, POINT_VALUE_RUPIAH, } from '../config/constants.js';
+import { MAX_POINT_DISCOUNT_RATIO, ORDER_EXPIRY_MINUTES, POINT_EARN_RATE_BPS, } from '../config/constants.js';
 import { calculateCheckoutPrice } from '../modules/orders/checkout-pricing.js';
 import { financeService } from './finance.service.js';
 import { prisma } from '../lib/prisma.js';
@@ -196,12 +196,9 @@ const createOrderTransaction = async (actor, input, orderCode, accessToken) => p
         if (pointsToUse > member.pointBalance) {
             throw new AppError('INSUFFICIENT_POINTS', 'Saldo poin tidak mencukupi', 400);
         }
-        const maxPoints = Math.floor((subtotal * MAX_POINT_DISCOUNT_RATIO) / POINT_VALUE_RUPIAH);
+        const maxPoints = Math.min(Math.floor(subtotal * MAX_POINT_DISCOUNT_RATIO), Math.max(subtotal - discountAmount, 0));
         if (pointsToUse > maxPoints) {
-            throw new AppError('POINT_DISCOUNT_LIMIT_EXCEEDED', 'Diskon poin maksimal 50% dari subtotal', 400);
-        }
-        if (pointsToUse * POINT_VALUE_RUPIAH > subtotal - discountAmount) {
-            throw new AppError('POINTS_EXCEED_REMAINING_TOTAL', 'Poin melebihi sisa total setelah voucher', 400);
+            throw new AppError('POINT_DISCOUNT_LIMIT_EXCEEDED', 'Diskon poin maksimal 50% dari subtotal dan tidak melebihi sisa total setelah voucher', 400);
         }
         const debited = await tx.user.updateMany({
             where: { id: member.id, pointBalance: { gte: pointsToUse } },
@@ -214,7 +211,7 @@ const createOrderTransaction = async (actor, input, orderCode, accessToken) => p
     const price = calculateCheckoutPrice({
         subtotal,
         discountAmount,
-        pointsDiscountAmount: pointsToUse * POINT_VALUE_RUPIAH,
+        pointsDiscountAmount: pointsToUse,
     });
     const totalAmount = price.totalAmount;
     if (totalAmount > MAX_ORDER_AMOUNT) {
@@ -297,6 +294,19 @@ const createOrderTransaction = async (actor, input, orderCode, accessToken) => p
                 note: `Penukaran poin untuk order ${order.orderCode}`,
             },
         });
+        await tx.auditLog.create({
+            data: {
+                actorId: member.id,
+                action: 'POINTS_REDEEMED',
+                entityType: 'order',
+                entityId: order.id,
+                metadata: {
+                    orderCode: order.orderCode,
+                    pointsUsed: pointsToUse,
+                    balanceAfter: updatedMember.pointBalance,
+                },
+            },
+        });
     }
     if (voucher) {
         await tx.voucherRedemption.create({
@@ -324,6 +334,9 @@ const createOrderTransaction = async (actor, input, orderCode, accessToken) => p
     };
 });
 export const ordersService = {
+    async quote(actor, input) {
+        return quoteCheckout(actor, input);
+    },
     async create(actor, input) {
         for (let attempt = 0; attempt < 5; attempt += 1) {
             try {
@@ -369,6 +382,19 @@ export const releaseOrderResources = async (tx, order) => {
                 points: order.pointsUsed,
                 balanceAfter: user.pointBalance,
                 note: `Pengembalian poin untuk order ${order.orderCode}`,
+            },
+        });
+        await tx.auditLog.create({
+            data: {
+                actorId: order.userId,
+                action: 'POINTS_RELEASED',
+                entityType: 'order',
+                entityId: order.id,
+                metadata: {
+                    orderCode: order.orderCode,
+                    pointsReleased: order.pointsUsed,
+                    balanceAfter: user.pointBalance,
+                },
             },
         });
     }
@@ -445,7 +471,7 @@ export const completeOrderPayment = async (tx, order) => {
     });
     if (earnedTransaction)
         return;
-    const pointsEarned = Math.floor(order.totalAmount / POINT_EARN_PER_RUPIAH);
+    const pointsEarned = Math.floor((order.subtotal * POINT_EARN_RATE_BPS) / 10000);
     if (pointsEarned === 0)
         return;
     const user = await tx.user.update({
@@ -465,6 +491,20 @@ export const completeOrderPayment = async (tx, order) => {
             points: pointsEarned,
             balanceAfter: user.pointBalance,
             note: `Poin dari order ${order.orderCode}`,
+        },
+    });
+    await tx.auditLog.create({
+        data: {
+            actorId: order.userId,
+            action: 'POINTS_EARNED',
+            entityType: 'order',
+            entityId: order.id,
+            metadata: {
+                orderCode: order.orderCode,
+                pointsEarned,
+                subtotal: order.subtotal,
+                balanceAfter: user.pointBalance,
+            },
         },
     });
 };
@@ -502,4 +542,115 @@ export const expirePendingOrders = async (now = new Date()) => {
             expiredCount += 1;
     }
     return expiredCount;
+};
+
+export const quoteCheckout = async (actor, input) => {
+    const now = new Date();
+    const event = await prisma.event.findFirst({
+        where: { id: input.eventId, deletedAt: null },
+        select: { id: true, status: true },
+    });
+    if (!event || event.status !== EventStatus.PUBLISHED) {
+        throw new AppError('EVENT_NOT_AVAILABLE', 'Event tidak ditemukan atau belum dipublikasikan', 404);
+    }
+    const categoryIds = input.items.map((item) => item.ticketCategoryId);
+    const categories = await prisma.ticketCategory.findMany({
+        where: { id: { in: categoryIds }, eventId: input.eventId, deletedAt: null },
+        select: { id: true, price: true },
+    });
+    const categoryMap = new Map(categories.map((c) => [c.id, c]));
+    let subtotal = 0;
+    for (const item of input.items) {
+        const category = categoryMap.get(item.ticketCategoryId);
+        if (!category) {
+            throw new AppError('TICKET_CATEGORY_NOT_FOUND', 'Kategori tiket tidak ditemukan', 404);
+        }
+        subtotal += category.price * item.quantity;
+    }
+    let discountAmount = 0;
+    const voucherCode = input.voucherCode?.trim();
+    if (voucherCode) {
+        const voucher = await prisma.voucher.findFirst({
+            where: { eventId: input.eventId, code: voucherCode.toUpperCase(), isActive: true },
+            select: {
+                discountType: true,
+                discountValue: true,
+                maxDiscountAmount: true,
+                minOrderAmount: true,
+                validFrom: true,
+                validUntil: true,
+            },
+        });
+        if (!voucher) {
+            throw new AppError('VOUCHER_NOT_FOUND', 'Kode promo tidak ditemukan atau tidak aktif', 404);
+        }
+        if (voucher.validFrom > now || voucher.validUntil < now) {
+            throw new AppError('VOUCHER_EXPIRED', 'Kode promo sudah kedaluwarsa atau belum berlaku', 400);
+        }
+        if (voucher.minOrderAmount && subtotal < voucher.minOrderAmount) {
+            throw new AppError('VOUCHER_MIN_ORDER', `Minimal pembelian untuk kode promo ini Rp${voucher.minOrderAmount}`, 400);
+        }
+        if (voucher.discountType === 'PERCENT') {
+            discountAmount = Math.floor((subtotal * voucher.discountValue) / 100);
+            if (voucher.maxDiscountAmount) {
+                discountAmount = Math.min(discountAmount, voucher.maxDiscountAmount);
+            }
+        }
+        else {
+            discountAmount = Math.min(voucher.discountValue, subtotal);
+        }
+    }
+    const subtotalAfterVoucher = Math.max(subtotal - discountAmount, 0);
+    let pointBalance = 0;
+    let canRedeem = false;
+    let cannotRedeemReason = null;
+    if (!actor?.id) {
+        cannotRedeemReason = 'Masuk sebagai customer untuk menukarkan poin.';
+    }
+    else {
+        const user = await prisma.user.findUnique({
+            where: { id: actor.id },
+            select: { pointBalance: true, role: { select: { name: true } } },
+        });
+        if (!user || user.role.name !== RoleName.CUSTOMER) {
+            cannotRedeemReason = 'Poin hanya dapat ditukarkan oleh akun customer.';
+        }
+        else {
+            pointBalance = user.pointBalance;
+            if (pointBalance <= 0) {
+                cannotRedeemReason = 'Saldo poin Anda masih Rp0.';
+            }
+            else if (subtotalAfterVoucher <= 0) {
+                cannotRedeemReason = 'Total setelah voucher sudah Rp0.';
+            }
+            else {
+                canRedeem = true;
+            }
+        }
+    }
+    const maxPointsAllowed = Math.min(
+        Math.floor(subtotal * MAX_POINT_DISCOUNT_RATIO),
+        subtotalAfterVoucher,
+        pointBalance,
+    );
+    const requestedPoints = Math.max(0, Math.floor(input.pointsToUse ?? 0));
+    const pointsDiscountAmount = canRedeem ? Math.min(requestedPoints, maxPointsAllowed) : 0;
+    const totalAmount = Math.max(subtotalAfterVoucher - pointsDiscountAmount, 0);
+    const estimatedPointsEarned = actor?.id && canRedeem
+        ? Math.floor((subtotal * POINT_EARN_RATE_BPS) / 10000)
+        : actor?.id && pointBalance === 0 && !cannotRedeemReason?.includes('customer')
+            ? Math.floor((subtotal * POINT_EARN_RATE_BPS) / 10000)
+            : 0;
+    return {
+        subtotal,
+        discountAmount,
+        subtotalAfterVoucher,
+        pointBalance,
+        maxPointsAllowed,
+        pointsDiscountAmount,
+        totalAmount,
+        estimatedPointsEarned,
+        canRedeem,
+        cannotRedeemReason,
+    };
 };

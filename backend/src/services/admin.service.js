@@ -394,6 +394,8 @@ export const adminService = {
                 gatewayFeeAmount: true,
                 organizerNetAmount: true,
                 refundedAmount: true,
+                pointsUsed: true,
+                pointsEarned: true,
             },
         });
         const orderItems = await prisma.orderItem.findMany({
@@ -524,6 +526,64 @@ export const adminService = {
         const orderSums = orderAggregate._sum;
         const serviceFeeAmount = orderSums.serviceFeeAmount ?? 0;
         const commissionAmount = orderSums.commissionAmount ?? 0;
+        const pointsSubsidyAmount = orderSums.pointsUsed ?? 0;
+        const [
+            pointEarnAgg,
+            pointRedeemAgg,
+            pointRefundAgg,
+            pointReversalAgg,
+            pointLedgerAgg,
+            customerLiabilityAgg,
+            pointTransactions,
+        ] = await Promise.all([
+            prisma.pointTransaction.aggregate({
+                where: { type: 'EARN' },
+                _count: { _all: true },
+                _sum: { points: true },
+            }),
+            prisma.pointTransaction.aggregate({
+                where: { type: 'REDEEM' },
+                _count: { _all: true },
+                _sum: { points: true },
+            }),
+            prisma.pointTransaction.aggregate({
+                where: { type: 'REFUND' },
+                _sum: { points: true },
+            }),
+            prisma.pointTransaction.aggregate({
+                where: { type: 'EARN_REVERSAL' },
+                _sum: { points: true },
+            }),
+            prisma.pointTransaction.aggregate({
+                _sum: { points: true },
+            }),
+            prisma.user.aggregate({
+                where: { role: { name: 'CUSTOMER' } },
+                _sum: { pointBalance: true },
+            }),
+            prisma.pointTransaction.findMany({
+                take: 50,
+                orderBy: { createdAt: 'desc' },
+                select: {
+                    id: true,
+                    type: true,
+                    points: true,
+                    balanceAfter: true,
+                    note: true,
+                    createdAt: true,
+                    order: { select: { id: true, orderCode: true } },
+                    user: { select: { id: true, fullName: true, email: true } },
+                },
+            }),
+        ]);
+        const pointsIssued = pointEarnAgg._sum.points ?? 0;
+        const pointsRedeemed = Math.abs(pointRedeemAgg._sum.points ?? 0);
+        const pointsReturnedOnRefund = pointRefundAgg._sum.points ?? 0;
+        const pointsReversedOnRefund = Math.abs(pointReversalAgg._sum.points ?? 0);
+        const ledgerNet = pointLedgerAgg._sum.points ?? 0;
+        const customerPointLiability = customerLiabilityAgg._sum.pointBalance ?? 0;
+        const platformGrossRevenue = commissionAmount + serviceFeeAmount;
+        const platformNetRevenue = platformGrossRevenue - pointsSubsidyAmount;
         return {
             range: {
                 from: input.from ? input.from.toISOString() : null,
@@ -543,8 +603,25 @@ export const adminService = {
                 gatewayFeeAmount: orderSums.gatewayFeeAmount ?? 0,
                 organizerNetAmount: orderSums.organizerNetAmount ?? 0,
                 refundedOrderAmount: orderSums.refundedAmount ?? 0,
-                platformRevenue: commissionAmount + serviceFeeAmount,
+                platformRevenue: platformGrossRevenue,
+                platformGrossRevenue,
+                platformNetRevenue,
+                pointsSubsidyAmount,
+                pointsIssued,
+                pointsIssuedOrders: pointEarnAgg._count._all,
+                pointsRedeemed,
+                pointsRedeemedOrders: pointRedeemAgg._count._all,
+                pointsReturnedOnRefund,
+                pointsReversedOnRefund,
+                customerPointLiability,
+                commissionBuffer: commissionAmount - pointsIssued,
+                pointReconciliation: {
+                    ledgerNet,
+                    customerBalanceTotal: customerPointLiability,
+                    matched: ledgerNet === customerPointLiability,
+                },
             },
+            pointTransactions,
             refunds: {
                 totalAmount: refundTotalAmount,
                 completedAmount: refundByStatus[RefundStatus.COMPLETED].amount,

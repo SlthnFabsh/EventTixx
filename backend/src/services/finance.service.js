@@ -80,10 +80,10 @@ const resolveCommissionRateBps = async (tx, eventId) => {
 };
 const buildLedgerEntries = (order, settlement) => {
     const entries = [];
-    if (settlement.baseAmount > 0) {
+    if (settlement.saleBaseAmount > 0) {
         entries.push({
             entryType: LedgerEntryType.SALE,
-            amount: settlement.baseAmount,
+            amount: settlement.saleBaseAmount,
             description: `Penjualan tiket order ${order.orderCode}`,
         });
     }
@@ -214,7 +214,7 @@ export const financeService = {
                 orderId: order.id,
                 eventId: order.eventId,
                 organizerId: order.organizerId,
-                baseAmount: settlement.baseAmount,
+                baseAmount: settlement.commissionBaseAmount,
                 rateBps: settlement.rateBps,
                 amount: settlement.commissionAmount,
                 status: CommissionStatus.ACCRUED,
