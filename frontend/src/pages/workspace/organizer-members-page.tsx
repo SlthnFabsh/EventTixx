@@ -1,12 +1,44 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate } from 'react-router-dom'
 import { getErrorMessage } from '../../api/client'
-import { DataState, Notice, StatusPill, WorkspaceHeading, WorkspacePage } from '../../components/workspace-ui'
+import { StatusPill } from '../../components/workspace-ui'
 import { useAuth } from '../../features/auth/auth-hook'
 import { hasPermission } from '../../features/auth/auth-session'
 import type { MemberRole, OrganizerMember } from '../../features/workspace/types'
 import { useApiQuery } from '../../features/workspace/use-api-query'
 import { deleteData, formatDate, patchData, postData } from '../../features/workspace/workspace-api'
+import {
+  eoAlertErrorClass,
+  eoAlertSuccessClass,
+  eoButtonPrimary,
+  eoCardClass,
+  eoCardFootClass,
+  eoCardListClass,
+  eoCardMetaClass,
+  eoCardTitleClass,
+  eoCellStrongClass,
+  eoDangerTextButtonClass,
+  eoFormFooterClass,
+  eoFormGridClass,
+  eoFormHintClass,
+  eoFormInputClass,
+  eoFormLabelClass,
+  eoHintClass,
+  eoPageClass,
+  eoPanelBodyClass,
+  eoPanelClass,
+  eoPanelDescClass,
+  eoPanelHeadClass,
+  eoPanelTitleClass,
+  eoTableClass,
+  eoTableWrapClass,
+} from './event-organizer/ui'
+import {
+  OrganizerEmptyState,
+  OrganizerErrorState,
+  OrganizerPageHeader,
+  OrganizerPanelLoading,
+} from './event-organizer/ui-components'
 
 const roleLabels: Record<MemberRole, string> = {
   OWNER: 'Owner',
@@ -14,29 +46,6 @@ const roleLabels: Record<MemberRole, string> = {
   FINANCE: 'Finance',
   GATE: 'Gate officer',
 }
-
-const panelClass =
-  'min-w-0 scroll-mt-[126px] rounded-[8px] border border-line bg-white p-[22px] shadow-[0_1px_3px_rgba(0,0,0,0.03)] [@media(max-width:680px)]:p-4'
-const sectionHeadingClass = 'mb-[18px]'
-const sectionTitleClass = 'my-1 text-[17px] font-semibold tracking-[-0.01em] text-brand-navy'
-const sectionTextClass = 'm-0 text-[13px] font-normal leading-[1.5] text-subtle'
-const tableWrapClass = 'w-full overflow-x-auto'
-const tableClass =
-  'w-full border-collapse text-left text-[11px] [@media(max-width:680px)]:min-w-[650px]'
-const thClass =
-  'whitespace-nowrap border-b border-[#edf1f5] px-[10px] py-3 align-middle text-[10px] font-[750] text-subtle'
-const tdClass = 'border-b border-[#edf1f5] px-[10px] py-3 align-middle text-secondary'
-const dangerTextButtonClass =
-  'cursor-pointer border-0 bg-[#a63d42] px-1 py-[7px] text-[11px] font-[750] text-white hover:brightness-[0.96] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[rgba(11,98,168,0.24)] disabled:cursor-not-allowed disabled:opacity-55'
-const formGridClass =
-  'mx-0 mt-0 mb-5 grid grid-cols-3 gap-[13px] rounded-[8px] bg-[#f6f8fb] p-4 [@media(max-width:680px)]:grid-cols-1 [@media(max-width:680px)]:p-3'
-const formLabelClass = 'text-[11px] font-bold'
-const formInputClass =
-  'mt-[6px] min-h-[42px] w-full rounded-[6px] border border-[#dce4ee] bg-white px-[11px] py-[9px] text-xs text-primary focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[rgba(11,98,168,0.24)]'
-const primaryButtonClass =
-  'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[7px] border border-[#2877a8] bg-[#2877a8] px-[14px] text-xs font-[650] text-white no-underline transition-[background-color,border-color,color] duration-150 hover:border-[#1f658f] hover:bg-[#1f658f] hover:brightness-[0.96] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[rgba(11,98,168,0.24)] disabled:cursor-not-allowed disabled:opacity-55'
-const hintClass =
-  'm-0 rounded-[6px] bg-[#edf5fd] px-[14px] py-3 text-xs leading-[1.5] text-[#345b7e]'
 
 export function OrganizerMembersPage() {
   const { user } = useAuth()
@@ -53,6 +62,8 @@ export function OrganizerMembersPage() {
 
   const isOwner = user?.organizer?.memberRole === 'OWNER'
   const members = data ?? []
+  const initialLoading = loading && !data
+  const initialError = error && !data
 
   const addMember = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -99,119 +110,181 @@ export function OrganizerMembersPage() {
     }
   }
 
+  const roleSelect = (member: OrganizerMember) => (
+    <select
+      value={member.memberRole}
+      onChange={(event) => void changeRole(member, event.target.value as MemberRole)}
+      aria-label={`Peran ${member.user.name}`}
+      className={`${eoFormInputClass} min-w-[130px]`}
+    >
+      {(['MANAGER', 'FINANCE', 'GATE'] as MemberRole[]).map((role) => (
+        <option key={role} value={role}>{roleLabels[role]}</option>
+      ))}
+    </select>
+  )
+
   return (
-    <WorkspacePage>
-      <WorkspaceHeading
-        eyebrow="TIM ORGANIZER"
+    <div className={eoPageClass}>
+      <OrganizerPageHeader
         title="Anggota organizer"
         description="Setiap anggota memakai akun EventTixx yang sudah terdaftar."
       />
 
-      <DataState loading={loading} error={error}>
-        <section className={panelClass}>
-          <div className={sectionHeadingClass}>
-            <div>
-              <span>DAFTAR ANGGOTA</span>
-              <h2 className={sectionTitleClass}>Tim yang punya akses</h2>
-            </div>
-          </div>
-
-          <div className={tableWrapClass}>
-            <table className={tableClass}>
-              <thead>
-                <tr>
-                  <th className={thClass}>Nama</th>
-                  <th className={thClass}>Email</th>
-                  <th className={thClass}>Status akun</th>
-                  <th className={thClass}>Peran</th>
-                  <th className={thClass}>Sejak</th>
-                  <th className={thClass}>Aksi</th>
-                </tr>
-              </thead>
-              <tbody>
-                {members.map((member) => (
-                  <tr key={member.userId}>
-                    <td className={tdClass}>{member.user.name}</td>
-                    <td className={tdClass}>{member.user.email}</td>
-                    <td className={tdClass}><StatusPill status={member.user.status} /></td>
-                    <td className={tdClass}>
-                      {isOwner && member.memberRole !== 'OWNER' ? (
-                        <select
-                          value={member.memberRole}
-                          onChange={(event) => void changeRole(member, event.target.value as MemberRole)}
-                          aria-label={`Peran ${member.user.name}`}
-                        >
-                          {(['MANAGER', 'FINANCE', 'GATE'] as MemberRole[]).map((role) => (
-                            <option key={role} value={role}>{roleLabels[role]}</option>
-                          ))}
-                        </select>
-                      ) : roleLabels[member.memberRole]}
-                    </td>
-                    <td className={tdClass}>{formatDate(member.createdAt)}</td>
-                    <td className={tdClass}>
-                      {isOwner && member.userId !== user?.id && (
-                        <button className={dangerTextButtonClass} type="button" onClick={() => void removeMember(member)}>
-                          Keluarkan
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-                {members.length === 0 && (
-                  <tr><td className={tdClass} colSpan={6}>Belum ada anggota.</td></tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+      {initialLoading ? (
+        <section className={eoPanelClass}>
+          <OrganizerPanelLoading message="Memuat daftar anggota..." />
         </section>
+      ) : initialError ? (
+        <OrganizerErrorState message={error} onRetry={reload} />
+      ) : (
+        <>
+          {actionError && <div className={eoAlertErrorClass} role="alert">{actionError}</div>}
+          {notice && <div className={eoAlertSuccessClass} role="status">{notice}</div>}
+          {error && <OrganizerErrorState message={error} onRetry={reload} />}
 
-        {isOwner ? (
-          <section className={panelClass}>
-            <div className={sectionHeadingClass}>
+          <section className={eoPanelClass}>
+            <div className={eoPanelHeadClass}>
               <div>
-                <span>TAMBAH AKSES</span>
-                <h2 className={sectionTitleClass}>Undang anggota</h2>
-                <p className={sectionTextClass}>
-                  Peran Manager dan Finance memerlukan akun Event Organizer, sedangkan Gate Officer
-                  memerlukan akun Gate Officer.
-                </p>
+                <h2 className={eoPanelTitleClass}>Tim yang punya akses</h2>
+                <p className={eoPanelDescClass}>Kelola peran dan akses anggota organizer.</p>
               </div>
             </div>
-            <form className={formGridClass} onSubmit={addMember}>
-              <label className={formLabelClass}>
-                Email akun
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                  required
-                  className={formInputClass}
-                />
-              </label>
-              <label className={formLabelClass}>
-                Peran
-                <select
-                  value={memberRole}
-                  onChange={(event) => setMemberRole(event.target.value as MemberRole)}
-                  className={formInputClass}
-                >
-                  <option value="MANAGER">Manager</option>
-                  <option value="FINANCE">Finance</option>
-                  <option value="GATE">Gate officer</option>
-                </select>
-              </label>
-              <button className={primaryButtonClass} type="submit" disabled={saving}>
-                {saving ? 'Menambahkan...' : 'Tambah anggota'}
-              </button>
-            </form>
-          </section>
-        ) : (
-          <p className={hintClass}>Hanya owner organizer yang dapat menambah atau mengubah anggota.</p>
-        )}
 
-        <Notice message={actionError} tone="error" />
-        <Notice message={notice} />
-      </DataState>
-    </WorkspacePage>
+            {members.length === 0 ? (
+              <OrganizerEmptyState
+                title="Belum ada anggota"
+                description="Tambahkan anggota untuk memberi akses ke dashboard organizer."
+              />
+            ) : (
+              <>
+                <div className={eoTableWrapClass}>
+                  <table className={eoTableClass}>
+                    <thead>
+                      <tr>
+                        <th>Nama</th>
+                        <th>Email</th>
+                        <th>Status akun</th>
+                        <th>Peran</th>
+                        <th>Sejak</th>
+                        <th>Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {members.map((member) => (
+                        <tr key={member.userId}>
+                          <td><span className={eoCellStrongClass}>{member.user.name}</span></td>
+                          <td className="[overflow-wrap:anywhere]">{member.user.email}</td>
+                          <td><StatusPill status={member.user.status} /></td>
+                          <td>
+                            {isOwner && member.memberRole !== 'OWNER'
+                              ? roleSelect(member)
+                              : roleLabels[member.memberRole]}
+                          </td>
+                          <td>{formatDate(member.createdAt)}</td>
+                          <td>
+                            {isOwner && member.userId !== user?.id ? (
+                              <button
+                                className={eoDangerTextButtonClass}
+                                type="button"
+                                onClick={() => void removeMember(member)}
+                              >
+                                Keluarkan
+                              </button>
+                            ) : (
+                              <span className="text-[11px] text-subtle">-</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className={eoCardListClass}>
+                  {members.map((member) => (
+                    <article key={member.userId} className={eoCardClass}>
+                      <div className={eoCardTitleClass}>
+                        <strong>{member.user.name}</strong>
+                        <span>{member.user.email}</span>
+                      </div>
+                      <div className={eoCardMetaClass}>
+                        <StatusPill status={member.user.status} />
+                        <span>Sejak {formatDate(member.createdAt)}</span>
+                      </div>
+                      <div className={eoCardFootClass}>
+                        <div className="grid flex-1 gap-[6px] text-[11px] font-semibold text-brand-navy">
+                          <span>Peran</span>
+                          {isOwner && member.memberRole !== 'OWNER' ? (
+                            roleSelect(member)
+                          ) : (
+                            <span className="text-xs font-normal text-secondary">{roleLabels[member.memberRole]}</span>
+                          )}
+                        </div>
+                        {isOwner && member.userId !== user?.id && (
+                          <button
+                            className={eoDangerTextButtonClass}
+                            type="button"
+                            onClick={() => void removeMember(member)}
+                          >
+                            Keluarkan
+                          </button>
+                        )}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </>
+            )}
+          </section>
+
+          {isOwner ? (
+            <section className={eoPanelClass}>
+              <div className={eoPanelHeadClass}>
+                <div>
+                  <h2 className={eoPanelTitleClass}>Undang anggota</h2>
+                  <p className={eoPanelDescClass}>Tambahkan akun terdaftar ke tim organizer.</p>
+                </div>
+              </div>
+              <form className={eoPanelBodyClass} onSubmit={addMember}>
+                <div className={eoFormGridClass}>
+                  <label className={eoFormLabelClass}>
+                    Email akun
+                    <input
+                      type="email"
+                      value={email}
+                      onChange={(event) => setEmail(event.target.value)}
+                      required
+                      className={eoFormInputClass}
+                    />
+                  </label>
+                  <label className={eoFormLabelClass}>
+                    Peran
+                    <select
+                      value={memberRole}
+                      onChange={(event) => setMemberRole(event.target.value as MemberRole)}
+                      className={eoFormInputClass}
+                    >
+                      <option value="MANAGER">Manager</option>
+                      <option value="FINANCE">Finance</option>
+                      <option value="GATE">Gate officer</option>
+                    </select>
+                  </label>
+                </div>
+                <div className={eoFormFooterClass}>
+                  <p className={eoFormHintClass}>
+                    Peran Manager dan Finance memerlukan akun Event Organizer, sedangkan Gate Officer memerlukan akun Gate Officer.
+                  </p>
+                  <button className={eoButtonPrimary} type="submit" disabled={saving}>
+                    {saving ? 'Menambahkan...' : 'Tambah anggota'}
+                  </button>
+                </div>
+              </form>
+            </section>
+          ) : (
+            <p className={eoHintClass}>Hanya owner organizer yang dapat menambah atau mengubah anggota.</p>
+          )}
+        </>
+      )}
+    </div>
   )
 }

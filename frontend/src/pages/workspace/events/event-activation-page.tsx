@@ -1,18 +1,32 @@
 import { useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { getErrorMessage } from '../../../api/client'
-import { DataState, DetailGrid, DetailItem, StatusPill, WorkspaceHeading, WorkspacePage } from '../../../components/workspace-ui'
+import { StatusPill } from '../../../components/workspace-ui'
 import { useAuth } from '../../../features/auth/auth-hook'
 import { hasPermission } from '../../../features/auth/auth-session'
 import { useApiQuery } from '../../../features/workspace/use-api-query'
 import { formatCurrency, formatDate, postData } from '../../../features/workspace/workspace-api'
 import {
-  wsAlertError,
-  wsAlertSuccess,
-  wsButtonPrimary,
-  wsButtonSecondary,
-  wsMessage,
-} from './shared'
+  eoAlertErrorClass,
+  eoAlertSuccessClass,
+  eoButtonPrimary,
+  eoButtonSecondary,
+  eoMessageClass,
+  eoPageClass,
+  eoPanelBodyClass,
+  eoPanelClass,
+  eoPanelDescClass,
+  eoPanelHeadClass,
+  eoPanelTitleClass,
+} from '../event-organizer/ui'
+import {
+  OrganizerDetailGrid,
+  OrganizerDetailItem,
+  OrganizerEmptyState,
+  OrganizerErrorState,
+  OrganizerPageHeader,
+  OrganizerPanelLoading,
+} from '../event-organizer/ui-components'
 
 type ActivationQuote = {
   event: { id: string; title: string; status: string }
@@ -49,10 +63,7 @@ type ActivationInvoice = {
   event: { id: string; title: string }
 }
 
-const panelClass =
-  'grid max-w-[900px] gap-5 rounded-[8px] border border-line bg-white p-[22px] shadow-[0_1px_3px_rgba(0,0,0,0.03)] [@media(max-width:680px)]:p-4'
-const panelHeadingClass =
-  'flex items-start justify-between gap-4 [@media(max-width:760px)]:flex-col [&_h2]:m-0 [&_h2]:text-[19px] [&_h2]:font-bold [&_h2]:text-brand-navy [&_p]:mt-[5px] [&_p]:mb-0 [&_p]:text-[13px] [&_p]:text-subtle'
+const headerActionClass = `${eoButtonSecondary} whitespace-nowrap [@media(max-width:760px)]:w-full`
 const costsClass = 'm-0 grid gap-0 border-t border-line-light'
 const costRowClass = 'flex justify-between gap-4 border-b border-line-light py-3'
 const totalRowClass = 'flex justify-between gap-4 pt-4 text-[17px] font-bold text-brand-navy'
@@ -159,27 +170,39 @@ export function EventActivationPage() {
 
   if (eventId) {
     return (
-      <WorkspacePage>
-        <WorkspaceHeading
-          eyebrow="AKTIVASI EVENT"
+      <div className={eoPageClass}>
+        <OrganizerPageHeader
           title="Rincian pembayaran aktivasi"
           description="Biaya hanya untuk aktivasi Gate System dan akun Gate tambahan (jika ada)."
-          aside={<Link to="/workspace/my-events" className={wsButtonSecondary}>Kembali ke event</Link>}
+          action={<Link to="/workspace/my-events" className={headerActionClass}>Kembali ke event</Link>}
         />
-        <DataState loading={quoteQuery.loading} error={quoteQuery.error} empty={!quote}>
-          {quote && (
-            <section className={panelClass}>
-              <div className={panelHeadingClass}>
-                <div>
-                  <h2>{quote.event.title}</h2>
-                  <p>Rincian biaya aktivasi Gate System dan akun Gate tambahan.</p>
-                </div>
+        {quoteQuery.loading && !quote ? (
+          <section className={eoPanelClass}>
+            <OrganizerPanelLoading message="Memuat rincian aktivasi..." />
+          </section>
+        ) : quoteQuery.error && !quote ? (
+          <OrganizerErrorState message={quoteQuery.error} onRetry={quoteQuery.reload} />
+        ) : !quote ? (
+          <section className={eoPanelClass}>
+            <OrganizerEmptyState
+              title="Rincian aktivasi belum tersedia"
+              description="Muat ulang halaman untuk mengambil rincian terbaru."
+            />
+          </section>
+        ) : (
+          <section className={eoPanelClass}>
+            <div className={eoPanelHeadClass}>
+              <div>
+                <h2 className={eoPanelTitleClass}>{quote.event.title}</h2>
+                <p className={eoPanelDescClass}>Rincian biaya aktivasi Gate System dan akun Gate tambahan.</p>
               </div>
-              <DetailGrid>
-                <DetailItem label="Kuota tiket (bebas biaya)">{quote.ticketQuota.toLocaleString('id-ID')} tiket</DetailItem>
-                <DetailItem label="Kategori tiket">{quote.categoryCount} kategori aktif</DetailItem>
-                <DetailItem label="Akun Gate">{quote.gateAccountCount} akun</DetailItem>
-              </DetailGrid>
+            </div>
+            <div className={eoPanelBodyClass}>
+              <OrganizerDetailGrid>
+                <OrganizerDetailItem label="Kuota tiket (bebas biaya)">{quote.ticketQuota.toLocaleString('id-ID')} tiket</OrganizerDetailItem>
+                <OrganizerDetailItem label="Kategori tiket">{quote.categoryCount} kategori aktif</OrganizerDetailItem>
+                <OrganizerDetailItem label="Akun Gate">{quote.gateAccountCount} akun</OrganizerDetailItem>
+              </OrganizerDetailGrid>
               <dl className={costsClass}>
                 {quote.ticketFee > 0 && <div className={costRowClass}><dt className={costTermClass}>Biaya penerbitan tiket</dt><dd className={costValueClass}>{formatCurrency(quote.ticketFee)}</dd></div>}
                 <div className={costRowClass}><dt className={costTermClass}>Aktivasi Gate System</dt><dd className={costValueClass}>{formatCurrency(quote.gateActivationFee)}</dd></div>
@@ -191,22 +214,22 @@ export function EventActivationPage() {
                 </div>
               </dl>
               {quote.activationPaid ? (
-                <div className={wsAlertSuccess} role="status">
+                <div className={eoAlertSuccessClass} role="status">
                   Biaya aktivasi event sudah lunas. Anda dapat melanjutkan pengajuan review.
                 </div>
               ) : (
-                <p className={wsMessage}>
+                <p className={eoMessageClass}>
                   Tagihan ini khusus aktivasi Gate. Transaksi penjualan tiket terpisah dan jumlah tiket tidak memengaruhi biaya aktivasi.
                 </p>
               )}
-              {actionError && <div className={wsAlertError} role="alert">{actionError}</div>}
+              {actionError && <div className={eoAlertErrorClass} role="alert">{actionError}</div>}
               <div className={actionsClass}>
-                <Link to="/workspace/my-events" className={wsButtonSecondary}>Kembali ke pengaturan event</Link>
+                <Link to="/workspace/my-events" className={eoButtonSecondary}>Kembali ke pengaturan event</Link>
                 {quote.activationPaid
                   ? ['DRAFT', 'REJECTED'].includes(quote.event.status) && (
                     <button
                       type="button"
-                      className={wsButtonPrimary}
+                      className={eoButtonPrimary}
                       onClick={() => void submitQuotedEventForReview()}
                       disabled={busy}
                     >
@@ -216,7 +239,7 @@ export function EventActivationPage() {
                   : (
                     <button
                       type="button"
-                      className={wsButtonPrimary}
+                      className={eoButtonPrimary}
                       onClick={() => void createInvoice()}
                       disabled={busy}
                     >
@@ -224,45 +247,57 @@ export function EventActivationPage() {
                     </button>
                   )}
               </div>
-            </section>
-          )}
-        </DataState>
-      </WorkspacePage>
+            </div>
+          </section>
+        )}
+      </div>
     )
   }
 
   if (!paymentId) return <Navigate to="/workspace/my-events" replace />
 
   return (
-    <WorkspacePage>
-      <WorkspaceHeading
-        eyebrow="INVOICE AKTIVASI"
+    <div className={eoPageClass}>
+      <OrganizerPageHeader
         title="Status pembayaran"
         description="Status lunas hanya ditentukan dari verifikasi Midtrans, bukan dari halaman kembali."
-        aside={<Link to="/workspace/my-events" className={wsButtonSecondary}>Kembali ke event</Link>}
+        action={<Link to="/workspace/my-events" className={headerActionClass}>Kembali ke event</Link>}
       />
-      <DataState loading={invoiceQuery.loading} error={invoiceQuery.error} empty={!invoice}>
-        {invoice && (
-          <section className={panelClass}>
-            <div className={panelHeadingClass}>
-              <div>
-                <h2>{invoice.event.title}</h2>
-                <p>Invoice {invoice.invoiceNumber} · dibuat {formatDate(invoice.createdAt)}</p>
-              </div>
-              <StatusPill status={invoice.status} />
+      {invoiceQuery.loading && !invoice ? (
+        <section className={eoPanelClass}>
+          <OrganizerPanelLoading message="Memuat status pembayaran..." />
+        </section>
+      ) : invoiceQuery.error && !invoice ? (
+        <OrganizerErrorState message={invoiceQuery.error} onRetry={invoiceQuery.reload} />
+      ) : !invoice ? (
+        <section className={eoPanelClass}>
+          <OrganizerEmptyState
+            title="Invoice aktivasi belum tersedia"
+            description="Muat ulang halaman untuk mengambil status pembayaran terbaru."
+          />
+        </section>
+      ) : (
+        <section className={eoPanelClass}>
+          <div className={eoPanelHeadClass}>
+            <div>
+              <h2 className={eoPanelTitleClass}>{invoice.event.title}</h2>
+              <p className={eoPanelDescClass}>Invoice {invoice.invoiceNumber} · dibuat {formatDate(invoice.createdAt)}</p>
             </div>
-            <DetailGrid>
-              <DetailItem label={isGateOnlyInvoice ? 'Kuota tiket (bebas biaya)' : 'Kuota tiket invoice'}>
+            <StatusPill status={invoice.status} className="self-start" />
+          </div>
+          <div className={eoPanelBodyClass}>
+            <OrganizerDetailGrid>
+              <OrganizerDetailItem label={isGateOnlyInvoice ? 'Kuota tiket (bebas biaya)' : 'Kuota tiket invoice'}>
                 {invoice.ticketQuota.toLocaleString('id-ID')} tiket
-              </DetailItem>
-              <DetailItem label="Jumlah kategori">{invoice.categoryCount}</DetailItem>
-              <DetailItem label="Akun Gate">{invoice.gateAccountCount}</DetailItem>
-              <DetailItem label="Jenis invoice">
+              </OrganizerDetailItem>
+              <OrganizerDetailItem label="Jumlah kategori">{invoice.categoryCount}</OrganizerDetailItem>
+              <OrganizerDetailItem label="Akun Gate">{invoice.gateAccountCount}</OrganizerDetailItem>
+              <OrganizerDetailItem label="Jenis invoice">
                 {invoice.kind === 'INITIAL' ? 'Aktivasi awal' : isGateOnlyInvoice ? 'Penambahan akun Gate' : 'Perubahan aktivasi lama'}
-              </DetailItem>
-            </DetailGrid>
+              </OrganizerDetailItem>
+            </OrganizerDetailGrid>
             {invoice.previousPaidAmount > 0 && (
-              <p className={wsMessage}>
+              <p className={eoMessageClass}>
                 {isGateOnlyInvoice
                   ? 'Tagihan tambahan akun Gate hanya mencakup biaya yang belum dibayar. Kuota tiket tidak menambah biaya aktivasi.'
                   : 'Invoice ini mengikuti rincian harga yang berlaku saat invoice dibuat.'}
@@ -284,47 +319,47 @@ export function EventActivationPage() {
               </div>
             </dl>
             {invoice.status === 'PENDING' && invoice.ticketFee > 0 && (
-              <div className={wsAlertError} role="alert">
+              <div className={eoAlertErrorClass} role="alert">
                 Invoice lama ini masih memuat biaya penerbitan tiket. Jangan lanjutkan pembayaran; hubungi Super Admin untuk penanganan.
               </div>
             )}
-            {notice && <div className={wsAlertSuccess} role="status">{notice}</div>}
-            {actionError && <div className={wsAlertError} role="alert">{actionError}</div>}
+            {notice && <div className={eoAlertSuccessClass} role="status">{notice}</div>}
+            {actionError && <div className={eoAlertErrorClass} role="alert">{actionError}</div>}
             {invoice.status === 'PAID' && invoice.paidAt && (
-              <p className={wsAlertSuccess} role="status">
+              <div className={eoAlertSuccessClass} role="status">
                 {invoice.kind === 'INITIAL'
                   ? `Pembayaran terverifikasi pada ${formatDate(invoice.paidAt)}.`
                   : `Tagihan tambahan lunas pada ${formatDate(invoice.paidAt)}. Perubahan kuota telah diaktifkan.`}
-              </p>
+              </div>
             )}
             {invoice.status === 'PENDING' && (
-              <p className={wsMessage}>
+              <p className={eoMessageClass}>
                 Jika Anda sudah menyelesaikan pembayaran, periksa status kembali. Webhook Midtrans akan memperbarui invoice secara otomatis.
               </p>
             )}
             <div className={actionsClass}>
-              <Link to="/workspace/my-events" className={wsButtonSecondary}>Kembali ke event</Link>
+              <Link to="/workspace/my-events" className={eoButtonSecondary}>Kembali ke event</Link>
               {invoice.status === 'PENDING' && (
                 <>
-                  <button type="button" className={wsButtonSecondary} onClick={() => void syncPayment()} disabled={busy}>
+                  <button type="button" className={eoButtonSecondary} onClick={() => void syncPayment()} disabled={busy}>
                     Periksa status
                   </button>
                   {invoice.ticketFee === 0 && (
-                    <button type="button" className={wsButtonPrimary} onClick={() => void payInvoice()} disabled={busy}>
+                    <button type="button" className={eoButtonPrimary} onClick={() => void payInvoice()} disabled={busy}>
                       {busy ? 'Menyiapkan pembayaran...' : 'Bayar sekarang'}
                     </button>
                   )}
                 </>
               )}
               {invoice.status === 'PAID' && invoice.kind === 'INITIAL' && (
-                <button type="button" className={wsButtonPrimary} onClick={() => void submitForReview()} disabled={busy}>
+                <button type="button" className={eoButtonPrimary} onClick={() => void submitForReview()} disabled={busy}>
                   {busy ? 'Mengajukan...' : 'Ajukan review'}
                 </button>
               )}
             </div>
-          </section>
-        )}
-      </DataState>
-    </WorkspacePage>
+          </div>
+        </section>
+      )}
+    </div>
   )
 }
