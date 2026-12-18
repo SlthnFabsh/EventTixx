@@ -9,7 +9,7 @@ import { useAuth } from '../../../features/auth/auth-hook'
 import { hasPermission } from '../../../features/auth/auth-session'
 import type { AdminUser, PageResult } from '../../../features/workspace/types'
 import { useApiQuery } from '../../../features/workspace/use-api-query'
-import { formatDate, patchData, postData } from '../../../features/workspace/workspace-api'
+import { deleteData, formatDate, patchData, postData } from '../../../features/workspace/workspace-api'
 import {
   OrganizerEmptyState,
   OrganizerErrorState,
@@ -223,6 +223,30 @@ export function SuperAdminUsersPage() {
           : `Akun ${target.name} berhasil dinonaktifkan.`,
       )
       if (editing?.id === target.id) setEditing(null)
+      listQuery.reload()
+    } catch (cause) {
+      setActionError(getErrorMessage(cause))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const deleteUser = async (target: AdminUser) => {
+    if (target.id === user?.id) return
+    if (
+      !window.confirm(
+        `Hapus akun ${target.name} (${target.email}) secara permanen? Tindakan ini tidak dapat dibatalkan.`,
+      )
+    ) {
+      return
+    }
+    setSaving(true)
+    setActionError('')
+    setNotice('')
+    try {
+      await deleteData(`/admin/users/${target.id}`)
+      setNotice(`Akun ${target.name} berhasil dihapus.`)
+      if (editing?.id === target.id) closeForm()
       listQuery.reload()
     } catch (cause) {
       setActionError(getErrorMessage(cause))
@@ -505,6 +529,16 @@ export function SuperAdminUsersPage() {
                           >
                             {item.status === 'ACTIVE' ? 'Nonaktifkan' : 'Aktifkan'}
                           </button>
+                          <button
+                            type="button"
+                            className={`${eoTextLinkClass} min-h-11 px-2 text-[#a63d42] disabled:cursor-not-allowed disabled:opacity-55`}
+                            disabled={saving || item.id === user?.id}
+                            title={item.id === user?.id ? 'Tidak dapat menghapus akun sendiri' : undefined}
+                            aria-label={`Hapus akun ${item.name}`}
+                            onClick={() => void deleteUser(item)}
+                          >
+                            Hapus
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -551,6 +585,16 @@ export function SuperAdminUsersPage() {
                         onClick={() => void toggleStatus(item)}
                       >
                         {item.status === 'ACTIVE' ? 'Nonaktifkan' : 'Aktifkan'}
+                      </button>
+                      <button
+                        type="button"
+                        className={`${eoTextLinkClass} min-h-11 px-2 text-[#a63d42] disabled:cursor-not-allowed disabled:opacity-55`}
+                        disabled={saving || item.id === user?.id}
+                        title={item.id === user?.id ? 'Tidak dapat menghapus akun sendiri' : undefined}
+                        aria-label={`Hapus akun ${item.name}`}
+                        onClick={() => void deleteUser(item)}
+                      >
+                        Hapus
                       </button>
                     </div>
                   </div>
